@@ -356,6 +356,7 @@ function IdentificarDocumento() {
               onClick={() =>
                 navigate("/ingreso/comprobar-examen", {
                   state: {
+                    origenIdentificacion: "DOCUMENTO",
                     identificacionEstudiante: {
                       idEstudiante: identificado.idEstudiante,
                       nombreEstudiante: identificado.nombreEstudiante,
