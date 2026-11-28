@@ -1,0 +1,242 @@
+package com.lacomarcasoft.service;
+
+import com.lacomarcasoft.dto.response.IngresoRegistradoRespuesta;
+import com.lacomarcasoft.dto.response.CorrespondenciaExamenRespuesta;
+import com.lacomarcasoft.dto.response.ValidacionHabilitacionRespuesta;
+import com.lacomarcasoft.repository.ExamenRepositorio;
+import com.lacomarcasoft.repository.UsuarioRepositorio;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.OffsetDateTime;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+class IngresoExamenServicioTest {
+
+    private JdbcTemplate jdbc;
+    private ExamenRepositorio examenes;
+    private UsuarioRepositorio usuarios;
+    private ValidacionHabilitacionIngresoServicio validacionHabilitacion;
+    private AccesoExamenDocenteServicio accesoExamenDocente;
+    private ComprobacionCorrespondenciaServicio correspondencia;
+    private IngresoExamenServicio servicio;
+
+    @BeforeEach
+    void preparar() {
+        jdbc = mock(JdbcTemplate.class);
+        examenes = mock(ExamenRepositorio.class);
+        usuarios = mock(UsuarioRepositorio.class);
+        validacionHabilitacion = mock(ValidacionHabilitacionIngresoServicio.class);
+        accesoExamenDocente = mock(AccesoExamenDocenteServicio.class);
+        correspondencia = mock(ComprobacionCorrespondenciaServicio.class);
+
+        servicio = new IngresoExamenServicio(
+            jdbc,
+            examenes,
+            usuarios,
+            validacionHabilitacion,
+            accesoExamenDocente,
+            mock(IntentoIngresoNoAutorizadoServicio.class),
+            correspondencia,
+            mock(IntentoFotoServicio.class)
+        );
+    }
+
+    private void verificarFiltro(String metodoRecibido, String metodoEsperado) {
+        servicio.listarRegistrados(null, null, null, metodoRecibido);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parametros =
+            ArgumentCaptor.forClass(Object[].class);
+
+        verify(jdbc).query(
+            sql.capture(),
+            ArgumentMatchers.<RowMapper<IngresoRegistradoRespuesta>>any(),
+            parametros.capture()
+        );
+
+        assertTrue(sql.getValue().contains("ie.metodo_registro"));
+        assertTrue(sql.getValue().contains("AND ie.metodo_registro = ?"));
+        assertArrayEquals(new Object[]{metodoEsperado}, parametros.getValue());
+    }
+
+    @Test
+    void debeFiltrarIngresosPorQr() {
+        verificarFiltro("QR", "QR");
+    }
+
+    @Test
+    void debeFiltrarIngresosPorCodigo() {
+        verificarFiltro("CODIGO", "CODIGO");
+    }
+
+    @Test
+    void debeFiltrarIngresosPorDocumento() {
+        verificarFiltro("DOCUMENTO", "DOCUMENTO");
+    }
+
+    @Test
+    void debeNormalizarMetodoAntesDeFiltrar() {
+        verificarFiltro(" codigo ", "CODIGO");
+    }
+
+    @Test
+    void debeListarTodosLosIngresosSinFiltroDeMetodo() {
+        servicio.listarRegistrados(null, null, null, null);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parametros =
+            ArgumentCaptor.forClass(Object[].class);
+
+        verify(jdbc).query(
+            sql.capture(),
+            ArgumentMatchers.<RowMapper<IngresoRegistradoRespuesta>>any(),
+            parametros.capture()
+        );
+
+        assertFalse(sql.getValue().contains("AND ie.metodo_registro = ?"));
+        assertArrayEquals(new Object[0], parametros.getValue());
+    }
+
+    @Test
+    void debeRechazarMetodoInvalidoEnListado() {
+        ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.listarRegistrados(null, null, null, "MANUAL")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void debeRechazarMetodoInvalidoAlRegistrar() {
+        ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.registrar(1L, 2L, 3L, null, "MANUAL")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(jdbc);
+    }
+
+    private void verificarRegistroConMetodo(String metodo) {
+        when(accesoExamenDocente.obtenerDocenteAutenticado()).thenReturn(3L);
+
+        when(examenes.existsById(1L)).thenReturn(true);
+        when(usuarios.existsById(2L)).thenReturn(true);
+        when(usuarios.existsById(3L)).thenReturn(true);
+
+        when(correspondencia.comprobar(1L, 2L)).thenReturn(
+            new CorrespondenciaExamenRespuesta(
+                1L, 2L, true, true, "Correspondencia confirmada"
+            )
+        );
+
+        when(validacionHabilitacion.validar(1L, 2L)).thenReturn(
+            new ValidacionHabilitacionRespuesta(
+                1L, 2L, "HABILITADO", true, "", "", "Habilitado"
+            )
+        );
+
+        when(jdbc.update(
+            anyString(),
+            eq(1L),
+            eq(2L),
+            eq(3L),
+            eq(metodo)
+        )).thenReturn(1);
+
+        servicio.registrar(1L, 2L, 3L, null, metodo);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+
+        verify(jdbc).update(
+            sql.capture(),
+            eq(1L),
+            eq(2L),
+            eq(3L),
+            eq(metodo)
+        );
+
+        assertTrue(sql.getValue().contains("metodo_registro"));
+        assertTrue(sql.getValue().contains("VALUES (?, ?, ?, ?)"));
+    }
+
+    @Test
+    void debeGuardarMetodoQrAlRegistrarIngreso() {
+        verificarRegistroConMetodo("QR");
+    }
+
+    @Test
+    void debeGuardarMetodoCodigoAlRegistrarIngreso() {
+        verificarRegistroConMetodo("CODIGO");
+    }
+
+    @Test
+    void debeGuardarMetodoDocumentoAlRegistrarIngreso() {
+        verificarRegistroConMetodo("DOCUMENTO");
+    }
+
+    @Test
+    void debePermitirRegistroSinMetodo() {
+        verificarRegistroConMetodo(null);
+    }
+
+    @Test
+    void debeGuardarMetodoYFechaDelDispositivo() {
+        OffsetDateTime fechaDispositivo = OffsetDateTime.now().minusMinutes(10);
+
+        when(accesoExamenDocente.obtenerDocenteAutenticado()).thenReturn(3L);
+
+        when(examenes.existsById(1L)).thenReturn(true);
+        when(usuarios.existsById(2L)).thenReturn(true);
+        when(usuarios.existsById(3L)).thenReturn(true);
+
+        when(correspondencia.comprobar(1L, 2L)).thenReturn(
+            new CorrespondenciaExamenRespuesta(
+                1L, 2L, true, true, "Correspondencia confirmada"
+            )
+        );
+
+        when(validacionHabilitacion.validar(1L, 2L)).thenReturn(
+            new ValidacionHabilitacionRespuesta(
+                1L, 2L, "HABILITADO", true, "", "", "Habilitado"
+            )
+        );
+
+        when(jdbc.update(
+            anyString(),
+            eq(1L),
+            eq(2L),
+            eq(3L),
+            eq(fechaDispositivo),
+            eq("QR")
+        )).thenReturn(1);
+
+        servicio.registrar(1L, 2L, 3L, fechaDispositivo, "QR");
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+
+        verify(jdbc).update(
+            sql.capture(),
+            eq(1L),
+            eq(2L),
+            eq(3L),
+            eq(fechaDispositivo),
+            eq("QR")
+        );
+
+        assertTrue(sql.getValue().contains("fecha_hora_ingreso, metodo_registro"));
+        assertTrue(sql.getValue().contains("VALUES (?, ?, ?, ?, ?)"));
+    }
+}

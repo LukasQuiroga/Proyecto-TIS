@@ -144,8 +144,26 @@ public class IngresoExamenServicio {
             Long idEstudiante,
             Long idResponsable,
             OffsetDateTime fechaHoraDispositivo) {
+        return registrar(idExamen, idEstudiante, idResponsable, fechaHoraDispositivo, null);
+    }
+
+    @Transactional
+    public EstadoIngresoRespuesta registrar(
+            Long idExamen,
+            Long idEstudiante,
+            Long idResponsable,
+            OffsetDateTime fechaHoraDispositivo,
+            String metodoRegistro) {
 
         validarIds(idExamen, idEstudiante);
+
+        if (metodoRegistro != null
+                && !List.of("QR", "CODIGO", "DOCUMENTO").contains(metodoRegistro)) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Metodo de registro invalido"
+            );
+        }
 
         if (idResponsable == null || idResponsable <= 0) {
             throw new ResponseStatusException(
@@ -206,19 +224,19 @@ public class IngresoExamenServicio {
 
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
-                    (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso)
-                VALUES (?, ?, ?, ?)
+                    (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso, metodo_registro)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
                 DO NOTHING
-                """, idExamen, idEstudiante, idResponsable, fechaHoraDispositivo);
+                """, idExamen, idEstudiante, idResponsable, fechaHoraDispositivo, metodoRegistro);
         } else {
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
-                    (id_examen, id_estudiante, id_responsable)
-                VALUES (?, ?, ?)
+                    (id_examen, id_estudiante, id_responsable, metodo_registro)
+                VALUES (?, ?, ?, ?)
                 ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
                 DO NOTHING
-                """, idExamen, idEstudiante, idResponsable);
+                """, idExamen, idEstudiante, idResponsable, metodoRegistro);
         }
 
         if (insertados == 0) {
@@ -305,6 +323,12 @@ public class IngresoExamenServicio {
 
     @Transactional(readOnly = true)
     public List<IngresoRegistradoRespuesta> listarRegistrados(String q, Long idExamen, String fecha) {
+        return listarRegistrados(q, idExamen, fecha, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<IngresoRegistradoRespuesta> listarRegistrados(
+            String q, Long idExamen, String fecha, String metodoRegistro) {
         StringBuilder sql = new StringBuilder("""
             SELECT 
                 ie.id_ingreso,
@@ -316,7 +340,8 @@ public class IngresoExamenServicio {
                 ie.fecha_hora_salida,
                 COALESCE(ie.estado, 'REGISTRADO') AS estado,
                 ie.motivo_suspension,
-                ie.motivo_reincorporacion
+                ie.motivo_reincorporacion,
+                ie.metodo_registro
             FROM academico.ingreso_examen ie
             JOIN academico.examen e ON e.id_examen = ie.id_examen
             JOIN seguridad.usuario u ON u.id_usuario = ie.id_estudiante
@@ -359,6 +384,20 @@ public class IngresoExamenServicio {
           }
         }
 
+    if (metodoRegistro != null && !metodoRegistro.isBlank()) {
+        String metodo = metodoRegistro.trim().toUpperCase(java.util.Locale.ROOT);
+
+        if (!List.of("QR", "CODIGO", "DOCUMENTO").contains(metodo)) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Metodo de registro invalido"
+            );
+        }
+
+        sql.append(" AND ie.metodo_registro = ?");
+        params.add(metodo);
+    }
+
         sql.append(" ORDER BY ie.fecha_hora_ingreso DESC");
 
         return jdbc.query(sql.toString(),
@@ -372,8 +411,9 @@ public class IngresoExamenServicio {
                 rs.getObject("fecha_hora_salida", OffsetDateTime.class),
                 rs.getString("estado"),
                 rs.getString("motivo_suspension"),
-                rs.getString("motivo_reincorporacion")
-            ),
+                rs.getString("motivo_reincorporacion"),
+                rs.getString("metodo_registro")
+                ),
             params.toArray()
         );
     }

@@ -12,5 +12,6 @@ public record IngresoRegistradoRespuesta(
     OffsetDateTime fechaHoraSalida,
     String estado,
     String motivoSuspension,
-    String motivoReincorporacion
+    String motivoReincorporacion,
+    String metodoRegistro
 ) {}
