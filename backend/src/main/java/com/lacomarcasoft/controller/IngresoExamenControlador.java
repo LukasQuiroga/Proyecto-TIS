@@ -79,9 +79,10 @@ public class IngresoExamenControlador {
     public List<IngresoRegistradoRespuesta> listarRegistrados(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "idExamen", required = false) Long idExamen,
-            @RequestParam(value = "fecha", required = false) String fecha) {
+            @RequestParam(value = "fecha", required = false) String fecha,
+            @RequestParam(value = "metodoRegistro", required = false) String metodoRegistro) {
 
-        return servicio.listarRegistrados(q, idExamen, fecha);
+        return servicio.listarRegistrados(q, idExamen, fecha, metodoRegistro);
     }
 
     @GetMapping("/registrados/{idIngreso}")
@@ -127,7 +128,8 @@ public class IngresoExamenControlador {
             idExamen,
             solicitud.idEstudiante(),
             responsable,
-            solicitud.fechaHoraDispositivo()
+            solicitud.fechaHoraDispositivo(),
+            solicitud.metodoRegistro()
         );
 
         auditoria.registrar(

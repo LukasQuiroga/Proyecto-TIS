@@ -28,6 +28,7 @@ function ResultadoHabilitacion({
   nombreExamen,
   nombreEstudiante,
   codigoEstudiante,
+  metodoRegistro,
 }) {
   const navigate = useNavigate();
 
@@ -374,7 +375,8 @@ function ResultadoHabilitacion({
     try {
       const datos = await registrarIngresoExamen(
         Number(idExamen),
-        Number(idEstudiante)
+        Number(idEstudiante),
+        metodoRegistro
       );
 
       setEstadoIngreso({

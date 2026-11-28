@@ -162,8 +162,13 @@ export async function obtenerFotoIntento(idIntento) {
   return data;
 }
 
-export async function registrarIngresoExamen(idExamen, idEstudiante) {
-  const solicitud = { idEstudiante };
+export async function registrarIngresoExamen(
+  idExamen,
+  idEstudiante,
+  metodoRegistro,
+) {
+  const solicitud = { idEstudiante, metodoRegistro };
+
   if (!navigator.onLine)
     solicitud.fechaHoraDispositivo = new Date().toISOString();
 
@@ -175,12 +180,18 @@ export async function registrarIngresoExamen(idExamen, idEstudiante) {
 }
 
 export async function listarIngresosRegistrados(filtros = {}) {
-  const { q, idExamen, fecha } = filtros;
+  const { q, idExamen, fecha, metodoRegistro } = filtros;
   const params = {};
+
   if (q && q.trim() !== "") params.q = q.trim();
+
   if (idExamen !== undefined && idExamen !== null && idExamen !== "")
     params.idExamen = idExamen;
+
   if (fecha) params.fecha = fecha;
+
+  if (metodoRegistro) params.metodoRegistro = metodoRegistro;
+
   const { data } = await api.get("/ingresos/examenes/registrados", { params });
   return data;
 }
