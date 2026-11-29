@@ -1,4 +1,3 @@
-
 package com.lacomarcasoft.controller;
 
 import com.lacomarcasoft.service.AccesoExamenDocenteServicio;
@@ -35,6 +34,7 @@ public class IdentificacionCodigoControlador {
             String codigoUniversitario,
             String nombreEstudiante,
             String telefono,
+            String correo,
             boolean tieneFoto
     ) {}
 
@@ -66,6 +66,7 @@ public class IdentificacionCodigoControlador {
                         TRIM(CONCAT(u.nombre, ' ', u.apellido))
                             AS nombre_estudiante,
                         u.celular,
+                        u.correo,
                         u.foto_perfil
                     FROM seguridad.usuario u
                     JOIN seguridad.rol r
@@ -85,6 +86,7 @@ public class IdentificacionCodigoControlador {
                             rs.getString("codigo_sis"),
                             rs.getString("nombre_estudiante"),
                             rs.getString("celular"),
+                            rs.getString("correo"),
                             foto != null && !foto.isBlank()
                     );
 

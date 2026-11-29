@@ -1,4 +1,3 @@
-
 package com.lacomarcasoft.controller;
 
 import com.lacomarcasoft.service.AccesoExamenDocenteServicio;
@@ -48,6 +47,7 @@ class IdentificacionCodigoControladorTest {
                     "202012345",
                     "Juan Perez",
                     "75347806",
+                    "juan.perez@ejemplo.com",
                     true
                 );
     }
@@ -82,6 +82,11 @@ class IdentificacionCodigoControladorTest {
         );
         assertEquals("Juan Perez", resultado.nombreEstudiante());
         assertEquals("12345678", resultado.documentoIdentidad());
+        assertEquals("75347806", resultado.telefono());
+        assertEquals(
+                "juan.perez@ejemplo.com",
+                resultado.correo()
+        );
         assertTrue(resultado.tieneFoto());
     }
 
