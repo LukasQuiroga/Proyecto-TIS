@@ -85,6 +85,19 @@ const normalizar = (texto) =>
         .replace(/[\u0300-\u036f]/g, "");
 
 
+const normalizarRol = (rol) =>
+    normalizar(rol).replace(/\s/g, "");
+
+const usaCorreoInstitucional = (rol) =>
+    ["estudiante", "auxiliar", "personaldeingreso"].includes(
+        normalizarRol(rol)
+    );
+
+const correoInstitucional = (codigoSis) => {
+    const codigo = String(codigoSis || "").trim();
+    return /^\d+$/.test(codigo) ? `${codigo}@est.umss.edu` : "";
+};
+
 const textoCarreras = (carreras) => {
 
     if(Array.isArray(carreras)){
@@ -124,12 +137,12 @@ function generarUsuariosDemo(){
             invalido ? "Inválido" : "Activo";
 
         const esEstudiante =
-            rol === "Estudiante";
+            usaCorreoInstitucional(rol);
 
         const codigo =
             esEstudiante
                 ? "2020" +
-                  String(100 + (indice % 90))
+                  String(100 + indice)
                 : "";
 
         filas.push({
@@ -139,12 +152,9 @@ function generarUsuariosDemo(){
             nombres: nombre,
             apellidos:
                 apellido1 + " " + apellido2,
-            correo:
-                normalizar(nombre) +
-                "." +
-                normalizar(apellido1) +
-                (indice + 1) +
-                "@est.umss.edu",
+            correo: esEstudiante
+                ? correoInstitucional(codigo)
+                : `${normalizar(nombre)}.${normalizar(apellido1)}${indice + 1}@example.com`,
             rol,
             estado,
             codigoSis: codigo,
@@ -155,7 +165,7 @@ function generarUsuariosDemo(){
             observaciones:
                 invalido
                     ? OBSERVACIONES_INVALIDAS[
-                          FILAS_INVALIDAS.indexOf(indice)
+                          FILAS_INVALIDAS.indexOf(indice) % OBSERVACIONES_INVALIDAS.length
                       ]
                     : ""
         });
@@ -172,7 +182,7 @@ const DATOS_EJEMPLO = [
         documento: "10000123",
         nombres: "María",
         apellidos: "Quispe Mamani",
-        correo: "maria.quispe@est.umss.edu",
+        correo: "",
         rol: "Estudiante",
         estado: "Activo",
         codigo: "20200001",
@@ -182,7 +192,7 @@ const DATOS_EJEMPLO = [
         documento: "10000456",
         nombres: "Jorge",
         apellidos: "Flores Rojas",
-        correo: "jorge.flores@est.umss.edu",
+        correo: "",
         rol: "Estudiante",
         estado: "Activo",
         codigo: "20200002",
@@ -195,11 +205,11 @@ const COLUMNAS_ARCHIVO = [
     "Documento de identidad",
     "Nombres",
     "Apellidos",
-    "Correo electrónico",
-    "Rol",
+    "Correo electrónico (opcional para estudiantes y auxiliares)",
+    "Rol (Estudiante por defecto)",
     "Estado",
-    "Código universitario (solo Estudiante)",
-    "Carreras (solo Estudiante)"
+    "Código universitario (estudiantes y auxiliares)",
+    "Carreras (estudiantes y auxiliares)"
 ];
 
 
@@ -310,9 +320,7 @@ const COLUMNAS_CSV = [
 const COLUMNAS_REQUERIDAS = [
     "documento",
     "nombres",
-    "apellidos",
-    "correo",
-    "rol"
+    "apellidos"
 ];
 
 
@@ -530,7 +538,7 @@ const indicesPosicionales = () => {
 };
 
 
-const validarFilaLocal = (fila) => {
+const validarFilaLocal = (fila, esAdministrador) => {
 
     const errores = [
         ...(fila.erroresLocales || [])
@@ -570,30 +578,34 @@ const validarFilaLocal = (fila) => {
 
     }
 
-    const correo =
-        (fila.correo || "").trim();
+    const rol = (fila.rol || "").trim() || "Estudiante";
+    const rolNormalizado = normalizarRol(rol);
+    const codigoSis = (fila.codigoSis || "").trim();
 
-    if(!correo){
-
-        errores.push(
-            "El correo es obligatorio"
-        );
-
-    }
-    else if(!CORREO_ESPERADO.test(correo)){
-
-        errores.push(
-            "Correo electrónico inválido"
-        );
-
+    if (["auxiliar", "personaldeingreso"].includes(rolNormalizado) && !esAdministrador) {
+        errores.push("Solo un administrador puede asignar el rol auxiliar");
     }
 
-    if(!(fila.rol || "").trim()){
+    if (usaCorreoInstitucional(rol)) {
+        if (!codigoSis) {
+            errores.push("El código universitario es obligatorio");
+        } else if (!/^\d+$/.test(codigoSis)) {
+            errores.push("Código inválido");
+        } else if (codigoSis.length > 15) {
+            errores.push("El código universitario no puede superar los 15 caracteres");
+        }
 
-        errores.push(
-            "Debe seleccionar un rol"
-        );
+        if (!(fila.carreras || "").trim()) {
+            errores.push("La carrera es obligatoria");
+        }
+    } else {
+        const correo = (fila.correo || "").trim();
 
+        if (!correo) {
+            errores.push("El correo es obligatorio");
+        } else if (!CORREO_ESPERADO.test(correo)) {
+            errores.push("Correo electrónico inválido");
+        }
     }
 
     return [
@@ -605,7 +617,8 @@ const validarFilaLocal = (fila) => {
 
 const combinarValidaciones = (
     filasRespuesta,
-    filasEnviadas
+    filasEnviadas,
+    esAdministrador
 ) => {
 
     const erroresPorFila =
@@ -613,7 +626,7 @@ const combinarValidaciones = (
             filasEnviadas.map(
                 fila => [
                     fila.fila,
-                    validarFilaLocal(fila)
+                    validarFilaLocal(fila, esAdministrador)
                 ]
             )
         );
@@ -817,6 +830,9 @@ function convertirFilas(registros){
             const valor = campo =>
                 (celdas[indices[campo]] || "").trim();
 
+            const rol = valor("rol") || "Estudiante";
+            const codigoSis = valor("codigoSis");
+
             return {
 
                 fila: registro.linea,
@@ -827,13 +843,13 @@ function convertirFilas(registros){
 
                 apellidos: valor("apellidos"),
 
-                correo: valor("correo"),
+                correo: usaCorreoInstitucional(rol) ? correoInstitucional(codigoSis) : valor("correo"),
 
-                rol: valor("rol"),
+                rol,
 
                 estado: valor("estado"),
 
-                codigoSis: valor("codigoSis"),
+                codigoSis,
 
                 carreras: valor("carreras"),
 
@@ -868,6 +884,7 @@ function ImportarUsuarios(){
     const navigate = useNavigate();
 
     const { usuario } = useAuth();
+    const esAdministrador = normalizarRol(usuario?.nombreRol) === "administrador";
 
     const inputArchivo = useRef(null);
 
@@ -1056,7 +1073,8 @@ function ImportarUsuarios(){
             const filasCombinadas =
                 combinarValidaciones(
                     respuesta.data.filas,
-                    filasParseadas
+                    filasParseadas,
+                    esAdministrador
                 );
 
             setArchivo(archivoSeleccionado);
@@ -1121,7 +1139,7 @@ function ImportarUsuarios(){
         const filasImportables =
                 filasCsv.filter(
                     fila =>
-                        validarFilaLocal(fila).length === 0
+                        validarFilaLocal(fila, esAdministrador).length === 0
                 );
 
 
@@ -1443,8 +1461,12 @@ function ImportarUsuarios(){
 
                     <div className="import-formato-aviso">
 
-                        El archivo CSV debe contener las siguientes
-                        columnas (en este orden):
+                        La plantilla utiliza las siguientes columnas.
+                        Para estudiantes y auxiliares, el correo se genera
+                        automáticamente a partir del código universitario.
+                        Si el rol está vacío, se asigna Estudiante.
+                        Para docentes y otros roles, ingrese el correo manualmente.
+                        Solo un administrador puede asignar auxiliares.
 
                     </div>
 
@@ -1490,7 +1512,7 @@ function ImportarUsuarios(){
                                             <td>{fila.documento}</td>
                                             <td>{fila.nombres}</td>
                                             <td>{fila.apellidos}</td>
-                                            <td>{fila.correo}</td>
+                                            <td>{fila.correo || "Automático"}</td>
                                             <td>{fila.rol}</td>
                                             <td>
                                                 <span className="import-chip import-chip-verde">

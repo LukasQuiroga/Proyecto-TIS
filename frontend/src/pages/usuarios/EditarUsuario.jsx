@@ -68,10 +68,10 @@ function EditarUsuario() {
 
         setFacultades(facultadesRespuesta.data || []);
 
-       const materiasUsuario = (datos.materias || []).map( 
+       const materiasUsuario = (datos.materias || []).map(
         (materia) => materia.idMateria
     );
-   
+
              setMateriasSeleccionadas(
                materiasUsuario
      );
@@ -105,7 +105,23 @@ function EditarUsuario() {
     cargarDatos();
   }, [id]);
 
+  const rolActual = roles.find((rol) => Number(rol.idRol) === Number(usuario?.idRol));
+  const nombreRolNormalizado = String(rolActual?.nombreRol || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, "");
+  const codigoSisOriginal = String(usuarioOriginal?.codigoSis || "").trim();
+  const correoInstitucional = /^\d+$/.test(codigoSisOriginal)
+    ? `${codigoSisOriginal}@est.umss.edu`
+    : "";
+  const correoProtegido =
+    ["estudiante", "auxiliar", "personaldeingreso"].includes(nombreRolNormalizado) &&
+    Boolean(correoInstitucional) &&
+    String(usuarioOriginal?.correo || "").trim().toLowerCase() === correoInstitucional;
+
   const actualizarCampo = (campo, valor) => {
+    if (campo === "correo" && correoProtegido) return;
     setUsuario((actual) => ({
       ...actual,
       [campo]: valor,
@@ -208,7 +224,7 @@ function EditarUsuario() {
     if (!usuario.apellido.trim()) {
       return "El apellido es obligatorio";
     }
-    
+
     const nombreValido = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s]+$/;
 
     if (!nombreValido.test(usuario.nombre.trim())) {
@@ -398,8 +414,12 @@ function EditarUsuario() {
                 <input
                   type="email"
                   value={usuario.correo}
+                  readOnly={correoProtegido}
                   onChange={(e) => actualizarCampo("correo", e.target.value)}
                 />
+                {correoProtegido && (
+                  <small>Correo institucional generado a partir del código SIS.</small>
+                )}
               </div>
 
             </div>
