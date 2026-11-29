@@ -12,8 +12,6 @@ public record ImportarUsuarioFilaSolicitud(
 
         String correo,
 
-        String telefono,
-
         String rol,
 
         String estado,

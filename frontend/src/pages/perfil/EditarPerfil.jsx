@@ -7,7 +7,6 @@ import {
 import {
   actualizarFotoPerfil,
   actualizarDocumentoPerfil,
-  actualizarTelefonoPerfil,
   cambiarContrasenaPerfil,
   obtenerFotoPerfil,
   obtenerMensajeErrorPerfil,
@@ -15,14 +14,11 @@ import {
 } from "../../services/perfilService";
 import "./Perfil.css";
 
-const TELEFONO = /^[0-9]{1,10}$/;
-
 function EditarPerfil() {
   const navigate = useNavigate();
   const inputFoto = useRef(null);
   const fotoPersistidaRef = useRef(null);
   const [perfil, setPerfil] = useState(null);
-  const [telefono, setTelefono] = useState("");
   const [documento, setDocumento] = useState("");
   const [foto, setFoto] = useState("");
   const [archivo, setArchivo] = useState(null);
@@ -42,7 +38,6 @@ function EditarPerfil() {
         const respuesta = await obtenerMiPerfil();
         if (!activo) return;
         setPerfil(respuesta);
-        setTelefono(respuesta.usuario?.celular || "");
         setDocumento(respuesta.usuario?.carnetIdentidad || "");
         if (respuesta.fotoPerfil) {
           try {
@@ -81,9 +76,8 @@ function EditarPerfil() {
   const usuario = perfil?.usuario;
   const nombre = [usuario?.nombre, usuario?.apellido].filter(Boolean).join(" ") || "Usuario";
   const huboCambiosClave = Object.values(contrasenas).some(Boolean);
-  const telefonoCambiado = telefono.trim() !== (usuario?.celular || "");
   const documentoCambiado = documento.trim() !== (usuario?.carnetIdentidad || "");
-  const hayCambios = Boolean(archivo || telefonoCambiado || documentoCambiado || huboCambiosClave);
+  const hayCambios = Boolean(archivo || documentoCambiado || huboCambiosClave);
 
   const cambiarFoto = (event) => {
     const seleccionado = event.target.files?.[0];
@@ -109,14 +103,12 @@ function EditarPerfil() {
     setError("");
     setMensaje("");
     if (!hayCambios) return;
-    if (telefonoCambiado && telefono.trim() && !TELEFONO.test(telefono.trim())) {
-      setError("El número de teléfono debe contener como máximo 10 dígitos.");
-      return;
-    }
+
     if (documentoCambiado && documento.trim() && !/^\d{1,30}$/.test(documento.trim())) {
       setError("El documento de identidad debe contener hasta 30 dígitos.");
       return;
     }
+
     if (huboCambiosClave) {
       if (!contrasenas.contrasenaActual || !contrasenas.nuevaContrasena || !contrasenas.confirmarContrasena) {
         setError("Completa los tres campos de contraseña.");
@@ -134,12 +126,8 @@ function EditarPerfil() {
 
     setGuardando(true);
     const completados = [];
+
     try {
-      if (telefonoCambiado) {
-        await actualizarTelefonoPerfil(telefono.trim());
-        completados.push("teléfono");
-        setPerfil((anterior) => ({ ...anterior, usuario: { ...anterior.usuario, celular: telefono.trim() } }));
-      }
       if (documentoCambiado) {
         const documentoActualizado = documento.trim();
         const respuesta = await actualizarDocumentoPerfil(documentoActualizado || null);
@@ -152,6 +140,7 @@ function EditarPerfil() {
           },
         }));
       }
+
       if (archivo) {
         await actualizarFotoPerfil(archivo);
         completados.push("fotografía");
@@ -172,11 +161,13 @@ function EditarPerfil() {
         }
         window.dispatchEvent(new Event("perfil-foto-actualizada"));
       }
+
       if (huboCambiosClave) {
         await cambiarContrasenaPerfil(contrasenas);
         completados.push("contraseña");
         setContrasenas({ contrasenaActual: "", nuevaContrasena: "", confirmarContrasena: "" });
       }
+
       setMensaje(`Cambios guardados: ${completados.join(", ")}.`);
     } catch (err) {
       const detalle = obtenerMensajeErrorPerfil(err);
@@ -195,7 +186,7 @@ function EditarPerfil() {
           <div>
             <Link to="/perfil" className="hu13-volver"><FiArrowLeft /> Volver a mi perfil</Link>
             <h1>Editar perfil</h1>
-            <p>Actualiza tus datos de contacto y seguridad.</p>
+            <p>Actualiza tus datos personales y de seguridad.</p>
           </div>
         </div>
         {cargando && <div className="hu13-mensaje">Cargando información…</div>}
@@ -240,20 +231,6 @@ function EditarPerfil() {
                         onChange={(e) => setDocumento(e.target.value.replace(/\D/g, "").slice(0, 30))}
                         maxLength={30}
                         placeholder="Número de documento"
-                      />
-                    </label>
-                    <label>
-                      Teléfono de contacto
-                      <input
-                        autoComplete="tel"
-                        type="tel"
-                        inputMode="numeric"
-                        value={telefono}
-                        onChange={(e) =>
-                          setTelefono(e.target.value.replace(/\D/g, "").slice(0, 10))
-                        }
-                        placeholder="70707070"
-                        maxLength={10}
                       />
                     </label>
                   </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   FiBookOpen, FiBriefcase, FiEdit2, FiHash, FiMail,
-  FiPhone, FiShield, FiUser, FiCheckCircle, FiRefreshCw,
+  FiShield, FiUser, FiCheckCircle, FiRefreshCw,
 } from "react-icons/fi";
 import {
   obtenerFotoPerfil,
@@ -112,7 +112,6 @@ function Perfil() {
                   <div><FiUser /><span>Nombre completo<strong>{nombre}</strong></span></div>
                   <div><FiHash /><span>Documento de identidad<strong>{valor(usuario.carnetIdentidad)}</strong></span></div>
                   <div><FiMail /><span>Correo electrónico<strong>{valor(usuario.correo)}</strong></span></div>
-                  <div><FiPhone /><span>Teléfono de contacto<strong>{valor(usuario.celular)}</strong></span></div>
                 </div>
               </section>
               <section className="hu13-tarjeta hu13-seccion">

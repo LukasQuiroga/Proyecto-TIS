@@ -1,4 +1,3 @@
-
 package com.lacomarcasoft.service;
 
 import com.lacomarcasoft.modelo.Examen;
@@ -68,7 +67,6 @@ class IdentificacionQrServicioTest {
         when(estudiante.getApellido()).thenReturn("Perez");
         when(estudiante.getCarnetIdentidad()).thenReturn("12345678");
         when(estudiante.getCodigoSis()).thenReturn("202012345");
-        when(estudiante.getCelular()).thenReturn("70000000");
         when(estudiante.getFotoPerfil()).thenReturn("foto.jpg");
 
         qr = mock(QrExamenEstudiante.class);
@@ -128,7 +126,6 @@ class IdentificacionQrServicioTest {
         assertEquals("Ana Perez", resultado.nombreEstudiante());
         assertEquals("12345678", resultado.documentoIdentidad());
         assertEquals("202012345", resultado.codigoUniversitario());
-        assertEquals("70000000", resultado.telefono());
         assertTrue(resultado.asociadoAlExamen());
         assertTrue(resultado.tieneFoto());
 

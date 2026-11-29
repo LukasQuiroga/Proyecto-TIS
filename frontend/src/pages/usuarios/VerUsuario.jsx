@@ -132,11 +132,6 @@ function VerUsuario(){
                     </div>
 
                     <div className="ver-dato">
-                        <span>Teléfono</span>
-                        <b>{usuario.celular||"No registrado"}</b>
-                    </div>
-
-                    <div className="ver-dato">
                         <span>Carreras</span>
                         <b>
                             {carreras.length===0

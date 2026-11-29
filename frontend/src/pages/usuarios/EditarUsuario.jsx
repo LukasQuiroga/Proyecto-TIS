@@ -51,7 +51,6 @@ function EditarUsuario() {
                apellido: datos.apellido || "",
                carnetIdentidad: datos.carnetIdentidad || "",
                correo: datos.correo || "",
-               celular: datos.celular || "",
                codigoSis: datos.codigoSis || "",
                idRol: datos.idRol || "",
                activo: datos.activo ?? true,
@@ -69,10 +68,10 @@ function EditarUsuario() {
 
         setFacultades(facultadesRespuesta.data || []);
 
-       const materiasUsuario = (datos.materias || []).map( 
+       const materiasUsuario = (datos.materias || []).map(
         (materia) => materia.idMateria
     );
-   
+
              setMateriasSeleccionadas(
                materiasUsuario
      );
@@ -106,7 +105,23 @@ function EditarUsuario() {
     cargarDatos();
   }, [id]);
 
+  const rolActual = roles.find((rol) => Number(rol.idRol) === Number(usuario?.idRol));
+  const nombreRolNormalizado = String(rolActual?.nombreRol || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, "");
+  const codigoSisOriginal = String(usuarioOriginal?.codigoSis || "").trim();
+  const correoInstitucional = /^\d+$/.test(codigoSisOriginal)
+    ? `${codigoSisOriginal}@est.umss.edu`
+    : "";
+  const correoProtegido =
+    ["estudiante", "auxiliar", "personaldeingreso"].includes(nombreRolNormalizado) &&
+    Boolean(correoInstitucional) &&
+    String(usuarioOriginal?.correo || "").trim().toLowerCase() === correoInstitucional;
+
   const actualizarCampo = (campo, valor) => {
+    if (campo === "correo" && correoProtegido) return;
     setUsuario((actual) => ({
       ...actual,
       [campo]: valor,
@@ -144,7 +159,6 @@ function EditarUsuario() {
         apellido: usuario.apellido.trim(),
         carnetIdentidad: usuario.carnetIdentidad.trim(),
         correo: usuario.correo.trim(),
-        celular: usuario.celular?.trim() || "",
         activo: usuario.activo,
     };
 
@@ -154,8 +168,6 @@ function EditarUsuario() {
         carnetIdentidad:
             usuarioOriginal.carnetIdentidad.trim(),
         correo: usuarioOriginal.correo.trim(),
-        celular:
-            usuarioOriginal.celular?.trim() || "",
         activo: usuarioOriginal.activo,
     };
 
@@ -212,7 +224,7 @@ function EditarUsuario() {
     if (!usuario.apellido.trim()) {
       return "El apellido es obligatorio";
     }
-    
+
     const nombreValido = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s]+$/;
 
     if (!nombreValido.test(usuario.nombre.trim())) {
@@ -239,11 +251,6 @@ function EditarUsuario() {
 
     if (!correoValido.test(usuario.correo.trim())) {
       return "El correo no tiene un formato válido";
-    }
-    if (usuario.celular?.trim() &&
-        !/^[0-9]+$/.test(usuario.celular.trim())
-      ) {
-          return "El teléfono solo debe contener números";
     }
 
     if (!usuario.idRol) {
@@ -275,7 +282,6 @@ function EditarUsuario() {
         apellido: usuario.apellido.trim(),
         carnetIdentidad: usuario.carnetIdentidad.trim(),
         correo: usuario.correo.trim(),
-        celular: usuario.celular?.trim() || "",
         codigoSis: usuario.codigoSis?.trim() || null,
         activo: usuario.activo,
         idRol: Number(usuario.idRol),
@@ -408,25 +414,14 @@ function EditarUsuario() {
                 <input
                   type="email"
                   value={usuario.correo}
+                  readOnly={correoProtegido}
                   onChange={(e) => actualizarCampo("correo", e.target.value)}
                 />
+                {correoProtegido && (
+                  <small>Correo institucional generado a partir del código SIS.</small>
+                )}
               </div>
 
-              <div className="editar-campo">
-                <label>Teléfono</label>
-
-                <input
-                         value={usuario.celular}
-                         onChange={(e) =>
-                         actualizarCampo(
-                            "celular",
-                         e.target.value.replace(/\D/g, "")
-                        )
-                        }
-                           inputMode="numeric"
-                           placeholder="Ingrese el teléfono"
-                 />
-                </div>
             </div>
           </section>
 

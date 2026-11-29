@@ -1,6 +1,5 @@
 package com.lacomarcasoft.controller;
 
-import com.lacomarcasoft.dto.request.ActualizarTelefonoPerfilSolicitud;
 import com.lacomarcasoft.dto.request.ActualizarDocumentoPerfilSolicitud;
 import com.lacomarcasoft.dto.request.CambiarContrasenaPerfilSolicitud;
 import com.lacomarcasoft.dto.response.PerfilRespuesta;
@@ -34,27 +33,6 @@ public class PerfilControlador {
     @GetMapping("/me")
     public PerfilRespuesta consultar(Authentication auth) {
         return servicio.consultar(obtenerIdUsuario(auth));
-    }
-
-    @PatchMapping("/me/telefono")
-    public PerfilRespuesta actualizarTelefono(
-            Authentication auth,
-            @Valid @RequestBody ActualizarTelefonoPerfilSolicitud solicitud,
-            HttpServletRequest request
-    ) {
-        PerfilRespuesta respuesta = servicio.actualizarTelefono(
-            obtenerIdUsuario(auth),
-            solicitud
-        );
-
-        auditoria.registrar(
-            auth,
-            request,
-            "ACTUALIZAR_TELEFONO_PERFIL",
-            "El usuario actualizó su número de teléfono"
-        );
-
-        return respuesta;
     }
 
     @PatchMapping("/me/documento")

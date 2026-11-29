@@ -1,11 +1,9 @@
-
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import EstudianteNoEncontrado from "./EstudianteNoEncontrado";
 
 import {
   FiAlertCircle,
-  FiCheckCircle,
   FiSearch,
   FiUser,
   FiX,
@@ -62,8 +60,11 @@ function IdentificarCodigo() {
     setCargandoFoto(false);
   };
 
-    const cambiarCodigo = (valor) => {
-    const codigoNumerico = valor.replace(/\D/g, "").slice(0, LONGITUD_MAXIMA);
+  const cambiarCodigo = (valor) => {
+    const codigoNumerico = valor
+      .replace(/\D/g, "")
+      .slice(0, LONGITUD_MAXIMA);
+
     setCodigo(codigoNumerico);
     limpiarIdentificacion();
   };
@@ -127,7 +128,9 @@ function IdentificarCodigo() {
     }
 
     if (!PATRON_CODIGO.test(codigoLimpio)) {
-      setError("El código universitario tiene un formato inválido.");
+      setError(
+        "El código universitario tiene un formato inválido."
+      );
       return;
     }
 
@@ -202,7 +205,6 @@ function IdentificarCodigo() {
     }
   };
 
-  
   const comprobarExamen = () => {
     if (
       !identificado ||
@@ -225,10 +227,8 @@ function IdentificarCodigo() {
     });
   };
 
-
   return (
     <main className="identificacion-pagina">
-
       <header className="identificacion-encabezado">
         <h1>Búsqueda por código universitario</h1>
         <p>
@@ -254,15 +254,15 @@ function IdentificarCodigo() {
               <FiSearch aria-hidden="true" />
 
               <input
-                   id="identificacion-codigo"
-                   type="text"
-                   inputMode="numeric"
-                   value={codigo}
-                   onChange={(e) => cambiarCodigo(e.target.value)}
-                   placeholder="Ej. 202012345"
-                   autoComplete="off"
-                   maxLength={30}
-                   aria-invalid={Boolean(error)}
+                id="identificacion-codigo"
+                type="text"
+                inputMode="numeric"
+                value={codigo}
+                onChange={(e) => cambiarCodigo(e.target.value)}
+                placeholder="Ej. 202012345"
+                autoComplete="off"
+                maxLength={30}
+                aria-invalid={Boolean(error)}
               />
 
               {codigo && (
@@ -311,28 +311,26 @@ function IdentificarCodigo() {
         </div>
       )}
 
-      
-     {error === "Estudiante no encontrado" ? (
-       <EstudianteNoEncontrado
-         codigoConsultado={codigo.trim()}
-         onReintentar={buscarOtro}
-       />
-     ) : (
-       error && (
-         <div
-           className="identificacion-alerta identificacion-error"
-           role="alert"
-         >
-           <FiAlertCircle aria-hidden="true" />
+      {error === "Estudiante no encontrado" ? (
+        <EstudianteNoEncontrado
+          codigoConsultado={codigo.trim()}
+          onReintentar={buscarOtro}
+        />
+      ) : (
+        error && (
+          <div
+            className="identificacion-alerta identificacion-error"
+            role="alert"
+          >
+            <FiAlertCircle aria-hidden="true" />
 
-           <div>
-             <strong>No se pudo identificar al estudiante.</strong>
-             <p>{error}</p>
-           </div>
-         </div>
-       )
-     )}
-
+            <div>
+              <strong>No se pudo identificar al estudiante.</strong>
+              <p>{error}</p>
+            </div>
+          </div>
+        )
+      )}
 
       {!identificado && !error && !buscando && (
         <section className="identificacion-inicial">
@@ -346,24 +344,8 @@ function IdentificarCodigo() {
 
       {identificado && (
         <>
-          <div
-            className="identificacion-alerta identificacion-exito"
-            role="status"
-          >
-            <FiCheckCircle aria-hidden="true" />
-            <div>
-              <strong>
-                Estudiante identificado correctamente.
-              </strong>
-              <p>
-                Se encontró un estudiante que coincide con el
-                código universitario ingresado.
-              </p>
-            </div>
-          </div>
-
           <section className="identificacion-perfil">
-            <h2>Perfil del estudiante</h2>
+            <h2>Estudiante identificado</h2>
 
             <div className="identificacion-perfil-contenido">
               <div className="identificacion-fotografia">
@@ -384,24 +366,16 @@ function IdentificarCodigo() {
               </div>
 
               <dl className="identificacion-perfil-datos">
-
                 <div className="identificacion-detalle">
                   <dt>Nombre:</dt>
                   <dd>{identificado.nombreEstudiante}</dd>
                 </div>
 
                 <div className="identificacion-detalle">
-                  <dt>Carnet:</dt>
+                  <dt>Documento:</dt>
                   <dd>
                     {identificado.documentoIdentidad ||
                       "No registrado"}
-                  </dd>
-                </div>
-
-                <div className="identificacion-detalle">
-                  <dt>Teléfono:</dt>
-                  <dd>
-                    {identificado.telefono || "No registrado"}
                   </dd>
                 </div>
 
@@ -410,6 +384,12 @@ function IdentificarCodigo() {
                   <dd>{identificado.codigoUniversitario}</dd>
                 </div>
 
+                <div className="identificacion-detalle">
+                  <dt>Correo:</dt>
+                  <dd>
+                    {identificado.correo || "No registrado"}
+                  </dd>
+                </div>
               </dl>
             </div>
           </section>
