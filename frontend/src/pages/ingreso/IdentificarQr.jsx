@@ -489,11 +489,6 @@ function IdentificarQr() {
               </div>
 
               <div className="identificacion-detalle">
-                <strong>Teléfono:</strong>
-                <span>{identificado.telefono || "No registrado"}</span>
-              </div>
-
-              <div className="identificacion-detalle">
                 <strong>Examen:</strong>
                 <span>{examenSeleccionado?.nombreExamen || idExamen}</span>
               </div>

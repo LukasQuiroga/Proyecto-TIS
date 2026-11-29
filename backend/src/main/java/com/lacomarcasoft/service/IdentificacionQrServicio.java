@@ -166,7 +166,6 @@ public class IdentificacionQrServicio {
                 estudiante.getCodigoSis(),
                 nombreCompleto,
                 asociadoAlExamen,
-                estudiante.getCelular(),
                 fotoPerfil != null && !fotoPerfil.isBlank()
         );
     }
