@@ -9,7 +9,6 @@ public record UsuarioRespuesta(
     String apellido,
     String carnetIdentidad,
     String correo,
-    String celular,
     List<CarreraRespuesta> carreras,
     String codigoSis,
     Long idRol,

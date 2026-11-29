@@ -12,7 +12,6 @@ import {
 import {
     FiUser,
     FiLock,
-    FiPhone,
     FiX,
     FiSave,
     FiCreditCard,
@@ -90,17 +89,13 @@ const ESTADO_INICIAL = {
     apellido: "",
     carnetIdentidad: "",
     correo: "",
-    telefono: "",
     idRol: "",
     activo: true,
     codigoSis: "",
     idsCarreras: []
 };
 
-
-const CLAVE_ERROR = {
-    telefono: "celular"
-};
+const CLAVE_ERROR = {};
 
 
 const SOLO_LETRAS = /^[\p{L}\p{M} ]+$/u;
@@ -356,25 +351,6 @@ function RegistroUsuario(){
         }
 
 
-        if(
-            formulario.telefono.trim()
-            && !/^[0-9]+$/.test(
-                formulario.telefono.trim()
-            )
-        ){
-
-            erroresValidos.celular =
-                "Solo debe contener números";
-
-        }
-        else if(formulario.telefono.trim().length > 12){
-
-            erroresValidos.celular =
-                "El teléfono no puede superar los 12 caracteres";
-
-        }
-
-
         if(esEstudiante){
 
             if(!formulario.codigoSis.trim()){
@@ -443,8 +419,6 @@ function RegistroUsuario(){
             carnetIdentidad:
                 formulario.carnetIdentidad.trim(),
             correo: formulario.correo.trim(),
-            celular:
-                formulario.telefono.trim() || null,
             idRol: formulario.idRol,
             activo: formulario.activo
         };
@@ -719,7 +693,7 @@ function RegistroUsuario(){
                             etiqueta="Correo electrónico"
                             requerido
                             error={errores.correo}
-                        >
+                         >
 
                             <input
                                 className="registro-input"
@@ -736,42 +710,7 @@ function RegistroUsuario(){
                                 maxLength={50}
                             />
 
-                        </Campo>
-
-
-                        <Campo
-                            etiqueta="Teléfono"
-                            error={errores.celular}
-                        >
-
-                            <div className="registro-campo-con-icono">
-
-                                <span className="registro-icono-input">
-                                    <FiPhone />
-                                </span>
-
-                                <input
-                                    className="registro-input"
-                                    value={formulario.telefono}
-                                    onChange={
-                                        e => {
-                                            const valor =
-                                                e.target.value.replace(/\D/g, "");
-
-                                            cambiar(
-                                                "telefono",
-                                                valor.slice(0, 12)
-                                            );
-                                        }
-                                    }
-                                    placeholder="Ingrese número de teléfono"
-                                    inputMode="numeric"
-                                    maxLength={12}
-                                />
-
-                            </div>
-
-                        </Campo>
+                     </Campo>
 
                     </div>
 
@@ -1100,16 +1039,6 @@ function RegistroUsuario(){
                                 </span>
                                 <span className="registro-modal-dato-valor">
                                     {usuarioRegistrado.correo}
-                                </span>
-                            </div>
-
-                            <div className="registro-modal-dato">
-                                <FiPhone />
-                                <span className="registro-modal-dato-etiqueta">
-                                    Teléfono
-                                </span>
-                                <span className="registro-modal-dato-valor">
-                                    {usuarioRegistrado.celular || "—"}
                                 </span>
                             </div>
 

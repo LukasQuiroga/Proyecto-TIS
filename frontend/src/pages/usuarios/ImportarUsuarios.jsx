@@ -66,7 +66,6 @@ const OBSERVACIONES_INVALIDAS = [
     "Código inválido",
     "Documento inválido",
     "Correo electrónico inválido",
-    "Teléfono inválido",
     "Rol no válido"
 ];
 
@@ -146,11 +145,6 @@ function generarUsuariosDemo(){
                 normalizar(apellido1) +
                 (indice + 1) +
                 "@est.umss.edu",
-            telefono:
-                "7" +
-                String(
-                    (6000000 + indice * 137) % 7000000
-                ).padStart(7, "0"),
             rol,
             estado,
             codigoSis: codigo,
@@ -179,7 +173,6 @@ const DATOS_EJEMPLO = [
         nombres: "María",
         apellidos: "Quispe Mamani",
         correo: "maria.quispe@est.umss.edu",
-        telefono: "71234567",
         rol: "Estudiante",
         estado: "Activo",
         codigo: "20200001",
@@ -190,7 +183,6 @@ const DATOS_EJEMPLO = [
         nombres: "Jorge",
         apellidos: "Flores Rojas",
         correo: "jorge.flores@est.umss.edu",
-        telefono: "71234568",
         rol: "Estudiante",
         estado: "Activo",
         codigo: "20200002",
@@ -204,7 +196,6 @@ const COLUMNAS_ARCHIVO = [
     "Nombres",
     "Apellidos",
     "Correo electrónico",
-    "Teléfono",
     "Rol",
     "Estado",
     "Código universitario (solo Estudiante)",
@@ -276,16 +267,6 @@ const COLUMNAS_CSV = [
             "correo institucional",
             "email",
             "e mail"
-        ]
-    },
-    {
-        campo: "telefono",
-        etiquetas: [
-            "telefono",
-            "telefono celular",
-            "celular",
-            "tel",
-            "telefono movil"
         ]
     },
     {
@@ -607,17 +588,6 @@ const validarFilaLocal = (fila) => {
 
     }
 
-    const telefono =
-        (fila.telefono || "").trim();
-
-    if(telefono && !/^\d+$/.test(telefono)){
-
-        errores.push(
-            "Teléfono inválido"
-        );
-
-    }
-
     if(!(fila.rol || "").trim()){
 
         errores.push(
@@ -859,8 +829,6 @@ function convertirFilas(registros){
 
                 correo: valor("correo"),
 
-                telefono: valor("telefono"),
-
                 rol: valor("rol"),
 
                 estado: valor("estado"),
@@ -968,7 +936,6 @@ function ImportarUsuarios(){
                         fila.nombres,
                         fila.apellidos,
                         fila.correo,
-                        fila.telefono,
                         fila.rol,
                         fila.codigoSis,
                         fila.carreras,
@@ -989,9 +956,9 @@ function ImportarUsuarios(){
     const descargarPlantilla = () => {
 
         const cabecera =
-            "Documento,Nombres,Apellidos," +
-            "Correo,Teléfono,Rol,Estado," +
-            "Código universitario,Carreras";
+           "Documento,Nombres,Apellidos," +
+           "Correo,Rol,Estado," +
+           "Código universitario,Carreras";
 
         const contenido = DATOS_EJEMPLO.map(
             fila => [
@@ -1000,7 +967,6 @@ function ImportarUsuarios(){
                 fila.nombres,
                 fila.apellidos,
                 fila.correo,
-                fila.telefono,
                 fila.rol,
                 fila.estado,
                 fila.codigo,
@@ -1507,7 +1473,6 @@ function ImportarUsuarios(){
                                 <th>Nombres</th>
                                 <th>Apellidos</th>
                                 <th>Correo electrónico</th>
-                                <th>Teléfono</th>
                                 <th>Rol</th>
                                 <th>Estado</th>
                                 <th>Cod.</th>
@@ -1526,7 +1491,6 @@ function ImportarUsuarios(){
                                             <td>{fila.nombres}</td>
                                             <td>{fila.apellidos}</td>
                                             <td>{fila.correo}</td>
-                                            <td>{fila.telefono}</td>
                                             <td>{fila.rol}</td>
                                             <td>
                                                 <span className="import-chip import-chip-verde">
@@ -1618,7 +1582,6 @@ function ImportarUsuarios(){
                                 <th>Nombres</th>
                                 <th>Apellidos</th>
                                 <th>Correo electrónico</th>
-                                <th>Teléfono</th>
                                 <th>Rol</th>
                                 <th>Estado</th>
                                 <th>Código</th>
@@ -1648,7 +1611,6 @@ function ImportarUsuarios(){
                                             <td>{fila.nombres}</td>
                                             <td>{fila.apellidos}</td>
                                             <td>{fila.correo}</td>
-                                            <td>{fila.telefono}</td>
                                             <td>{fila.rol}</td>
 
                                             <td>

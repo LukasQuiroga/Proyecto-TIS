@@ -32,9 +32,6 @@ public class Usuario {
     @Column(name = "carnet_identidad", unique = true)
     private String carnetIdentidad;
 
-    @Column(name = "celular")
-    private String celular;
-
     @Column(name = "foto_perfil", length = 500)
     private String fotoPerfil;
 
@@ -124,14 +121,6 @@ public class Usuario {
 
     public void setCarnetIdentidad(String carnetIdentidad) {
         this.carnetIdentidad = carnetIdentidad;
-    }
-
-    public String getCelular() {
-        return celular;
-    }
-
-    public void setCelular(String celular) {
-        this.celular = celular;
     }
 
     public String getFotoPerfil() {

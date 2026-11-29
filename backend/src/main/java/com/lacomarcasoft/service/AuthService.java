@@ -99,7 +99,6 @@ public class AuthService {
                 usuario.getApellido(),
                 usuario.getCarnetIdentidad(),
                 usuario.getCorreo(),
-                usuario.getCelular(),
                 usuario.getCarreras() == null
                     ? List.of()
                     : usuario.getCarreras()

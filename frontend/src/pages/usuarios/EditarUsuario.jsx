@@ -51,7 +51,6 @@ function EditarUsuario() {
                apellido: datos.apellido || "",
                carnetIdentidad: datos.carnetIdentidad || "",
                correo: datos.correo || "",
-               celular: datos.celular || "",
                codigoSis: datos.codigoSis || "",
                idRol: datos.idRol || "",
                activo: datos.activo ?? true,
@@ -144,7 +143,6 @@ function EditarUsuario() {
         apellido: usuario.apellido.trim(),
         carnetIdentidad: usuario.carnetIdentidad.trim(),
         correo: usuario.correo.trim(),
-        celular: usuario.celular?.trim() || "",
         activo: usuario.activo,
     };
 
@@ -154,8 +152,6 @@ function EditarUsuario() {
         carnetIdentidad:
             usuarioOriginal.carnetIdentidad.trim(),
         correo: usuarioOriginal.correo.trim(),
-        celular:
-            usuarioOriginal.celular?.trim() || "",
         activo: usuarioOriginal.activo,
     };
 
@@ -240,11 +236,6 @@ function EditarUsuario() {
     if (!correoValido.test(usuario.correo.trim())) {
       return "El correo no tiene un formato válido";
     }
-    if (usuario.celular?.trim() &&
-        !/^[0-9]+$/.test(usuario.celular.trim())
-      ) {
-          return "El teléfono solo debe contener números";
-    }
 
     if (!usuario.idRol) {
       return "Debe seleccionar un rol";
@@ -275,7 +266,6 @@ function EditarUsuario() {
         apellido: usuario.apellido.trim(),
         carnetIdentidad: usuario.carnetIdentidad.trim(),
         correo: usuario.correo.trim(),
-        celular: usuario.celular?.trim() || "",
         codigoSis: usuario.codigoSis?.trim() || null,
         activo: usuario.activo,
         idRol: Number(usuario.idRol),
@@ -412,21 +402,6 @@ function EditarUsuario() {
                 />
               </div>
 
-              <div className="editar-campo">
-                <label>Teléfono</label>
-
-                <input
-                         value={usuario.celular}
-                         onChange={(e) =>
-                         actualizarCampo(
-                            "celular",
-                         e.target.value.replace(/\D/g, "")
-                        )
-                        }
-                           inputMode="numeric"
-                           placeholder="Ingrese el teléfono"
-                 />
-                </div>
             </div>
           </section>
 

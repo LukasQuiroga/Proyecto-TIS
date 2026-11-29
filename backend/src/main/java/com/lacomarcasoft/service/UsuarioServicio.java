@@ -354,11 +354,6 @@ public class UsuarioServicio {
                             fila.correo()
                     );
 
-            String telefono =
-                    limpiar(
-                            fila.telefono()
-                    );
-
             String rolTexto =
                     limpiar(
                             fila.rol()
@@ -436,14 +431,6 @@ public class UsuarioServicio {
 
                 observaciones.add(
                         "Correo electrónico inválido"
-                );
-
-            }
-
-            if(!telefono.isBlank() && !soloDigitos(telefono)){
-
-                observaciones.add(
-                        "Teléfono inválido"
                 );
 
             }
@@ -592,11 +579,6 @@ public class UsuarioServicio {
 
                     usuario.setContrasena(documento);
 
-                    usuario.setCelular(
-                            telefono.isBlank()
-                                    ? null
-                                    : telefono
-                    );
 
                     if(esEstudiante){
 
@@ -631,7 +613,6 @@ public class UsuarioServicio {
                                     nombres,
                                     apellidos,
                                     correo,
-                                    telefono,
                                     rolTexto,
                                     "Registrado",
                                     codigoSis,
@@ -653,7 +634,6 @@ public class UsuarioServicio {
                                     nombres,
                                     apellidos,
                                     correo,
-                                    telefono,
                                     rolTexto,
                                     codigoSis,
                                     carreras,
@@ -672,7 +652,6 @@ public class UsuarioServicio {
                                 nombres,
                                 apellidos,
                                 correo,
-                                telefono,
                                 rolTexto,
                                 codigoSis,
                                 carreras,
@@ -694,7 +673,6 @@ public class UsuarioServicio {
             String nombres,
             String apellidos,
             String correo,
-            String telefono,
             String rol,
             String codigoSis,
             List<String> carreras,
@@ -707,7 +685,6 @@ public class UsuarioServicio {
                 nombres,
                 apellidos,
                 correo,
-                telefono,
                 rol,
                 observaciones.isEmpty()
                         ? "Activo"
@@ -982,11 +959,6 @@ public class UsuarioServicio {
                         ? ""
                         : datos.correo().trim();
 
-        String celular =
-                datos.celular() == null
-                        || datos.celular().isBlank()
-                        ? null
-                        : datos.celular().trim();
 
         if(nombre.isBlank()){
 
@@ -1098,18 +1070,6 @@ public class UsuarioServicio {
 
         }
 
-        if(celular != null
-                && !soloDigitos(celular)){
-
-            errores.add(
-                    new CampoError(
-                            "celular",
-                            "El teléfono debe contener solo números"
-                    )
-            );
-
-        }
-
         if(codigoSisValido
                 && usuarioRepositorio.findByCodigoSis(codigoSis).isPresent()){
 
@@ -1208,9 +1168,6 @@ public class UsuarioServicio {
                 contrasena
         );
 
-        usuario.setCelular(
-                celular
-        );
 
         if(codigoSis == null || codigoSis.isBlank()){
 
@@ -1352,16 +1309,6 @@ public class UsuarioServicio {
 
         }
 
-        if(datos.celular() != null
-                && !datos.celular().isBlank()
-                && !soloDigitos(datos.celular())){
-
-            throw new RuntimeException(
-                    "El teléfono solo debe contener números"
-            );
-
-        }
-
         Usuario usuarioExistenteCorreo =
                 usuarioRepositorio.findByCorreo(
                         correo
@@ -1429,13 +1376,6 @@ public class UsuarioServicio {
 
         usuario.setCorreo(
                 correo
-        );
-
-        usuario.setCelular(
-                datos.celular() == null
-                        || datos.celular().isBlank()
-                        ? null
-                        : datos.celular()
         );
 
         if(datos.idsCarreras() != null){
@@ -1558,8 +1498,6 @@ public class UsuarioServicio {
                 usuario.getCarnetIdentidad(),
 
                 usuario.getCorreo(),
-
-                usuario.getCelular(),
 
                 usuario.getCarreras() == null
                         ? List.of()

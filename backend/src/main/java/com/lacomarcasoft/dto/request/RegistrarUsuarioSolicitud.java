@@ -28,8 +28,6 @@ public record RegistrarUsuarioSolicitud(
 
         Boolean activo,
 
-        String celular,
-
         String codigoSis,
 
         List<Long> idsCarreras
