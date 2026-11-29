@@ -94,11 +94,6 @@ public class SecurityConfig {
 
                 .requestMatchers(
                     HttpMethod.PATCH,
-                    "/api/perfil/me/telefono"
-                ).authenticated()
-
-                .requestMatchers(
-                    HttpMethod.PATCH,
                     "/api/perfil/me/documento"
                 ).authenticated()
 

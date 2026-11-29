@@ -5,11 +5,6 @@ export const obtenerMiPerfil = async () => {
   return data;
 };
 
-export const actualizarTelefonoPerfil = async (celular) => {
-  const { data } = await api.patch("/perfil/me/telefono", { celular });
-  return data;
-};
-
 export const actualizarDocumentoPerfil = async (carnetIdentidad) => {
   const { data } = await api.patch("/perfil/me/documento", { carnetIdentidad });
   return data;

@@ -1,6 +1,5 @@
 package com.lacomarcasoft.service;
 
-import com.lacomarcasoft.dto.request.ActualizarTelefonoPerfilSolicitud;
 import com.lacomarcasoft.dto.request.ActualizarDocumentoPerfilSolicitud;
 import com.lacomarcasoft.dto.request.CambiarContrasenaPerfilSolicitud;
 import com.lacomarcasoft.dto.response.PerfilRespuesta;
@@ -41,38 +40,6 @@ public class PerfilServicio {
             usuarioServicio.buscarRespuesta(idUsuario),
             usuario.getFotoPerfil()
         );
-    }
-
-    @Transactional
-    public PerfilRespuesta actualizarTelefono(
-            Long idUsuario,
-            ActualizarTelefonoPerfilSolicitud solicitud
-    ) {
-        Usuario usuario = obtenerUsuario(idUsuario);
-
-        String celular = solicitud.celular().trim();
-
-        if (!celular.matches("^\\+?[0-9][0-9\\s-]{6,28}$")) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Ingrese un numero de telefono valido"
-            );
-        }
-
-        if (!celular.equals(usuario.getCelular())) {
-            usuario.setCelular(celular);
-            usuarios.saveAndFlush(usuario);
-
-            auditoria.registrar(
-                idUsuario,
-                "ACTUALIZAR_TELEFONO_PERFIL",
-                "El usuario actualizo su telefono de contacto",
-                null,
-                true
-            );
-        }
-
-        return consultar(idUsuario);
     }
 
     @Transactional
