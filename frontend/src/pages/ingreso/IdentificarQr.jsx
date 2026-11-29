@@ -160,7 +160,7 @@ function IdentificarQr() {
           return;
         }
 
-        setIdentificado(datos);
+        setIdentificado({ ...datos, codigoQr: token });
 
         if (datos.tieneFoto && datos.asociadoAlExamen) {
           try {
@@ -306,6 +306,7 @@ function IdentificarQr() {
       state: {
         origenIdentificacion: "QR",
         idExamenInicial: examen,
+        codigoQr: identificado.codigoQr,
         identificacionEstudiante: {
           idEstudiante,
           nombreEstudiante: identificado.nombreEstudiante,

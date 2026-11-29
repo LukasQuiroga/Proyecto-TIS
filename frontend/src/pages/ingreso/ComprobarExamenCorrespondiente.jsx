@@ -645,6 +645,7 @@ function ComprobarExamenCorrespondiente() {
                 estudiante.codigoUniversitario || ""
               }
               metodoRegistro={origenIdentificacion}
+              codigoQr={location.state?.codigoQr}
             />
           </div>
         )}
