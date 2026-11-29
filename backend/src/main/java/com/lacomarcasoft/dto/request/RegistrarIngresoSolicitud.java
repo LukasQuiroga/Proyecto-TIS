@@ -16,5 +16,7 @@ public record RegistrarIngresoSolicitud(
         regexp = "QR|CODIGO|DOCUMENTO",
         message = "El metodo de registro debe ser QR, CODIGO o DOCUMENTO"
     )
-    String metodoRegistro
+    String metodoRegistro,
+
+    String codigoQr
 ) {}

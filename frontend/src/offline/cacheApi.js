@@ -1,7 +1,8 @@
 const NOMBRE_BD = "exampass-offline";
-const VERSION_BD = 2;
+const VERSION_BD = 3;
 const ALMACEN = "respuestas-get";
 export const ALMACEN_COLA = "cola-operaciones";
+const ALMACEN_QR = "codigos-qr-offline";
 const MAX_RESPUESTAS_CACHEADAS = 10_000;
 const MAX_BYTES_RESPUESTA = 10_000_000;
 const MAX_BYTES_CACHE = 250_000_000;
@@ -32,6 +33,9 @@ function abrirBd() {
       }
       if (!bd.objectStoreNames.contains(ALMACEN_COLA)) {
         bd.createObjectStore(ALMACEN_COLA, { keyPath: "id" });
+      }
+      if (!bd.objectStoreNames.contains(ALMACEN_QR)) {
+        bd.createObjectStore(ALMACEN_QR, { keyPath: "clave" });
       }
     };
     solicitud.onsuccess = () => {
@@ -87,8 +91,9 @@ function contieneCampoSensible(valor) {
   if (!valor || typeof valor !== "object") return false;
   return Object.entries(valor).some(
     ([nombre, dato]) =>
-      /password|contrasena|contraseña|token|secret|clave/i.test(nombre) ||
-      contieneCampoSensible(dato),
+      /password|contrasena|contraseña|token|secret|clave|codigoqr/i.test(
+        nombre,
+      ) || contieneCampoSensible(dato),
   );
 }
 
@@ -112,16 +117,16 @@ export async function guardarRespuestaGet(response) {
     response.status >= 300 ||
     contieneCampoSensible(response.data)
   ) {
-    return;
+    return false;
   }
 
   try {
     const bytes = bytesRespuesta(response.data);
-    if (!bytes) return;
-    if (bytes > MAX_BYTES_RESPUESTA) return;
+    if (!bytes) return false;
+    if (bytes > MAX_BYTES_RESPUESTA) return false;
 
     const bd = await abrirBd();
-    if (!bd) return;
+    if (!bd) return false;
     let resolveGuardado;
     let rejectGuardado;
     const guardado = new Promise((resolve, reject) => {
@@ -169,8 +174,75 @@ export async function guardarRespuestaGet(response) {
       }
     };
     await guardado;
+    return true;
   } catch (error) {
     console.warn("No se pudo guardar la consulta para uso offline:", error);
+    return false;
+  }
+}
+
+export async function guardarCodigosQrOffline(idExamen, codigos) {
+  const idUsuario = idUsuarioActual();
+  if (!idUsuario || !idExamen || !Array.isArray(codigos)) return false;
+
+  const normalizados = codigos.filter(
+    (codigo) =>
+      codigo &&
+      String(codigo.idExamen) === String(idExamen) &&
+      codigo.codigoQr &&
+      codigo.idEstudiante,
+  );
+  const bd = await abrirBd();
+  if (!bd) return false;
+
+  return new Promise((resolve, reject) => {
+    const clave = `${idUsuario}|${idExamen}`;
+    const transaccion = bd.transaction(ALMACEN_QR, "readwrite");
+    transaccion.objectStore(ALMACEN_QR).put({
+      clave,
+      idUsuario: String(idUsuario),
+      idExamen: String(idExamen),
+      codigos: normalizados,
+      actualizado: Date.now(),
+    });
+    transaccion.oncomplete = () => resolve(true);
+    transaccion.onerror = () => reject(transaccion.error);
+    transaccion.onabort = () => reject(transaccion.error);
+  }).catch((error) => {
+    console.warn("No se pudieron guardar los QR para uso sin conexión:", error);
+    return false;
+  });
+}
+
+export async function buscarCodigoQrOffline(idExamen, codigoQr) {
+  const idUsuario = idUsuarioActual();
+  if (!idUsuario || !idExamen || !codigoQr) return null;
+
+  try {
+    const bd = await abrirBd();
+    if (!bd) return null;
+
+    return await new Promise((resolve, reject) => {
+      const solicitud = bd
+        .transaction(ALMACEN_QR, "readonly")
+        .objectStore(ALMACEN_QR)
+        .get(`${idUsuario}|${idExamen}`);
+      solicitud.onsuccess = () => {
+        const registro = solicitud.result;
+        if (!registro || registro.idUsuario !== String(idUsuario)) {
+          resolve(null);
+          return;
+        }
+        resolve(
+          registro.codigos.find((codigo) => codigo.codigoQr === codigoQr) ||
+            null,
+        );
+      };
+      solicitud.onerror = () => reject(solicitud.error);
+    });
+  } catch (error) {
+    console.warn("No se pudo consultar el QR guardado:", error);
+    return null;
   }
 }
 
@@ -221,8 +293,14 @@ export async function limpiarCacheOffline() {
     if (!bd) return;
 
     await new Promise((resolve, reject) => {
-      const transaccion = bd.transaction(ALMACEN, "readwrite");
+      const almacenes = bd.objectStoreNames.contains(ALMACEN_QR)
+        ? [ALMACEN, ALMACEN_QR]
+        : [ALMACEN];
+      const transaccion = bd.transaction(almacenes, "readwrite");
       transaccion.objectStore(ALMACEN).clear();
+      if (bd.objectStoreNames.contains(ALMACEN_QR)) {
+        transaccion.objectStore(ALMACEN_QR).clear();
+      }
       transaccion.oncomplete = resolve;
       transaccion.onerror = () => reject(transaccion.error);
       transaccion.onabort = () => reject(transaccion.error);

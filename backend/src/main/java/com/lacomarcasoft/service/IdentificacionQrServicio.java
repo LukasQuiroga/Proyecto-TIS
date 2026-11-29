@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Objects;
 
 @Service
@@ -21,6 +22,14 @@ public class IdentificacionQrServicio {
     private final QrExamenServicio qrExamenServicio;
     private final AccesoExamenDocenteServicio accesoExamenDocente;
     private final JdbcTemplate jdbc;
+
+    public record CodigoQrOffline(
+            Long idExamen,
+            Long idEstudiante,
+            String nombreEstudiante,
+            String codigoQr,
+            boolean asociadoAlExamen
+    ) {}
 
     public IdentificacionQrServicio(
             QrExamenEstudianteRepositorio qrRepositorio,
@@ -168,5 +177,39 @@ public class IdentificacionQrServicio {
                 asociadoAlExamen,
                 fotoPerfil != null && !fotoPerfil.isBlank()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<CodigoQrOffline> listarCodigosOffline(Long idExamen) {
+        accesoExamenDocente.verificarExamenActual(idExamen);
+
+        return qrRepositorio.listarConDetallePorExamen(idExamen).stream()
+                .filter(qr -> Boolean.FALSE.equals(qr.getRevocado()))
+                .filter(qr -> qr.getEstudiante() != null
+                        && Boolean.TRUE.equals(qr.getEstudiante().getActivo()))
+                .filter(qr -> qr.getTokenCifrado() != null
+                        && !qr.getTokenCifrado().isBlank())
+                .map(qr -> new CodigoQrOffline(
+                        idExamen,
+                        qr.getEstudiante().getIdUsuario(),
+                        (qr.getEstudiante().getNombre() + " "
+                                + qr.getEstudiante().getApellido()).trim(),
+                        qr.getTokenCifrado(),
+                        Boolean.TRUE.equals(jdbc.queryForObject("""
+                            SELECT EXISTS (
+                                SELECT 1
+                                FROM academico.examen e
+                                JOIN academico.materia_estudiante me
+                                    ON me.id_materia = e.id_materia
+                                WHERE e.id_examen = ?
+                                  AND me.id_estudiante = ?
+                            )
+                            """,
+                            Boolean.class,
+                            idExamen,
+                            qr.getEstudiante().getIdUsuario()
+                        ))
+                ))
+                .toList();
     }
 }
