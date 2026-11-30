@@ -88,6 +88,27 @@ Optional<Usuario> findByCodigoSis(
         """)
     List<Usuario> listarDocentesActivos();
 
+    @Query("""
+        SELECT u
+        FROM Usuario u
+        WHERE u.activo = true
+        AND UPPER(u.rol.nombreRol) = 'ESTUDIANTE'
+        AND (
+            LOWER(u.nombre) LIKE LOWER(CONCAT('%', :termino, '%'))
+            OR LOWER(u.apellido) LIKE LOWER(CONCAT('%', :termino, '%'))
+            OR LOWER(CONCAT(u.nombre, ' ', u.apellido))
+                LIKE LOWER(CONCAT('%', :termino, '%'))
+            OR LOWER(CONCAT(u.apellido, ' ', u.nombre))
+                LIKE LOWER(CONCAT('%', :termino, '%'))
+            OR UPPER(u.codigoSis) LIKE UPPER(CONCAT('%', :termino, '%'))
+        )
+        ORDER BY u.apellido ASC, u.nombre ASC
+        """)
+    List<Usuario> buscarEstudiantes(
+        @Param("termino") String termino,
+        Pageable pageable
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM Usuario u WHERE u.idUsuario = :idUsuario")
     Optional<Usuario> bloquearDocente(@Param("idUsuario") Long idUsuario);
