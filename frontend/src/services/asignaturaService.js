@@ -31,3 +31,7 @@ export const obtenerDocentesActivos = (idFacultad) => {
     },
   });
 };
+
+export const obtenerCodigoAsignaturaDisponible = () => {
+  return api.get("/asignaturas/codigo-disponible");
+};

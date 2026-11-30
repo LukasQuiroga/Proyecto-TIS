@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/asignaturas")
@@ -116,6 +117,17 @@ public class AsignaturaControlador {
                 asignaturaServicio.listarDocentesPorFacultad(idFacultad)
         );
         }
+
+    @GetMapping("/codigo-disponible")
+    public ResponseEntity<Map<String, String>> obtenerCodigoDisponible() {
+
+        return ResponseEntity.ok(
+                Map.of(
+                        "codigo",
+                        asignaturaServicio.generarCodigoDisponible()
+                )
+        );
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<AsignaturaRespuesta> obtenerPorId(

@@ -12,6 +12,8 @@ import com.lacomarcasoft.repository.UsuarioRepositorio;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -109,8 +111,43 @@ class AsignaturaServicioTest {
         assertEquals(2L, resultado.get(0).idAsignatura());
     }
 
-    private Asignatura asignatura(Long id, String codigo, String nombre) {
+    @Test
+    void debeGenerarCodigoDisponibleConFormatoEsperado() {
 
+        when(asignaturaRepositorio.existeCodigo(any())).thenReturn(false);
+
+        String codigo = asignaturaServicio.generarCodigoDisponible();
+
+        assertTrue(codigo.matches("^[A-Z]{3}-\\d{3}$"));
+        verify(asignaturaRepositorio).existeCodigo(codigo);
+    }
+
+    @Test
+    void debeReintentarCuandoElCodigoYaExiste() {
+
+        when(asignaturaRepositorio.existeCodigo(any()))
+                .thenReturn(true, false);
+
+        String codigo = asignaturaServicio.generarCodigoDisponible();
+
+        assertTrue(codigo.matches("^[A-Z]{3}-\\d{3}$"));
+    }
+
+    @Test
+    void debeFallarCuandoNoHayCodigoDisponible() {
+
+        when(asignaturaRepositorio.existeCodigo(any())).thenReturn(true);
+
+        ResponseStatusException error = org.junit.jupiter.api.Assertions
+                .assertThrows(
+                        ResponseStatusException.class,
+                        () -> asignaturaServicio.generarCodigoDisponible()
+                );
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, error.getStatusCode());
+    }
+
+    private Asignatura asignatura(Long id, String codigo, String nombre) {
         Asignatura asignatura = new Asignatura();
         asignatura.setIdAsignatura(id);
         asignatura.setCodigoAsignatura(codigo);

@@ -29,9 +29,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class AsignaturaServicio {
+
+    private static final int MAX_INTENTOS_CODIGO = 1000;
 
     private final AsignaturaRepositorio asignaturaRepositorio;
     private final AsignaturaCarreraRepositorio asignaturaCarreraRepositorio;
@@ -284,6 +287,40 @@ public class AsignaturaServicio {
                                         .contains(termino))
                 .map(this::convertirRespuesta)
                 .toList();
+    }
+
+
+    @Transactional(readOnly = true)
+    public String generarCodigoDisponible() {
+
+        for (int intento = 0; intento < MAX_INTENTOS_CODIGO; intento++) {
+
+            String codigo = generarCodigoAsignatura();
+
+            if (!asignaturaRepositorio.existeCodigo(codigo)) {
+                return codigo;
+            }
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "No se pudo generar un código único para la asignatura"
+        );
+    }
+
+    private String generarCodigoAsignatura() {
+
+        StringBuilder letras = new StringBuilder(3);
+
+        for (int i = 0; i < 3; i++) {
+            letras.append(
+                    (char) ('A' + ThreadLocalRandom.current().nextInt(26))
+            );
+        }
+
+        int numero = ThreadLocalRandom.current().nextInt(1000);
+
+        return letras + "-" + String.format("%03d", numero);
     }
 
 
