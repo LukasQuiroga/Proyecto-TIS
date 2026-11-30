@@ -279,13 +279,16 @@ public class UsuarioControlador {
             @Valid
             @RequestBody ActualizarUsuarioSolicitud solicitud,
 
+            Authentication authentication,
+
             HttpServletRequest request
 
     ){
 
         usuarioServicio.modificar(
                 id,
-                solicitud
+                solicitud,
+                idUsuarioAutenticado(authentication)
         );
 
 
@@ -300,6 +303,26 @@ public class UsuarioControlador {
         return ResponseEntity.ok(
                 usuarioServicio.buscarRespuesta(id)
 
+        );
+
+    }
+
+    private Long idUsuarioAutenticado(Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Debe iniciar sesión"
+            );
+        }
+
+        if (authentication.getDetails() instanceof Long idUsuario) {
+            return idUsuario;
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "No se pudo identificar al usuario"
         );
 
     }
