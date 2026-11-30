@@ -59,8 +59,10 @@
 
 .lista-roles-titulo {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
 }
 
 .lista-roles-titulo h2,
@@ -68,6 +70,13 @@
   margin: 0;
   color: #173b60;
   font-size: 18px;
+}
+
+.acciones-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .rol-seleccionado {
@@ -105,6 +114,21 @@
   color: #ffffff;
   font-size: 13px;
   cursor: pointer;
+}
+
+.lista-roles-titulo .boton-eliminar-rol {
+  background: #ffffff;
+  border: 1px solid #dc3545;
+  color: #c82333;
+}
+
+.lista-roles-titulo .boton-eliminar-rol:hover:not(:disabled) {
+  background: #fff1f2;
+}
+
+.lista-roles-titulo .boton-eliminar-rol:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .tabla-roles-scroll {
@@ -351,6 +375,81 @@
   margin: 15px 0 25px;
   color: #183b5d;
   font-size: 20px;
+}
+
+.modal-confirmacion-rol {
+  max-width: calc(100vw - 32px);
+}
+
+.modal-confirmacion-rol p {
+  color: #526b82;
+  line-height: 1.5;
+}
+
+.opcion-eliminacion-rol {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #dce8f1;
+  border-radius: 8px;
+  color: #173b60;
+  cursor: pointer;
+}
+
+.opcion-eliminacion-rol input {
+  margin-top: 3px;
+}
+
+.opcion-eliminacion-rol span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.opcion-eliminacion-rol small {
+  color: #657b91;
+  line-height: 1.4;
+}
+
+.campo-rol-destino {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 14px 0;
+  color: #173b60;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.campo-rol-destino select {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #ccd9e5;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #38536b;
+}
+
+.modal-confirmacion-rol .aviso-borrado-usuarios {
+  padding: 10px 12px;
+  border-left: 3px solid #dc3545;
+  border-radius: 4px;
+  background: #fff4f4;
+  color: #8f2632;
+  font-size: 13px;
+}
+
+.boton-confirmar-eliminar {
+  background: #dc3545;
+  border: 1px solid #dc3545;
+  color: #ffffff;
+}
+
+.boton-confirmar-eliminar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .icono-exito {

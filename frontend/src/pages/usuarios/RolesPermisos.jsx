@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import "./RolesPermisos.css";
 import { obtenerRoles, obtenerPermisos, actualizarPermisosRol,
-  crearRol as crearRolServicio
+  crearRol as crearRolServicio,
+  eliminarRol as eliminarRolServicio,
+  obtenerUsoRol
 } from "../../services/rolService";
+
+const ROLES_SISTEMA = new Set([
+  "ADMINISTRADOR",
+  "DOCENTE",
+  "ESTUDIANTE",
+]);
 
 const PERMISOS_DOCENTE = [
   "GESTIONAR_USUARIOS",
@@ -108,6 +116,17 @@ function RolesPermisos() {
     const [mostrarExitoPermisos, setMostrarExitoPermisos] = useState(false);
     const [mostrarError, setMostrarError] = useState(false);
     const [mensajeError, setMensajeError] = useState("");
+    const [confirmarEliminacion, setConfirmarEliminacion] = useState(false);
+    const [eliminandoRol, setEliminandoRol] = useState(false);
+    const [consultandoUsuariosRol, setConsultandoUsuariosRol] = useState(false);
+    const [cantidadUsuariosRol, setCantidadUsuariosRol] = useState(0);
+    const [estrategiaEliminacion, setEstrategiaEliminacion] = useState("");
+    const [rolDestinoId, setRolDestinoId] = useState("");
+    const [mostrarExitoEliminacion, setMostrarExitoEliminacion] = useState(false);
+    const [mensajeExitoEliminacion, setMensajeExitoEliminacion] = useState("");
+    const rolProtegido = ROLES_SISTEMA.has(
+        rolSeleccionado?.nombre?.trim().toUpperCase()
+    );
   
     const abrirModalNuevoRol = () => {
 
@@ -164,6 +183,15 @@ function RolesPermisos() {
     };
 
     const crearRol = async () => {
+        const nombreNormalizado = nuevoRol.nombre.trim().toLowerCase();
+        if (roles.some((rol) => rol.nombre.trim().toLowerCase() === nombreNormalizado)) {
+            setMensajeError(
+                "Ya existe un rol con ese nombre, aunque cambies mayúsculas o minúsculas."
+            );
+            setMostrarError(true);
+            return;
+        }
+
         if (nuevoRol.permisos.length === 0) {
             setMensajeError(
                 "Debe asignar al menos un permiso al nuevo rol."
@@ -176,7 +204,7 @@ function RolesPermisos() {
 
             const respuesta = await crearRolServicio({
 
-                nombreRol: nuevoRol.nombre,
+                nombreRol: nuevoRol.nombre.trim(),
                 descripcionRol: nuevoRol.descripcion,
                 permisos: nuevoRol.permisos
 
@@ -201,9 +229,10 @@ function RolesPermisos() {
 
         } catch(error) {
 
-            const mensaje =
-                error.response?.data?.errores?.[0]?.mensaje ||
-                "No se pudo crear el rol.";
+            const detalleError = error.response?.data;
+            const mensaje = typeof detalleError === "string"
+                ? detalleError
+                : detalleError?.errores?.[0]?.mensaje || "No se pudo crear el rol.";
 
             setMensajeError(mensaje);
             setMostrarError(true);
@@ -264,6 +293,81 @@ function RolesPermisos() {
         }
 
     };
+
+    const prepararEliminacionRol = async () => {
+        if (!rolSeleccionado || rolProtegido) return;
+
+        try {
+            setConsultandoUsuariosRol(true);
+            const respuesta = await obtenerUsoRol(rolSeleccionado.id);
+            const cantidad = respuesta.data.cantidadUsuarios || 0;
+            setCantidadUsuariosRol(cantidad);
+            setEstrategiaEliminacion("");
+            setRolDestinoId("");
+            if (cantidad === 0) {
+                await eliminarRolSeleccionado(cantidad);
+            } else {
+                setConfirmarEliminacion(true);
+            }
+        } catch (error) {
+            const detalleError = error.response?.data;
+            setMensajeError(
+                typeof detalleError === "string"
+                    ? detalleError
+                    : "No se pudo consultar cuántos usuarios tiene el rol."
+            );
+            setMostrarError(true);
+        } finally {
+            setConsultandoUsuariosRol(false);
+        }
+    };
+
+    const eliminarRolSeleccionado = async (cantidadUsuarios = cantidadUsuariosRol) => {
+        if (!rolSeleccionado || rolProtegido) return;
+        if (cantidadUsuarios > 0 && !estrategiaEliminacion) return;
+        if (
+            estrategiaEliminacion === "REASIGNAR_USUARIOS" &&
+            !rolDestinoId
+        ) return;
+
+        try {
+            setEliminandoRol(true);
+            const parametros = cantidadUsuarios > 0
+                ? {
+                    accion: estrategiaEliminacion,
+                    ...(estrategiaEliminacion === "REASIGNAR_USUARIOS"
+                        ? { rolDestinoId }
+                        : {}),
+                }
+                : undefined;
+            await eliminarRolServicio(rolSeleccionado.id, parametros);
+            setRoles((rolesActuales) =>
+                rolesActuales.filter((rol) => rol.id !== rolSeleccionado.id)
+            );
+            setRolSeleccionado(null);
+            setPermisosSeleccionados([]);
+            setConfirmarEliminacion(false);
+            setMensajeExitoEliminacion(
+                cantidadUsuarios === 0
+                    ? "El rol se eliminó correctamente."
+                    : estrategiaEliminacion === "ELIMINAR_USUARIOS"
+                      ? `Se eliminaron ${cantidadUsuarios} usuarios junto con el rol.`
+                      : `Se reasignaron ${cantidadUsuarios} usuarios al rol seleccionado y se eliminó el rol anterior.`
+            );
+            setMostrarExitoEliminacion(true);
+        } catch (error) {
+            setConfirmarEliminacion(false);
+            const detalleError = error.response?.data;
+            setMensajeError(
+                typeof detalleError === "string"
+                    ? detalleError
+                    : "No se pudo eliminar el rol."
+            );
+            setMostrarError(true);
+        } finally {
+            setEliminandoRol(false);
+        }
+    };
     
   return (
     <div className="roles-permisos">
@@ -283,11 +387,34 @@ function RolesPermisos() {
                             Lista de Roles
                         </h2>
 
-                        <button
-                            onClick={abrirModalNuevoRol}
-                        >
-                            + Nuevo rol
-                        </button>
+                        <div className="acciones-roles">
+                            <button
+                                type="button"
+                                onClick={abrirModalNuevoRol}
+                            >
+                                + Nuevo rol
+                            </button>
+                            <button
+                                type="button"
+                                className="boton-eliminar-rol"
+                                onClick={prepararEliminacionRol}
+                                disabled={
+                                    !rolSeleccionado ||
+                                    rolProtegido ||
+                                    eliminandoRol ||
+                                    consultandoUsuariosRol
+                                }
+                                title={
+                                    !rolSeleccionado
+                                        ? "Selecciona un rol personalizado"
+                                        : rolProtegido
+                                          ? "Los roles base del sistema no se pueden eliminar"
+                                          : "Eliminar el rol seleccionado"
+                                }
+                            >
+                                {consultandoUsuariosRol ? "Consultando..." : "Eliminar rol"}
+                            </button>
+                        </div>
 
                     </div>
 
@@ -639,6 +766,118 @@ function RolesPermisos() {
 
         )
        }
+
+      {confirmarEliminacion && rolSeleccionado && (
+        <div className="modal-fondo">
+          <div className="modal-contenedor modal-confirmacion-rol" role="dialog" aria-modal="true">
+            <h2>Eliminar rol</h2>
+            {cantidadUsuariosRol === 0 ? (
+              <p>
+                El rol <strong>{rolSeleccionado.nombre}</strong> no tiene usuarios
+                asignados. ¿Deseas eliminarlo?
+              </p>
+            ) : (
+              <>
+                <p>
+                  El rol <strong>{rolSeleccionado.nombre}</strong> tiene{" "}
+                  <strong>{cantidadUsuariosRol}</strong> usuarios. Elige qué hacer
+                  con esas cuentas antes de eliminar el rol.
+                </p>
+                <label className="opcion-eliminacion-rol">
+                  <input
+                    type="radio"
+                    name="estrategia-eliminacion-rol"
+                    value="ELIMINAR_USUARIOS"
+                    checked={estrategiaEliminacion === "ELIMINAR_USUARIOS"}
+                    onChange={(evento) => setEstrategiaEliminacion(evento.target.value)}
+                  />
+                  <span>
+                    <strong>Eliminar todos los usuarios del rol</strong>
+                    <small>Las cuentas se borrarán permanentemente.</small>
+                  </span>
+                </label>
+                <label className="opcion-eliminacion-rol">
+                  <input
+                    type="radio"
+                    name="estrategia-eliminacion-rol"
+                    value="REASIGNAR_USUARIOS"
+                    checked={estrategiaEliminacion === "REASIGNAR_USUARIOS"}
+                    onChange={(evento) => setEstrategiaEliminacion(evento.target.value)}
+                  />
+                  <span>
+                    <strong>Cambiar los usuarios a otro rol</strong>
+                    <small>Conservarán sus cuentas y recibirán los permisos del rol destino.</small>
+                  </span>
+                </label>
+                {estrategiaEliminacion === "REASIGNAR_USUARIOS" && (
+                  <label className="campo-rol-destino">
+                    Rol existente
+                    <select
+                      value={rolDestinoId}
+                      onChange={(evento) => setRolDestinoId(evento.target.value)}
+                    >
+                      <option value="">Selecciona un rol</option>
+                      {roles
+                        .filter((rol) => rol.id !== rolSeleccionado.id)
+                        .map((rol) => (
+                          <option key={rol.id} value={rol.id}>
+                            {rol.nombre}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
+                {estrategiaEliminacion === "ELIMINAR_USUARIOS" && (
+                  <p className="aviso-borrado-usuarios">
+                    Algunos registros académicos o de historial pueden impedir el
+                    borrado. Si ocurre, la operación completa se revertirá y podrás
+                    volver a elegir la reasignación.
+                  </p>
+                )}
+              </>
+            )}
+            <div className="modal-acciones">
+              <button
+                type="button"
+                className="cancelar"
+                onClick={() => setConfirmarEliminacion(false)}
+                disabled={eliminandoRol}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="boton-confirmar-eliminar"
+                onClick={eliminarRolSeleccionado}
+                disabled={
+                    eliminandoRol ||
+                    (cantidadUsuariosRol > 0 && !estrategiaEliminacion) ||
+                    (estrategiaEliminacion === "REASIGNAR_USUARIOS" && !rolDestinoId)
+                }
+              >
+                {eliminandoRol ? "Eliminando..." : "Eliminar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {mostrarExitoEliminacion && (
+        <div className="modal-fondo">
+          <div className="modal-exito">
+            <div className="icono-exito">✓</div>
+            <h2>Rol eliminado</h2>
+            <p>{mensajeExitoEliminacion}</p>
+            <button
+              type="button"
+              className="guardar"
+              onClick={() => setMostrarExitoEliminacion(false)}
+            >
+              Aceptar
+            </button>
+          </div>
+        </div>
+      )}
        {
             mostrarExitoPermisos && (
 

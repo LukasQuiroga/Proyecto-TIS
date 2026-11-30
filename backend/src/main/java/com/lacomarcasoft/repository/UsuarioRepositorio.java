@@ -20,6 +20,24 @@ import java.util.Optional;
 public interface UsuarioRepositorio 
         extends JpaRepository<Usuario,Long> {
 
+    @Query("SELECT COUNT(u) FROM Usuario u WHERE u.rol.idRol = :idRol")
+    long contarUsuariosPorRol(@Param("idRol") Long idRol);
+
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM Usuario u WHERE u.rol.idRol = :idRol")
+    int eliminarUsuariosPorRol(@Param("idRol") Long idRol);
+
+    @Modifying
+    @Transactional
+    @Query(
+            value = "UPDATE seguridad.usuario SET id_rol = :idRolDestino WHERE id_rol = :idRol",
+            nativeQuery = true
+    )
+    int reasignarUsuariosPorRol(
+            @Param("idRol") Long idRol,
+            @Param("idRolDestino") Long idRolDestino
+    );
 
     Optional<Usuario> findByCorreo(String correo);
 

@@ -12,10 +12,13 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/roles")
@@ -53,6 +56,15 @@ public class RolControlador {
 
         return ResponseEntity.ok(
                 rolServicio.buscarRespuesta(id)
+        );
+    }
+
+    @GetMapping("/{id}/usuarios")
+    public ResponseEntity<Map<String, Long>> contarUsuariosDelRol(
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(
+                Map.of("cantidadUsuarios", rolServicio.contarUsuarios(id))
         );
     }
 
@@ -107,6 +119,38 @@ public class RolControlador {
                 )
         );
 
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> eliminarRol(
+            @PathVariable Long id,
+            @RequestParam(required = false) String accion,
+            @RequestParam(required = false) Long rolDestinoId,
+            Authentication authentication,
+            HttpServletRequest request
+    ) {
+        Rol rol = rolServicio.buscar(id);
+        String nombreRol = rol.getNombreRol();
+        String detalle;
+        try {
+            detalle = rolServicio.eliminar(id, accion, rolDestinoId);
+        } catch (DataIntegrityViolationException e) {
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(
+                            "No se pudieron borrar esos usuarios porque tienen información "
+                                    + "académica o historial asociado. Elige reasignarlos a otro rol."
+                    );
+        }
+
+        auditoria.registrar(
+                authentication,
+                request,
+                "ELIMINAR_ROL",
+                detalle + " (" + nombreRol + ")"
+        );
+
+        return ResponseEntity.noContent().build();
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
