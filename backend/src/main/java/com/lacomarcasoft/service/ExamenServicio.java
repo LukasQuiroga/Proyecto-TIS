@@ -8,10 +8,12 @@ import com.lacomarcasoft.modelo.Carrera;
 import com.lacomarcasoft.modelo.Examen;
 import com.lacomarcasoft.modelo.Materia;
 import com.lacomarcasoft.modelo.QrExamenEstudiante;
+import com.lacomarcasoft.modelo.Usuario;
 import com.lacomarcasoft.repository.AsignaturaCarreraRepositorio;
 import com.lacomarcasoft.repository.CarreraRepositorio;
 import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.MateriaRepositorio;
+import com.lacomarcasoft.repository.UsuarioRepositorio;
 import com.lacomarcasoft.service.evento.QrExamenEnvioSolicitadoEvento;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,6 +30,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class ExamenServicio {
@@ -57,6 +60,7 @@ public class ExamenServicio {
 
     private final ExamenRepositorio examenRepositorio;
     private final MateriaRepositorio materiaRepositorio;
+    private final UsuarioRepositorio usuarioRepositorio;
     private final AsignaturaCarreraRepositorio asignaturaCarreraRepositorio;
     private final CarreraRepositorio carreraRepositorio;
     private final QrExamenServicio qrExamenServicio;
@@ -65,15 +69,17 @@ public class ExamenServicio {
     public ExamenServicio(
             ExamenRepositorio examenRepositorio,
             MateriaRepositorio materiaRepositorio,
+            UsuarioRepositorio usuarioRepositorio,
             AsignaturaCarreraRepositorio asignaturaCarreraRepositorio,
             CarreraRepositorio carreraRepositorio,
             QrExamenServicio qrExamenServicio,
             ApplicationEventPublisher eventPublisher
     ) {
-        this.examenRepositorio = examenRepositorio;
-        this.materiaRepositorio = materiaRepositorio;
-        this.asignaturaCarreraRepositorio = asignaturaCarreraRepositorio;
-        this.carreraRepositorio = carreraRepositorio;
+            this.examenRepositorio = examenRepositorio;
+            this.materiaRepositorio = materiaRepositorio;
+            this.usuarioRepositorio = usuarioRepositorio;
+            this.asignaturaCarreraRepositorio = asignaturaCarreraRepositorio;
+            this.carreraRepositorio = carreraRepositorio;
         this.qrExamenServicio = qrExamenServicio;
         this.eventPublisher = eventPublisher;
     }
@@ -111,6 +117,8 @@ public class ExamenServicio {
 
         aplicar(examen, solicitud, codigo, materia);
 
+        examen.setAuxiliares(obtenerAuxiliares(solicitud.idsAuxiliares()));
+
         Examen guardado = examenRepositorio.save(examen);
 
         qrExamenServicio.generarFaltantesParaExamen(guardado);
@@ -122,6 +130,65 @@ public class ExamenServicio {
         );
 
         return convertir(guardado);
+    }
+
+    private com.lacomarcasoft.dto.response.AuxiliarExamenRespuesta convertirAuxiliar(
+            Usuario usuario
+    ) {
+        String nombreCompleto = (
+                usuario.getNombre() + " " + usuario.getApellido()
+        ).trim();
+        String fotoPerfil = usuario.getFotoPerfil();
+        return new com.lacomarcasoft.dto.response.AuxiliarExamenRespuesta(
+                usuario.getIdUsuario(),
+                nombreCompleto,
+                usuario.getCodigoSis(),
+                fotoPerfil != null && !fotoPerfil.isBlank()
+        );
+    }
+
+    private Set<Usuario> obtenerAuxiliares(List<Long> ids) {
+
+        java.util.Set<Usuario> resultado =
+                new java.util.LinkedHashSet<>();
+
+        if (ids == null || ids.isEmpty()) {
+            return resultado;
+        }
+
+        for (Long id : ids) {
+            if (id == null) {
+                continue;
+            }
+            Usuario usuario = usuarioRepositorio
+                    .findById(id)
+                    .orElseThrow(() ->
+                            new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST,
+                                    "El estudiante seleccionado no existe"
+                            )
+                    );
+
+            if (!Boolean.TRUE.equals(usuario.getActivo())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El estudiante seleccionado no está activo"
+                );
+            }
+
+            if (usuario.getRol() == null
+                    || !"ESTUDIANTE".equalsIgnoreCase(
+                            usuario.getRol().getNombreRol())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Solo se pueden asignar estudiantes como auxiliares"
+                );
+            }
+
+            resultado.add(usuario);
+        }
+
+        return resultado;
     }
 
     @Transactional
@@ -179,6 +246,14 @@ public class ExamenServicio {
         LocalTime finAnterior = examen.getHoraFin();
 
         aplicar(examen, solicitud, codigo, materia);
+
+        if (examen.getAuxiliares() == null) {
+            examen.setAuxiliares(new java.util.LinkedHashSet<>());
+        }
+        examen.getAuxiliares().clear();
+        examen.getAuxiliares().addAll(
+                obtenerAuxiliares(solicitud.idsAuxiliares())
+        );
 
         Examen guardado = examenRepositorio.save(examen);
 
@@ -559,7 +634,10 @@ private ExamenRespuesta convertir(Examen examen) {
                 examen.getHoraInicio(),
                 examen.getHoraFin(),
                 duracionMinutos,
-                examen.getAula()
+                examen.getAula(),
+                examen.getAuxiliares().stream()
+                        .map(this::convertirAuxiliar)
+                        .toList()
         );
 }
 

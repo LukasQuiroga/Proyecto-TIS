@@ -11,6 +11,7 @@ import com.lacomarcasoft.repository.AsignaturaCarreraRepositorio;
 import com.lacomarcasoft.repository.CarreraRepositorio;
 import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.MateriaRepositorio;
+import com.lacomarcasoft.repository.UsuarioRepositorio;
 import com.lacomarcasoft.service.evento.QrExamenEnvioSolicitadoEvento;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,7 @@ class ExamenServicioTest {
 
     private ExamenRepositorio examenRepositorio;
     private MateriaRepositorio materiaRepositorio;
+    private UsuarioRepositorio usuarioRepositorio;
     private QrExamenServicio qrExamenServicio;
     private ApplicationEventPublisher eventPublisher;
     private ExamenServicio examenServicio;
@@ -46,6 +48,7 @@ class ExamenServicioTest {
         examenRepositorio = mock(ExamenRepositorio.class);
 
         materiaRepositorio = mock(MateriaRepositorio.class);
+        usuarioRepositorio = mock(UsuarioRepositorio.class);
         qrExamenServicio = mock(QrExamenServicio.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
 
@@ -60,6 +63,7 @@ class ExamenServicioTest {
         examenServicio = new ExamenServicio(
                 examenRepositorio,
                 materiaRepositorio,
+                usuarioRepositorio,
                 asignaturaCarreraRepositorio,
                 carreraRepositorio,
                 qrExamenServicio,
