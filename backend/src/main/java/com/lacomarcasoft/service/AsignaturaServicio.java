@@ -224,6 +224,16 @@ public class AsignaturaServicio {
     @Transactional(readOnly = true)
     public List<AsignaturaRespuesta> listar(String buscar) {
 
+        return listar(buscar, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AsignaturaRespuesta> listar(String buscar, Long idDocente) {
+
+        if (idDocente != null) {
+            return listarDeDocente(buscar, idDocente);
+        }
+
         List<Asignatura> asignaturas;
 
         if (buscar == null || buscar.isBlank()) {
@@ -239,6 +249,39 @@ public class AsignaturaServicio {
         }
 
         return asignaturas.stream()
+                .map(this::convertirRespuesta)
+                .toList();
+    }
+
+    private List<AsignaturaRespuesta> listarDeDocente(
+            String buscar,
+            Long idDocente
+    ) {
+
+        Map<Long, Asignatura> unicas = new LinkedHashMap<>();
+
+        for (Materia materia : materiaRepositorio.listarPorDocente(idDocente)) {
+            Asignatura asignatura = materia.getAsignatura();
+
+            if (asignatura != null) {
+                unicas.putIfAbsent(
+                        asignatura.getIdAsignatura(),
+                        asignatura
+                );
+            }
+        }
+
+        String termino = limpiar(buscar).toLowerCase(Locale.ROOT);
+
+        return unicas.values().stream()
+                .filter(asignatura ->
+                        termino.isEmpty()
+                                || limpiar(asignatura.getCodigoAsignatura())
+                                        .toLowerCase(Locale.ROOT)
+                                        .contains(termino)
+                                || limpiar(asignatura.getNombreAsignatura())
+                                        .toLowerCase(Locale.ROOT)
+                                        .contains(termino))
                 .map(this::convertirRespuesta)
                 .toList();
     }
