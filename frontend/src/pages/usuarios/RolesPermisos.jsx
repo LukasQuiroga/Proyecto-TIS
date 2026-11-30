@@ -11,21 +11,17 @@ const ROLES_SISTEMA = new Set([
   "DOCENTE",
   "ESTUDIANTE",
 ]);
+const PERMISO_ADMINISTRAR_ROLES = "GESTIONAR_ROLES";
+const PERMISO_CONTROL_INGRESO = "CONTROL_INGRESO";
 
-const PERMISOS_DOCENTE = [
-  "GESTIONAR_USUARIOS",
-  "GESTIONAR_MATERIAS",
-  "GESTIONAR_EXAMENES",
-  "GESTIONAR_HABILITACIONES",
-  "CONTROL_INGRESO",
-];
-
-const PERMISOS_CONTROL_INGRESO = ["CONTROL_INGRESO"];
-const accesosFijosEstudiante = [
-  "Inscripción QR",
-  "Mis materias",
-  "Mis exámenes",
-];
+function idsPermisosDelRol(rol) {
+    return (rol?.permisos || [])
+        .filter((permiso) => !(
+            rol?.nombre?.trim().toUpperCase() === "ADMINISTRADOR" &&
+            permiso.nombrePermiso === PERMISO_CONTROL_INGRESO
+        ))
+        .map((permiso) => permiso.idPermiso);
+}
 
 function RolesPermisos() {
 
@@ -33,36 +29,9 @@ function RolesPermisos() {
     const [rolSeleccionado, setRolSeleccionado] = useState(null);
     const nombreRol = rolSeleccionado?.nombre?.trim().toUpperCase();
     const esAdministrador = nombreRol === "ADMINISTRADOR";
-    const esEstudiante = nombreRol === "ESTUDIANTE";
-    const permisosFijos = esAdministrador || esEstudiante;
     const [permisos, setPermisos] = useState([]);
     const [permisosSeleccionados, setPermisosSeleccionados] = useState([]);
-    const permisosPermitidos = permisos.filter((permiso) => {
-        if (!rolSeleccionado) {
-            return false;
-        }
-
-        if (esAdministrador) {
-            return permiso.nombrePermiso !== "GESTIONAR_EXAMENES";
-        }
-
-        if (esEstudiante) {
-            return false;
-        }
-
-        if (nombreRol === "DOCENTE") {
-            return PERMISOS_DOCENTE.includes(permiso.nombrePermiso);
-        }
-
-        if (
-            nombreRol === "AUXILIAR" ||
-            nombreRol === "PERSONAL DE INGRESO"
-        ) {
-            return PERMISOS_CONTROL_INGRESO.includes(permiso.nombrePermiso);
-        }
-
-        return true;
-    });    
+    const permisosPermitidos = rolSeleccionado ? permisos : [];
 
     useEffect(() => {
         const cargarDatos = async () => {
@@ -76,11 +45,6 @@ function RolesPermisos() {
                 ]);
 
 
-                setPermisos(
-                    respuestaPermisos.data
-                );
-
-
                 const rolesAdaptados = respuestaRoles.data.map((rol) => ({
                     id: rol.idRol,
                     nombre: rol.nombreRol,
@@ -88,6 +52,26 @@ function RolesPermisos() {
                     permisos: rol.permisos || []
                 }));
 
+                const permisosPorId = new Map();
+                const permisosCatalogo = Array.isArray(respuestaPermisos.data)
+                    ? respuestaPermisos.data
+                    : [];
+                const permisosAsignados = rolesAdaptados.flatMap((rol) => rol.permisos);
+
+                [...permisosCatalogo, ...permisosAsignados].forEach((permiso) => {
+                    if (permiso?.idPermiso != null) {
+                        permisosPorId.set(permiso.idPermiso, permiso);
+                    }
+                });
+
+                setPermisos(
+                    [...permisosPorId.values()].sort((a, b) =>
+                        (a.descripcion || a.nombrePermiso || "").localeCompare(
+                            b.descripcion || b.nombrePermiso || "",
+                            "es"
+                        )
+                    )
+                );
                 setRoles(rolesAdaptados);
             } catch(error) {
                 console.error(
@@ -174,12 +158,23 @@ function RolesPermisos() {
 
     const seleccionarTodosLosPermisos = () => {
         setPermisosSeleccionados(
-            permisosPermitidos.map((permiso) => permiso.idPermiso),
+            permisosPermitidos
+                .filter((permiso) => !(
+                    esAdministrador &&
+                    permiso.nombrePermiso === PERMISO_CONTROL_INGRESO
+                ))
+                .map((permiso) => permiso.idPermiso),
         );
     };
 
     const deseleccionarTodosLosPermisos = () => {
-        setPermisosSeleccionados([]);
+        setPermisosSeleccionados(
+            esAdministrador
+                ? permisos
+                    .filter((permiso) => permiso.nombrePermiso === PERMISO_ADMINISTRAR_ROLES)
+                    .map((permiso) => permiso.idPermiso)
+                : [],
+        );
     };
 
     const crearRol = async () => {
@@ -244,18 +239,34 @@ function RolesPermisos() {
     };
 
     const guardarPermisos = async () => {
-        if (permisosSeleccionados.length === 0) {
+        if (
+            esAdministrador &&
+            !permisosSeleccionados.some((id) =>
+                permisos.some((permiso) =>
+                    permiso.idPermiso === id &&
+                    permiso.nombrePermiso === PERMISO_ADMINISTRAR_ROLES
+                )
+            )
+        ) {
             setMensajeError(
-                "Debe asignar al menos un permiso al rol."
+                "El rol ADMINISTRADOR debe conservar el permiso para gestionar roles y permisos."
             );
             setMostrarError(true);
             return;
         }
+        const idsParaGuardar = esAdministrador
+            ? permisosSeleccionados.filter((id) =>
+                permisos.some((permiso) =>
+                    permiso.idPermiso === id &&
+                    permiso.nombrePermiso !== PERMISO_CONTROL_INGRESO
+                )
+            )
+            : permisosSeleccionados;
         try {
             setGuardandoPermisos(true);
             await actualizarPermisosRol(
                 rolSeleccionado.id,
-                permisosSeleccionados
+                idsParaGuardar
             );
 
             const respuesta = await obtenerRoles();
@@ -440,9 +451,7 @@ function RolesPermisos() {
                                                     setRolSeleccionado(rol);
 
                                                     setPermisosSeleccionados(
-                                                        rol.permisos.map(
-                                                            permiso => permiso.idPermiso
-                                                        )
+                                                        idsPermisosDelRol(rol)
                                                     );
 
                                                 }}
@@ -498,7 +507,7 @@ function RolesPermisos() {
                         </p>
                     )}
 
-                    {rolSeleccionado && !permisosFijos && (
+                    {rolSeleccionado && (
                         <div className="acciones-permisos">
                             <button
                                 type="button"
@@ -517,22 +526,6 @@ function RolesPermisos() {
                     )}
         
                     <div className="lista-permisos">
-                        {esEstudiante && (
-                            <div className="permisos-bloque-fijo">
-                                <div className="permisos-lista">
-                                    {accesosFijosEstudiante.map((acceso) => (
-                                    <label key={acceso} className="permiso-item permiso-item-fijo">
-                                        <input type="checkbox" checked disabled />
-                                        <span>{acceso}</span>
-                                    </label>
-                                    ))}
-                                </div>
-
-                                <p className="permisos-nota-fija">
-                                    Estos accesos son fijos y no se pueden modificar.
-                                </p>
-                                </div>
-                        )}
                         {
                             rolSeleccionado ? (
 
@@ -549,7 +542,15 @@ function RolesPermisos() {
                                                     permiso.idPermiso
                                                 )
                                             }
-                                            disabled={esAdministrador}
+                                            disabled={
+                                                esAdministrador &&
+                                                (
+                                                    permiso.nombrePermiso ===
+                                                        PERMISO_ADMINISTRAR_ROLES ||
+                                                    permiso.nombrePermiso ===
+                                                        PERMISO_CONTROL_INGRESO
+                                                )
+                                            }
                                             onChange={() => {
 
                                                 if(
@@ -594,14 +595,14 @@ function RolesPermisos() {
                     </div>
                     
                     {
-                        rolSeleccionado && !permisosFijos && (
+                        rolSeleccionado && (
                             <div className="acciones">
                                 <button
                                     className="cancelar"
                                     disabled={!rolSeleccionado}
                                     onClick={() => {
                                         setPermisosSeleccionados(
-                                        rolSeleccionado.permisos.map((permiso) => permiso.idPermiso),
+                                        idsPermisosDelRol(rolSeleccionado),
                                         );
                                     }}
                                     >
