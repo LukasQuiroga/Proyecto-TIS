@@ -13,7 +13,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/asignaturas")
@@ -60,11 +62,50 @@ public class AsignaturaControlador {
             @RequestParam(
                     name = "buscar",
                     required = false
-            ) String buscar
+            ) String buscar,
+            Authentication authentication
     ) {
 
         return ResponseEntity.ok(
-                asignaturaServicio.listar(buscar)
+                asignaturaServicio.listar(
+                        buscar,
+                        idDocenteParaConsulta(authentication)
+                )
+        );
+    }
+
+    private Long idDocenteParaConsulta(Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Debe iniciar sesión"
+            );
+        }
+
+        boolean administrador = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMINISTRADOR".equals(authority.getAuthority()));
+
+        if (administrador) {
+            return null;
+        }
+
+        boolean docente = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_DOCENTE".equals(authority.getAuthority()));
+
+        if (!docente) {
+            return null;
+        }
+
+        if (authentication.getDetails() instanceof Long idUsuario) {
+            return idUsuario;
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "No se pudo identificar al docente"
         );
     }
 
@@ -76,6 +117,17 @@ public class AsignaturaControlador {
                 asignaturaServicio.listarDocentesPorFacultad(idFacultad)
         );
         }
+
+    @GetMapping("/codigo-disponible")
+    public ResponseEntity<Map<String, String>> obtenerCodigoDisponible() {
+
+        return ResponseEntity.ok(
+                Map.of(
+                        "codigo",
+                        asignaturaServicio.generarCodigoDisponible()
+                )
+        );
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<AsignaturaRespuesta> obtenerPorId(

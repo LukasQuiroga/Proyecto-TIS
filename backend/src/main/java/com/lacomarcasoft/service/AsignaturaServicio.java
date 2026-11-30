@@ -29,9 +29,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class AsignaturaServicio {
+
+    private static final int MAX_INTENTOS_CODIGO = 1000;
 
     private final AsignaturaRepositorio asignaturaRepositorio;
     private final AsignaturaCarreraRepositorio asignaturaCarreraRepositorio;
@@ -224,6 +227,16 @@ public class AsignaturaServicio {
     @Transactional(readOnly = true)
     public List<AsignaturaRespuesta> listar(String buscar) {
 
+        return listar(buscar, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AsignaturaRespuesta> listar(String buscar, Long idDocente) {
+
+        if (idDocente != null) {
+            return listarDeDocente(buscar, idDocente);
+        }
+
         List<Asignatura> asignaturas;
 
         if (buscar == null || buscar.isBlank()) {
@@ -241,6 +254,73 @@ public class AsignaturaServicio {
         return asignaturas.stream()
                 .map(this::convertirRespuesta)
                 .toList();
+    }
+
+    private List<AsignaturaRespuesta> listarDeDocente(
+            String buscar,
+            Long idDocente
+    ) {
+
+        Map<Long, Asignatura> unicas = new LinkedHashMap<>();
+
+        for (Materia materia : materiaRepositorio.listarPorDocente(idDocente)) {
+            Asignatura asignatura = materia.getAsignatura();
+
+            if (asignatura != null) {
+                unicas.putIfAbsent(
+                        asignatura.getIdAsignatura(),
+                        asignatura
+                );
+            }
+        }
+
+        String termino = limpiar(buscar).toLowerCase(Locale.ROOT);
+
+        return unicas.values().stream()
+                .filter(asignatura ->
+                        termino.isEmpty()
+                                || limpiar(asignatura.getCodigoAsignatura())
+                                        .toLowerCase(Locale.ROOT)
+                                        .contains(termino)
+                                || limpiar(asignatura.getNombreAsignatura())
+                                        .toLowerCase(Locale.ROOT)
+                                        .contains(termino))
+                .map(this::convertirRespuesta)
+                .toList();
+    }
+
+
+    @Transactional(readOnly = true)
+    public String generarCodigoDisponible() {
+
+        for (int intento = 0; intento < MAX_INTENTOS_CODIGO; intento++) {
+
+            String codigo = generarCodigoAsignatura();
+
+            if (!asignaturaRepositorio.existeCodigo(codigo)) {
+                return codigo;
+            }
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "No se pudo generar un código único para la asignatura"
+        );
+    }
+
+    private String generarCodigoAsignatura() {
+
+        StringBuilder letras = new StringBuilder(3);
+
+        for (int i = 0; i < 3; i++) {
+            letras.append(
+                    (char) ('A' + ThreadLocalRandom.current().nextInt(26))
+            );
+        }
+
+        int numero = ThreadLocalRandom.current().nextInt(1000);
+
+        return letras + "-" + String.format("%03d", numero);
     }
 
 

@@ -6,6 +6,7 @@ import com.lacomarcasoft.dto.request.RegistrarExamenSolicitud;
 import com.lacomarcasoft.dto.response.ExamenRespuesta;
 import com.lacomarcasoft.modelo.Examen;
 import com.lacomarcasoft.modelo.Materia;
+import com.lacomarcasoft.modelo.Usuario;
 import com.lacomarcasoft.repository.AsignaturaCarreraRepositorio;
 import com.lacomarcasoft.repository.CarreraRepositorio;
 import com.lacomarcasoft.repository.ExamenRepositorio;
@@ -703,5 +704,140 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
         assertSame(materiaOriginal, examen.getMateria());
 
         verify(examenRepositorio).save(examen);
+    }
+
+    @Test
+    void debeRechazarRegistroDeMateriaDeOtroDocente() {
+
+        int anioActual = LocalDate.now(ZONA_BOLIVIA).getYear();
+        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA).plusDays(2);
+
+        Materia materia = new Materia();
+        materia.setIdMateria(7L);
+        materia.setDocente(docente(99L));
+
+        when(materiaRepositorio.findById(7L))
+                .thenReturn(Optional.of(materia));
+
+        RegistrarExamenSolicitud solicitud =
+                new RegistrarExamenSolicitud(
+                        "FIN-050",
+                        "Examen final de prueba",
+                        7L,
+                        "FINAL",
+                        "1/" + anioActual,
+                        "ACTIVO",
+                        null,
+                        fecha,
+                        LocalTime.of(8, 0),
+                        LocalTime.of(10, 0)
+                );
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> examenServicio.registrar(solicitud, 5L)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verify(examenRepositorio, never())
+                .save(any(Examen.class));
+    }
+
+    @Test
+    void debePermitirRegistroDeMateriaDelMismoDocente() {
+
+        int anioActual = LocalDate.now(ZONA_BOLIVIA).getYear();
+        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA).plusDays(2);
+
+        Materia materia = new Materia();
+        materia.setIdMateria(7L);
+        materia.setDocente(docente(5L));
+
+        when(materiaRepositorio.findById(7L))
+                .thenReturn(Optional.of(materia));
+
+        when(examenRepositorio.existeCodigo("FIN-051"))
+                .thenReturn(false);
+
+        when(examenRepositorio.save(any(Examen.class)))
+                .thenAnswer(invocacion -> {
+                    Examen examen = invocacion.getArgument(0);
+                    examen.setIdExamen(51L);
+                    return examen;
+                });
+
+        RegistrarExamenSolicitud solicitud =
+                new RegistrarExamenSolicitud(
+                        "FIN-051",
+                        "Examen final de prueba",
+                        7L,
+                        "FINAL",
+                        "1/" + anioActual,
+                        "ACTIVO",
+                        null,
+                        fecha,
+                        LocalTime.of(8, 0),
+                        LocalTime.of(10, 0)
+                );
+
+        ExamenRespuesta respuesta =
+                examenServicio.registrar(solicitud, 5L);
+
+        assertEquals(51L, respuesta.idExamen());
+
+        verify(examenRepositorio).save(any(Examen.class));
+    }
+
+    @Test
+    void debeRechazarEdicionDeMateriaDeOtroDocente() {
+
+        int anioActual = LocalDate.now(ZONA_BOLIVIA).getYear();
+        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA).plusDays(3);
+
+        Materia materia = new Materia();
+        materia.setIdMateria(7L);
+        materia.setDocente(docente(99L));
+
+        Examen examen = new Examen();
+        examen.setIdExamen(30L);
+        examen.setMateria(materia);
+
+        when(examenRepositorio.obtenerDetalle(30L))
+                .thenReturn(Optional.of(examen));
+
+        when(materiaRepositorio.findById(7L))
+                .thenReturn(Optional.of(materia));
+
+        RegistrarExamenSolicitud solicitud =
+                new RegistrarExamenSolicitud(
+                        "FIN-052",
+                        "Examen final actualizado",
+                        7L,
+                        "FINAL",
+                        "1/" + anioActual,
+                        "ACTIVO",
+                        null,
+                        fecha,
+                        LocalTime.of(8, 0),
+                        LocalTime.of(10, 0)
+                );
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> examenServicio.actualizar(30L, solicitud, 5L)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verify(examenRepositorio, never())
+                .save(any(Examen.class));
+    }
+
+    private Usuario docente(Long idUsuario) {
+
+        Usuario usuario = new Usuario();
+        usuario.setIdUsuario(idUsuario);
+        return usuario;
     }
 }

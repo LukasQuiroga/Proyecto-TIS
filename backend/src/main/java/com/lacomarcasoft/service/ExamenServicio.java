@@ -83,6 +83,15 @@ public class ExamenServicio {
             RegistrarExamenSolicitud solicitud
     ) {
 
+        return registrar(solicitud, null);
+    }
+
+    @Transactional
+    public ExamenRespuesta registrar(
+            RegistrarExamenSolicitud solicitud,
+            Long idDocente
+    ) {
+
         String codigo = validar(solicitud);
 
         if (examenRepositorio.existeCodigo(codigo)) {
@@ -93,6 +102,8 @@ public class ExamenServicio {
         }
 
         Materia materia = obtenerMateria(solicitud.idMateria());
+
+        validarPropiedadMateria(materia, idDocente);
 
         validarCupoParcial(materia, solicitud, null);
 
@@ -117,6 +128,16 @@ public class ExamenServicio {
     public ExamenRespuesta actualizar(
             Long id,
             RegistrarExamenSolicitud solicitud
+    ) {
+
+        return actualizar(id, solicitud, null);
+    }
+
+    @Transactional
+    public ExamenRespuesta actualizar(
+            Long id,
+            RegistrarExamenSolicitud solicitud,
+            Long idDocente
     ) {
 
         Examen examen = examenRepositorio
@@ -148,6 +169,8 @@ public class ExamenServicio {
         }
 
         Materia materia = obtenerMateria(solicitud.idMateria());
+
+        validarPropiedadMateria(materia, idDocente);
 
         validarCupoParcial(materia, solicitud, id);
 
@@ -556,6 +579,26 @@ private ExamenRespuesta convertir(Examen examen) {
                                 "La asignatura seleccionada no existe"
                         )
                 );
+    }
+
+    private void validarPropiedadMateria(
+            Materia materia,
+            Long idDocente
+    ) {
+
+        if (idDocente == null) {
+            return;
+        }
+
+        if (materia.getDocente() == null
+                || !idDocente.equals(
+                        materia.getDocente().getIdUsuario())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "No puede gestionar exámenes de una asignatura "
+                            + "que no le pertenece"
+            );
+        }
     }
 
     private void validarCupoParcial(

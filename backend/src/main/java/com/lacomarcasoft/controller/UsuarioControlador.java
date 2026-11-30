@@ -23,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -217,12 +218,51 @@ public class UsuarioControlador {
 
 
     @GetMapping("/materias")
-        public ResponseEntity<List<MateriaRespuesta>> listarMaterias(){
+    public ResponseEntity<List<MateriaRespuesta>> listarMaterias(
+            Authentication authentication
+    ){
 
         return ResponseEntity.ok(
-                usuarioServicio.listarMaterias()
+                usuarioServicio.listarMaterias(
+                        idDocenteParaMaterias(authentication)
+                )
         );
-      }
+    }
+
+    private Long idDocenteParaMaterias(Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Debe iniciar sesión"
+            );
+        }
+
+        boolean administrador = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMINISTRADOR".equals(authority.getAuthority()));
+
+        if (administrador) {
+            return null;
+        }
+
+        boolean docente = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_DOCENTE".equals(authority.getAuthority()));
+
+        if (!docente) {
+            return null;
+        }
+
+        if (authentication.getDetails() instanceof Long idUsuario) {
+            return idUsuario;
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "No se pudo identificar al docente"
+        );
+    }
 
 
     @PutMapping("/{id}")

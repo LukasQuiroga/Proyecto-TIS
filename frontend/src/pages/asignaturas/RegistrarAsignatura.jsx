@@ -5,6 +5,7 @@ import { obtenerFacultades } from "../../services/catalogoService";
 import {
   registrarAsignatura,
   obtenerDocentesActivos,
+  obtenerCodigoAsignaturaDisponible,
 } from "../../services/asignaturaService";
 import "./RegistrarAsignatura.css";
 
@@ -37,6 +38,51 @@ function RegistrarAsignatura({ onCerrar, onExito }) {
   const [busquedaDocente, setBusquedaDocente] = useState("");
   const [cargandoDocentes, setCargandoDocentes] = useState(false);
   const [errorDocentes, setErrorDocentes] = useState("");
+  const [cargandoCodigo, setCargandoCodigo] = useState(true);
+  const [errorCodigo, setErrorCodigo] = useState("");
+
+  const solicitarCodigo = async () => {
+    const respuesta = await obtenerCodigoAsignaturaDisponible();
+    return respuesta.data?.codigo ?? "";
+  };
+
+  useEffect(() => {
+    let activo = true;
+
+    const cargarCodigo = async () => {
+      setCargandoCodigo(true);
+
+      try {
+        const codigo = await solicitarCodigo();
+
+        if (!activo) return;
+
+        setDatos((anterior) => ({
+          ...anterior,
+          codigoAsignatura: codigo,
+        }));
+        setErrorCodigo("");
+      } catch (error) {
+        console.error("Error generando el código:", error);
+
+        if (activo) {
+          setErrorCodigo(
+            "No se pudo generar el código de la asignatura. Cierra y vuelve a abrir el formulario.",
+          );
+        }
+      } finally {
+        if (activo) {
+          setCargandoCodigo(false);
+        }
+      }
+    };
+
+    cargarCodigo();
+
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const carrerasFiltradas = useMemo(() => {
     const facultad = facultades.find(
@@ -163,8 +209,13 @@ function RegistrarAsignatura({ onCerrar, onExito }) {
     const codigo = datos.codigoAsignatura.trim();
     const nombre = datos.nombreAsignatura.trim();
 
-    if (!codigo || !/^[A-Za-z0-9_-]+$/.test(codigo)) {
-      setError("Ingresa un código válido, usando letras, números, - o _.");
+    if (cargandoCodigo || !codigo) {
+      setError("Espera a que se genere el código de la asignatura.");
+      return;
+    }
+
+    if (!/^[A-Za-z0-9_-]+$/.test(codigo)) {
+      setError("El código generado no es válido, vuelve a abrir el formulario.");
       return;
     }
 
@@ -205,6 +256,34 @@ function RegistrarAsignatura({ onCerrar, onExito }) {
       console.error("Error registrando asignatura:", err);
 
       const mensaje = err.response?.data?.mensaje;
+
+      const conflictoDeCodigo =
+        err.response?.status === 409 &&
+        typeof mensaje === "string" &&
+        /codigo/i.test(mensaje);
+
+      if (conflictoDeCodigo) {
+        try {
+          const nuevoCodigo = await solicitarCodigo();
+
+          setDatos((anterior) => ({
+            ...anterior,
+            codigoAsignatura: nuevoCodigo,
+          }));
+
+          setError(
+            `El código generado ya estaba registrado. Se asignó el código ${nuevoCodigo}; intenta registrar nuevamente.`,
+          );
+        } catch (errorCodigo) {
+          console.error("Error generando un nuevo código:", errorCodigo);
+
+          setError(
+            "El código generado ya está registrado. Cierra y vuelve a abrir el formulario para obtener uno nuevo.",
+          );
+        }
+
+        return;
+      }
 
       setError(
         typeof mensaje === "string"
@@ -252,17 +331,19 @@ function RegistrarAsignatura({ onCerrar, onExito }) {
               <input
                 id="asignatura-codigo"
                 value={datos.codigoAsignatura}
-                onChange={(e) =>
-                  actualizarCampo(
-                    "codigoAsignatura",
-                    e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""),
-                  )
+                placeholder={
+                  cargandoCodigo ? "Generando código..." : "AAA-123"
                 }
-                placeholder="Ej. INF-101"
-                maxLength={30}
-                required
-                disabled={guardando}
+                maxLength={7}
+                disabled
+                tabIndex={-1}
+                aria-readonly="true"
+                style={{ userSelect: "none", cursor: "not-allowed" }}
               />
+
+              <small>
+                Se genera automáticamente y no es editable.
+              </small>
             </div>
 
             <div className="registro-asignatura-campo">
@@ -535,6 +616,12 @@ function RegistrarAsignatura({ onCerrar, onExito }) {
             />
           </div>
 
+          {errorCodigo && (
+            <div className="registro-asignatura-error" role="alert">
+              {errorCodigo}
+            </div>
+          )}
+
           {errorCatalogo && (
             <div className="registro-asignatura-error" role="alert">
               {errorCatalogo}
@@ -568,6 +655,8 @@ function RegistrarAsignatura({ onCerrar, onExito }) {
               className="registro-asignatura-guardar"
               disabled={
                 guardando ||
+                cargandoCodigo ||
+                Boolean(errorCodigo) ||
                 cargandoFacultades ||
                 cargandoDocentes ||
                 Boolean(errorCatalogo) ||
