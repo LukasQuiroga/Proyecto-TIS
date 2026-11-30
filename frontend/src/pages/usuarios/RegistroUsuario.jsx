@@ -12,7 +12,6 @@ import {
 import {
     FiUser,
     FiLock,
-    FiPhone,
     FiX,
     FiSave,
     FiCreditCard,
@@ -90,17 +89,13 @@ const ESTADO_INICIAL = {
     apellido: "",
     carnetIdentidad: "",
     correo: "",
-    telefono: "",
     idRol: "",
     activo: true,
     codigoSis: "",
     idsCarreras: []
 };
 
-
-const CLAVE_ERROR = {
-    telefono: "celular"
-};
+const CLAVE_ERROR = {};
 
 
 const SOLO_LETRAS = /^[\p{L}\p{M} ]+$/u;
@@ -137,22 +132,28 @@ function RegistroUsuario(){
 
 
 
-    const rolSeleccionado =
-        roles.find(
-            rol =>
-                rol.idRol === formulario.idRol
-        );
+    const normalizarRol = nombre => String(nombre || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s/g, "");
 
-    const esEstudiante =
-        Boolean(
-            rolSeleccionado &&
-            rolSeleccionado.nombreRol &&
-            String(
-                rolSeleccionado.nombreRol
-            ).toLowerCase().includes("estudiante")
-        );
+    const rolEstudiante = roles.find(
+        rol => normalizarRol(rol.nombreRol) === "estudiante"
+    );
 
+    const idRolSeleccionado = formulario.idRol || rolEstudiante?.idRol || "";
 
+    const rolSeleccionado = roles.find(
+        rol => String(rol.idRol) === String(idRolSeleccionado)
+    );
+
+    const esEstudiante = ["estudiante", "auxiliar", "personaldeingreso"]
+        .includes(normalizarRol(rolSeleccionado?.nombreRol));
+
+    const correoMostrado = esEstudiante
+        ? (formulario.codigoSis.trim() ? `${formulario.codigoSis.trim()}@est.umss.edu` : "")
+        : formulario.correo;
 
     useEffect(()=>{
 
@@ -204,6 +205,13 @@ function RegistroUsuario(){
             prev => {
                 const nuevo = { ...prev };
                 delete nuevo[CLAVE_ERROR[campo] || campo];
+                if(campo === "codigoSis" || campo === "idRol"){
+                    delete nuevo.correo;
+                }
+                if(campo === "idRol"){
+                    delete nuevo.codigoSis;
+                    delete nuevo.idsCarreras;
+                }
                 return nuevo;
             }
         );
@@ -324,56 +332,21 @@ function RegistroUsuario(){
         }
 
 
-        if(!formulario.correo.trim()){
-
-            erroresValidos.correo =
-                "El correo electrónico es obligatorio";
-
-        }
-        else if(
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-                formulario.correo
-            )
-        ){
-
-            erroresValidos.correo =
-                "El correo no tiene un formato válido";
-
-        }
-        else if(formulario.correo.trim().length > 50){
-
-            erroresValidos.correo =
-                "El correo no puede superar los 50 caracteres";
-
+        if(!esEstudiante){
+            if(!correoMostrado.trim()){
+                erroresValidos.correo = "El correo electrónico es obligatorio";
+            }
+            else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoMostrado.trim())){
+                erroresValidos.correo = "El correo no tiene un formato válido";
+            }
+            else if(correoMostrado.trim().length > 50){
+                erroresValidos.correo = "El correo no puede superar los 50 caracteres";
+            }
         }
 
-
-        if(!formulario.idRol){
-
-            erroresValidos.idRol =
-                "Debe seleccionar un rol";
-
+        if(!rolSeleccionado){
+            erroresValidos.idRol = "Debe seleccionar un rol";
         }
-
-
-        if(
-            formulario.telefono.trim()
-            && !/^[0-9]+$/.test(
-                formulario.telefono.trim()
-            )
-        ){
-
-            erroresValidos.celular =
-                "Solo debe contener números";
-
-        }
-        else if(formulario.telefono.trim().length > 12){
-
-            erroresValidos.celular =
-                "El teléfono no puede superar los 12 caracteres";
-
-        }
-
 
         if(esEstudiante){
 
@@ -442,10 +415,8 @@ function RegistroUsuario(){
             apellido: formulario.apellido.trim(),
             carnetIdentidad:
                 formulario.carnetIdentidad.trim(),
-            correo: formulario.correo.trim(),
-            celular:
-                formulario.telefono.trim() || null,
-            idRol: formulario.idRol,
+            correo: correoMostrado.trim(),
+            idRol: idRolSeleccionado,
             activo: formulario.activo
         };
 
@@ -719,12 +690,13 @@ function RegistroUsuario(){
                             etiqueta="Correo electrónico"
                             requerido
                             error={errores.correo}
-                        >
+                         >
 
                             <input
                                 className="registro-input"
                                 type="email"
-                                value={formulario.correo}
+                                value={correoMostrado}
+                                readOnly={esEstudiante}
                                 onChange={
                                     e =>
                                     cambiar(
@@ -732,46 +704,11 @@ function RegistroUsuario(){
                                         e.target.value
                                     )
                                 }
-                                placeholder="Ingrese correo electrónico"
+                                placeholder={esEstudiante ? "Se genera con el código SIS" : "Ingrese correo electrónico"}
                                 maxLength={50}
                             />
 
-                        </Campo>
-
-
-                        <Campo
-                            etiqueta="Teléfono"
-                            error={errores.celular}
-                        >
-
-                            <div className="registro-campo-con-icono">
-
-                                <span className="registro-icono-input">
-                                    <FiPhone />
-                                </span>
-
-                                <input
-                                    className="registro-input"
-                                    value={formulario.telefono}
-                                    onChange={
-                                        e => {
-                                            const valor =
-                                                e.target.value.replace(/\D/g, "");
-
-                                            cambiar(
-                                                "telefono",
-                                                valor.slice(0, 12)
-                                            );
-                                        }
-                                    }
-                                    placeholder="Ingrese número de teléfono"
-                                    inputMode="numeric"
-                                    maxLength={12}
-                                />
-
-                            </div>
-
-                        </Campo>
+                     </Campo>
 
                     </div>
 
@@ -807,13 +744,13 @@ function RegistroUsuario(){
                             <select
                                 className="registro-input"
                                 value={
-                                    formulario.idRol || ""
+                                    idRolSeleccionado
                                 }
                                 onChange={
                                     e =>
                                     cambiar(
                                         "idRol",
-                                        Number(e.target.value)
+                                        e.target.value ? Number(e.target.value) : ""
                                     )
                                 }
                             >
@@ -824,7 +761,10 @@ function RegistroUsuario(){
 
 
                                 {
-                                    roles.map(
+                                    roles.filter(rol =>
+                                        !["auxiliar", "personaldeingreso"].includes(normalizarRol(rol.nombreRol)) ||
+                                        normalizarRol(usuario?.nombreRol) === "administrador"
+                                    ).map(
                                         rol => (
                                             <option
                                                 key={rol.idRol}
@@ -882,7 +822,7 @@ function RegistroUsuario(){
 
                             <h3 className="registro-tarjeta-estudiante-titulo">
                                 Información adicional
-                                (solo para estudiantes)
+                                (estudiantes y auxiliares)
                             </h3>
 
 
@@ -1100,16 +1040,6 @@ function RegistroUsuario(){
                                 </span>
                                 <span className="registro-modal-dato-valor">
                                     {usuarioRegistrado.correo}
-                                </span>
-                            </div>
-
-                            <div className="registro-modal-dato">
-                                <FiPhone />
-                                <span className="registro-modal-dato-etiqueta">
-                                    Teléfono
-                                </span>
-                                <span className="registro-modal-dato-valor">
-                                    {usuarioRegistrado.celular || "—"}
                                 </span>
                             </div>
 

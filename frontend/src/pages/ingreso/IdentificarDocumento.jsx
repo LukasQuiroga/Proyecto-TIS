@@ -331,10 +331,6 @@ function IdentificarDocumento() {
                   <dd>{identificado.documentoIdentidad}</dd>
                 </div>
                 <div className="identificacion-detalle">
-                  <dt>Teléfono:</dt>
-                  <dd>{identificado.telefono || "No registrado"}</dd>
-                </div>
-                <div className="identificacion-detalle">
                   <dt>Código SIS:</dt>
                   <dd>{identificado.codigoUniversitario || "No registrado"}</dd>
                 </div>
@@ -356,6 +352,7 @@ function IdentificarDocumento() {
               onClick={() =>
                 navigate("/ingreso/comprobar-examen", {
                   state: {
+                    origenIdentificacion: "DOCUMENTO",
                     identificacionEstudiante: {
                       idEstudiante: identificado.idEstudiante,
                       nombreEstudiante: identificado.nombreEstudiante,

@@ -14,8 +14,6 @@ public record FilaImportacionRespuesta(
 
         String correo,
 
-        String telefono,
-
         String rol,
 
         String estado,

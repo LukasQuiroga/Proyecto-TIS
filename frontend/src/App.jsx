@@ -20,7 +20,6 @@ import VerUsuario from "./pages/usuarios/VerUsuario.jsx";
 import RegistroUsuario from "./pages/usuarios/RegistroUsuario.jsx";
 import ImportarUsuarios from "./pages/usuarios/ImportarUsuarios.jsx";
 import PermisosActualizadosModal from "./components/Modal/PermisosActualizadosModal";
-import ModalConexion from "./components/Modal/ModalConexion.jsx";
 import Asignaturas from "./pages/asignaturas/Asignaturas.jsx";
 import InscripcionQr from "./pages/asignaturas/InscripcionQr.jsx";
 import InscripcionEstudianteQr from "./pages/asignaturas/InscripcionEstudianteQr.jsx";
@@ -53,8 +52,30 @@ import Habilitaciones from "./pages/habilitaciones/Habilitaciones.jsx";
 function AccesoSoloDocenteHabilitaciones({ children }) {
   const { usuario } = useAuth();
 
-  if (!usuario || usuario.nombreRol?.trim().toUpperCase() !== "DOCENTE") {
-    return <Navigate to="/" replace />;
+  if (!usuario) {
+    return <Navigate to="/?iniciar-sesion=1" replace />;
+  }
+
+  const rolActual = usuario.nombreRol?.trim().toUpperCase();
+
+  const rolesPredefinidos = [
+    "ADMINISTRADOR",
+    "DOCENTE",
+    "ESTUDIANTE",
+    "AUXILIAR",
+    "PERSONAL DE INGRESO",
+  ];
+
+  const esRolPersonalizado =
+    Boolean(rolActual) && !rolesPredefinidos.includes(rolActual);
+
+  const rolPermitido = rolActual === "DOCENTE" || esRolPersonalizado;
+
+  const tienePermiso =
+    usuario.permisos?.includes("GESTIONAR_HABILITACIONES") ?? false;
+
+  if (!rolPermitido || !tienePermiso) {
+    return <AccesoDenegado />;
   }
 
   return children;
@@ -90,11 +111,10 @@ function AccesoSoloAdministrador({ children }) {
 
 function AccesoReportes({ children }) {
   const { usuario } = useAuth();
-  const esAdministrador =
-    usuario?.nombreRol?.trim().toUpperCase() === "ADMINISTRADOR";
+
   const tienePermiso = usuario?.permisos?.includes("GENERAR_REPORTES") ?? false;
 
-  if (!esAdministrador || !tienePermiso) {
+  if (!tienePermiso) {
     return <AccesoDenegado />;
   }
 
@@ -119,10 +139,25 @@ function AccesoControlIngreso({ children }) {
     return <Navigate to="/?iniciar-sesion=1" replace />;
   }
 
-  const esDocente = usuario.nombreRol?.trim().toUpperCase() === "DOCENTE";
+  const rolActual = usuario.nombreRol?.trim().toUpperCase();
+
+  const rolesPredefinidos = [
+    "ADMINISTRADOR",
+    "DOCENTE",
+    "ESTUDIANTE",
+    "AUXILIAR",
+    "PERSONAL DE INGRESO",
+  ];
+
+  const esRolPersonalizado = !rolesPredefinidos.includes(rolActual);
+
+  const rolPermitido =
+    ["DOCENTE", "AUXILIAR", "PERSONAL DE INGRESO"].includes(rolActual) ||
+    esRolPersonalizado;
+
   const tienePermiso = usuario.permisos?.includes("CONTROL_INGRESO") ?? false;
 
-  if (!esDocente || !tienePermiso) {
+  if (!rolPermitido || !tienePermiso) {
     return <AccesoDenegado />;
   }
 
@@ -143,12 +178,43 @@ function AccesoSoloAdministradorExpulsiones({ children }) {
   return children;
 }
 
+function AccesoInscripcionQrDocente({ children }) {
+  const { usuario } = useAuth();
+
+  if (!usuario) {
+    return <Navigate to="/?iniciar-sesion=1" replace />;
+  }
+
+  const rolActual = usuario.nombreRol?.trim().toUpperCase();
+
+  const rolesPredefinidos = [
+    "ADMINISTRADOR",
+    "DOCENTE",
+    "ESTUDIANTE",
+    "AUXILIAR",
+    "PERSONAL DE INGRESO",
+  ];
+
+  const esRolPersonalizado =
+    Boolean(rolActual) && !rolesPredefinidos.includes(rolActual);
+
+  const autorizado =
+    rolActual === "DOCENTE" ||
+    (esRolPersonalizado &&
+      usuario.permisos?.includes("GESTIONAR_MATERIAS"));
+
+  if (!autorizado) {
+    return <AccesoDenegado />;
+  }
+
+  return children;
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <PermisosActualizadosModal />
-        <ModalConexion />
         <Routes>
           {/* RUTAS PUBLICAS */}
 
@@ -256,7 +322,11 @@ function App() {
             {/* HU12 - Inscripción de estudiantes mediante QR */}
             <Route
               path="/asignaturas/inscripcion-qr"
-              element={<InscripcionQr />}
+              element={
+                <AccesoInscripcionQrDocente>
+                  <InscripcionQr />
+                </AccesoInscripcionQrDocente>
+              }
             />
 
             {/* HU12 - Confirmación de inscripción del estudiante */}

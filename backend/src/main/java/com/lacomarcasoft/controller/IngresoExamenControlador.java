@@ -7,6 +7,7 @@ import com.lacomarcasoft.dto.response.IngresoRegistradoDetalleRespuesta;
 import com.lacomarcasoft.dto.response.IngresoRegistradoRespuesta;
 import com.lacomarcasoft.service.AuditoriaAccionesServicio;
 import com.lacomarcasoft.service.IngresoExamenServicio;
+import com.lacomarcasoft.service.IdentificacionQrServicio;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -24,13 +25,22 @@ import java.util.Map;
 public class IngresoExamenControlador {
 
     private final IngresoExamenServicio servicio;
+    private final IdentificacionQrServicio identificacionQr;
     private final AuditoriaAccionesServicio auditoria;
 
     public IngresoExamenControlador(
             IngresoExamenServicio servicio,
+            IdentificacionQrServicio identificacionQr,
             AuditoriaAccionesServicio auditoria) {
         this.servicio = servicio;
+        this.identificacionQr = identificacionQr;
         this.auditoria = auditoria;
+    }
+
+    @GetMapping("/{idExamen}/codigos-qr-offline")
+    public List<IdentificacionQrServicio.CodigoQrOffline> listarCodigosQrOffline(
+            @PathVariable Long idExamen) {
+        return identificacionQr.listarCodigosOffline(idExamen);
     }
 
     @GetMapping("/{idExamen}/estudiantes/{idEstudiante}")
@@ -79,9 +89,10 @@ public class IngresoExamenControlador {
     public List<IngresoRegistradoRespuesta> listarRegistrados(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "idExamen", required = false) Long idExamen,
-            @RequestParam(value = "fecha", required = false) String fecha) {
+            @RequestParam(value = "fecha", required = false) String fecha,
+            @RequestParam(value = "metodoRegistro", required = false) String metodoRegistro) {
 
-        return servicio.listarRegistrados(q, idExamen, fecha);
+        return servicio.listarRegistrados(q, idExamen, fecha, metodoRegistro);
     }
 
     @GetMapping("/registrados/{idIngreso}")
@@ -118,6 +129,31 @@ public class IngresoExamenControlador {
             Authentication auth,
             HttpServletRequest request) {
 
+        if ("QR".equals(solicitud.metodoRegistro())) {
+            if (solicitud.codigoQr() == null || solicitud.codigoQr().isBlank()) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Debe proporcionar el código QR para registrar este ingreso"
+                );
+            }
+            var identificacion = identificacionQr.identificar(
+                idExamen,
+                solicitud.codigoQr()
+            );
+            if (!solicitud.idEstudiante().equals(identificacion.idEstudiante())
+                    || !identificacion.asociadoAlExamen()) {
+                throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El código QR no corresponde al estudiante inscrito en el examen"
+                );
+            }
+        } else if (solicitud.codigoQr() != null) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Solo se permite enviar un código QR cuando se identifica por QR"
+            );
+        }
+
         Long responsable =
             auth != null && auth.getDetails() instanceof Long id
                 ? id
@@ -127,7 +163,8 @@ public class IngresoExamenControlador {
             idExamen,
             solicitud.idEstudiante(),
             responsable,
-            solicitud.fechaHoraDispositivo()
+            solicitud.fechaHoraDispositivo(),
+            solicitud.metodoRegistro()
         );
 
         auditoria.registrar(

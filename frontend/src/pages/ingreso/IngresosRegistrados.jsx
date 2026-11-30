@@ -37,6 +37,18 @@ import {
 
 import './IngresosRegistrados.css'
 
+function formatearMetodoRegistro(metodo) {
+  if (!metodo) return 'No registrado'
+
+  const nombres = {
+    QR: 'Código QR',
+    CODIGO: 'Código universitario',
+    DOCUMENTO: 'Carnet de identidad'
+  }
+
+  return nombres[metodo] || 'Método desconocido'
+}
+
 function formatearId(id) {
   if (id == null) return '-'
   return `IG-${String(id).padStart(3, '0')}`
@@ -108,6 +120,7 @@ function IngresosRegistrados() {
   const [q, setQ] = useState('')
   const [idExamen, setIdExamen] = useState('')
   const [tipoConsulta, setTipoConsulta] = useState('INGRESADOS')
+  const [metodoRegistro, setMetodoRegistro] = useState('')
   const [tipoAplicado, setTipoAplicado] = useState('INGRESADOS')
   const [errorFecha, setErrorFecha] = useState('')
 
@@ -279,7 +292,10 @@ function IngresosRegistrados() {
       q: q.trim(),
       idExamen,
       fecha,
-      tipo: tipoConsulta
+      tipo: tipoConsulta,
+      ...(!['PENDIENTES', 'RECHAZADOS'].includes(tipoConsulta) && metodoRegistro
+        ? { metodoRegistro }
+        : {})
     }
 
     filtrosAplicados.current = filtros
@@ -545,6 +561,25 @@ function IngresosRegistrados() {
             </select>
           </div>
 
+          {/* METODO DE REGISTRO */}
+          <div className="ingresos-registrados-campo">
+            <label htmlFor="filtro-metodo-ingreso">
+              Método de registro
+            </label>
+
+            <select
+              id="filtro-metodo-ingreso"
+              value={metodoRegistro}
+              onChange={(event) => setMetodoRegistro(event.target.value)}
+              disabled={['PENDIENTES', 'RECHAZADOS'].includes(tipoConsulta)}
+            >
+              <option value="">Todos los métodos</option>
+              <option value="QR">Código QR</option>
+              <option value="CODIGO">Código universitario</option>
+              <option value="DOCUMENTO">Carnet de identidad</option>
+            </select>
+          </div>
+
           {/* FECHA */}
           <div className="ingresos-registrados-campo">
             <label htmlFor="filtro-fecha-ingreso">Fecha</label>
@@ -660,6 +695,7 @@ function IngresosRegistrados() {
                 </th>
                 <th>{tipoAplicado === 'RECHAZADOS' ? 'Hora del intento' : 'Hora de ingreso'}</th>
                 <th>Estado</th>
+                {esIngresos && <th>Método</th>}
                 <th>{esIngresos ? 'Acciones' : 'Información'}</th>
               </tr>
             </thead>
@@ -716,6 +752,12 @@ function IngresosRegistrados() {
                       </span>
                     </td>
 
+                    {esIngresos && (
+                      <td>
+                        {formatearMetodoRegistro(ingreso.metodoRegistro)}
+                      </td>
+                    )}
+
                     <td>
                       {esIngresos ? (
                         <button
@@ -737,7 +779,7 @@ function IngresosRegistrados() {
 
               {!cargando && datosPagina.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="ingresos-registrados-sin-resultados">
+                  <td colSpan={esIngresos ? 10 : 9} className="ingresos-registrados-sin-resultados">
                     {error
                       ? 'No se pudo obtener la información.'
                       : 'No hay registros para los filtros seleccionados.'}
@@ -747,7 +789,7 @@ function IngresosRegistrados() {
 
               {cargando && (
                 <tr>
-                  <td colSpan={9} className="ingresos-registrados-sin-resultados">
+                  <td colSpan={esIngresos ? 10 : 9} className="ingresos-registrados-sin-resultados">
                     Cargando registros...
                   </td>
                 </tr>

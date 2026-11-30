@@ -204,12 +204,17 @@ export function AuthProvider({ children }) {
     }
 
     const preparar = () => {
-      if (navigator.onLine) void prepararDatosIngresoDocente(usuario.idUsuario)
+      if (navigator.onLine) {
+        void prepararDatosIngresoDocente(
+          usuario.idUsuario,
+          usuario.permisos || [],
+        )
+      }
     }
     preparar()
     window.addEventListener('online', preparar)
     return () => window.removeEventListener('online', preparar)
-  }, [usuario?.idUsuario, usuario?.nombreRol, token])
+  }, [usuario?.idUsuario, usuario?.nombreRol, usuario?.permisos, token])
 
   return (
     <AuthContext.Provider

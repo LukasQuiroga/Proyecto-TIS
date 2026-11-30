@@ -49,7 +49,6 @@ public class ConsultaIngresoServicio {
             String codigoUniversitario,
             String nombreEstudiante,
             boolean asociadoAlExamen,
-            String telefono,
             boolean tieneFoto
     ) {
         public EstudianteIdentificado(
@@ -66,17 +65,16 @@ public class ConsultaIngresoServicio {
                     codigoUniversitario,
                     nombreEstudiante,
                     asociadoAlExamen,
-                    null,
                     false
             );
         }
     }
+
     public record EstudianteIdentificadoDocumento(
             Long idEstudiante,
             String documentoIdentidad,
             String codigoUniversitario,
             String nombreEstudiante,
-            String telefono,
             boolean tieneFoto
     ) {}
 
@@ -84,30 +82,75 @@ public class ConsultaIngresoServicio {
     public List<ExamenDisponible> listarExamenes() {
 
         Authentication autenticacion = SecurityContextHolder
-               .getContext()
-               .getAuthentication();
+                .getContext()
+                .getAuthentication();
 
         if (autenticacion == null ||
-            !autenticacion.isAuthenticated()) {
+                !autenticacion.isAuthenticated()) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Debe iniciar sesion"
             );
         }
 
-     boolean esAdministrador = autenticacion.getAuthorities()
-            .stream()
-            .anyMatch(a ->
-                "ROLE_ADMINISTRADOR".equals(a.getAuthority())
-            );
+        boolean esAdministrador = autenticacion.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        "ROLE_ADMINISTRADOR".equals(a.getAuthority())
+                );
 
-     boolean tienePermisoReportes = autenticacion.getAuthorities()
-            .stream()
-            .anyMatch(a ->
-                "GENERAR_REPORTES".equals(a.getAuthority())
-            );
+        boolean tienePermisoReportes = autenticacion.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        "GENERAR_REPORTES".equals(a.getAuthority())
+                );
 
-     if (esAdministrador && tienePermisoReportes) {
+        if (esAdministrador && tienePermisoReportes) {
+            return jdbc.query("""
+                    SELECT
+                        e.id_examen,
+                        e.codigo,
+                        e.nombre_examen,
+                        e.estado,
+                        CONCAT(a.nombre_asignatura, ' - Grupo ', m.grupo) AS materia
+                    FROM academico.examen e
+                    JOIN academico.materia m
+                        ON m.id_materia = e.id_materia
+                    JOIN academico.asignatura a
+                        ON a.id_asignatura = m.id_asignatura
+                    ORDER BY e.id_examen DESC
+                    """,
+                    (rs, fila) -> new ExamenDisponible(
+                            rs.getLong("id_examen"),
+                            rs.getString("codigo"),
+                            rs.getString("nombre_examen"),
+                            rs.getString("materia"),
+                            rs.getString("estado")
+                    )
+            );
+        }
+
+        boolean esDocente = autenticacion.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        "ROLE_DOCENTE".equals(a.getAuthority())
+                );
+
+        boolean tienePermisoIngreso = autenticacion.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        "CONTROL_INGRESO".equals(a.getAuthority())
+                );
+
+        if (!esDocente || !tienePermisoIngreso) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "No tiene permisos para consultar los examenes"
+            );
+        }
+
+        Long idDocente = accesoExamenDocente.obtenerDocenteAutenticado();
+
         return jdbc.query("""
                 SELECT
                     e.id_examen,
@@ -120,6 +163,7 @@ public class ConsultaIngresoServicio {
                     ON m.id_materia = e.id_materia
                 JOIN academico.asignatura a
                     ON a.id_asignatura = m.id_asignatura
+                WHERE m.id_docente = ?
                 ORDER BY e.id_examen DESC
                 """,
                 (rs, fila) -> new ExamenDisponible(
@@ -128,61 +172,15 @@ public class ConsultaIngresoServicio {
                         rs.getString("nombre_examen"),
                         rs.getString("materia"),
                         rs.getString("estado")
-                )
+                ),
+                idDocente
         );
     }
 
-     boolean esDocente = autenticacion.getAuthorities()
-            .stream()
-            .anyMatch(a ->
-                "ROLE_DOCENTE".equals(a.getAuthority())
-            );
-
-     boolean tienePermisoIngreso = autenticacion.getAuthorities()
-            .stream()
-            .anyMatch(a ->
-                "CONTROL_INGRESO".equals(a.getAuthority())
-            );
-
-     if (!esDocente || !tienePermisoIngreso) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "No tiene permisos para consultar los examenes"
-        );
-     }
-
-     Long idDocente = accesoExamenDocente.obtenerDocenteAutenticado();
-
-     return jdbc.query("""
-            SELECT
-                e.id_examen,
-                e.codigo,
-                e.nombre_examen,
-                e.estado,
-                CONCAT(a.nombre_asignatura, ' - Grupo ', m.grupo) AS materia
-            FROM academico.examen e
-            JOIN academico.materia m
-                ON m.id_materia = e.id_materia
-            JOIN academico.asignatura a
-                ON a.id_asignatura = m.id_asignatura
-            WHERE m.id_docente = ?
-            ORDER BY e.id_examen DESC
-            """,
-            (rs, fila) -> new ExamenDisponible(
-                    rs.getLong("id_examen"),
-                    rs.getString("codigo"),
-                    rs.getString("nombre_examen"),
-                    rs.getString("materia"),
-                    rs.getString("estado")
-            ),
-            idDocente
-    );
-}
-
-@Transactional(readOnly = true)
-public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
-    return listarExamenes();
-}
+    @Transactional(readOnly = true)
+    public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
+        return listarExamenes();
+    }
 
     @Transactional(readOnly = true)
     public List<EstudianteDisponible> listarEstudiantes(Long idExamen) {
@@ -243,6 +241,7 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
     public EstudianteIdentificado identificarPorDocumento(
             Long idExamen,
             String documento) {
+
         if (idExamen == null || idExamen <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -319,7 +318,9 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
     }
 
     @Transactional(readOnly = true)
-    public EstudianteIdentificadoDocumento identificarPorDocumento(String documento) {
+    public EstudianteIdentificadoDocumento identificarPorDocumento(
+            String documento) {
+
         String documentoLimpio = validarDocumento(documento);
 
         List<EstudianteIdentificadoDocumento> resultados = jdbc.query("""
@@ -328,7 +329,6 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
                     u.carnet_identidad,
                     u.codigo_sis,
                     TRIM(CONCAT(u.nombre, ' ', u.apellido)) AS nombre_estudiante,
-                    u.celular,
                     u.foto_perfil
                 FROM seguridad.usuario u
                 JOIN seguridad.rol r
@@ -346,7 +346,6 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
                             rs.getString("carnet_identidad"),
                             rs.getString("codigo_sis"),
                             rs.getString("nombre_estudiante"),
-                            rs.getString("celular"),
                             fotoPerfil != null && !fotoPerfil.isBlank()
                     );
                 },
@@ -371,7 +370,9 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
     }
 
     private String validarDocumento(String documento) {
-        String documentoLimpio = documento == null ? "" : documento.strip();
+
+        String documentoLimpio =
+                documento == null ? "" : documento.strip();
 
         if (documentoLimpio.isEmpty()) {
             throw new ResponseStatusException(
@@ -408,7 +409,10 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
             java.util.regex.Pattern.compile("^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$");
 
     @Transactional(readOnly = true)
-    public EstudianteIdentificado identificarPorCodigo(Long idExamen, String codigo) {
+    public EstudianteIdentificado identificarPorCodigo(
+            Long idExamen,
+            String codigo) {
+
         if (idExamen == null || idExamen <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -454,7 +458,7 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
 
         List<EstudianteIdentificado> encontrados = jdbc.query("""
                 SELECT u.id_usuario, u.carnet_identidad, u.codigo_sis,
-                       u.celular, u.foto_perfil,
+                       u.foto_perfil,
                        TRIM(CONCAT(u.nombre, ' ', u.apellido)) AS nombre_estudiante,
                        EXISTS (
                            SELECT 1 FROM academico.examen e
@@ -475,8 +479,8 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
                         rs.getString("codigo_sis"),
                         rs.getString("nombre_estudiante"),
                         rs.getBoolean("asociado_examen"),
-                        rs.getString("celular"),
-                        rs.getString("foto_perfil") != null && !rs.getString("foto_perfil").isBlank()
+                        rs.getString("foto_perfil") != null
+                                && !rs.getString("foto_perfil").isBlank()
                 ),
                 idExamen,
                 limpio
@@ -506,41 +510,45 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
 
         if (idEstudiante == null || idEstudiante <= 0) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Identificador de estudiante invalido"
+                    HttpStatus.BAD_REQUEST,
+                    "Identificador de estudiante invalido"
             );
         }
 
         String documentoLimpio = validarDocumento(documento);
 
         boolean permitido = Boolean.TRUE.equals(jdbc.queryForObject("""
-            SELECT EXISTS (
-                SELECT 1
-                FROM seguridad.usuario u
-                JOIN seguridad.rol r
-                    ON r.id_rol = u.id_rol
-                WHERE u.id_usuario = ?
-                    AND u.carnet_identidad = ?
-                    AND u.activo = TRUE
-                    AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
-            )
-            """,
-            Boolean.class,
-            idEstudiante,
-            documentoLimpio
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM seguridad.usuario u
+                    JOIN seguridad.rol r
+                        ON r.id_rol = u.id_rol
+                    WHERE u.id_usuario = ?
+                        AND u.carnet_identidad = ?
+                        AND u.activo = TRUE
+                        AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
+                )
+                """,
+                Boolean.class,
+                idEstudiante,
+                documentoLimpio
         ));
 
         if (!permitido) {
             throw new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Estudiante no encontrado para el documento proporcionado"
+                    HttpStatus.NOT_FOUND,
+                    "Estudiante no encontrado para el documento proporcionado"
             );
         }
     }
 
     @Transactional(readOnly = true)
-    public void comprobarAccesoFoto(Long idExamen, Long idEstudiante) {
-        if (idExamen == null || idExamen <= 0 || idEstudiante == null || idEstudiante <= 0) {
+    public void comprobarAccesoFoto(
+            Long idExamen,
+            Long idEstudiante) {
+
+        if (idExamen == null || idExamen <= 0
+                || idEstudiante == null || idEstudiante <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Identificadores invalidos"
@@ -553,13 +561,22 @@ public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
                 SELECT EXISTS (
                     SELECT 1
                     FROM academico.examen e
-                    JOIN academico.materia_estudiante me ON me.id_materia = e.id_materia
-                    JOIN seguridad.usuario u ON u.id_usuario = me.id_estudiante
-                    JOIN seguridad.rol r ON r.id_rol = u.id_rol
-                    WHERE e.id_examen = ? AND u.id_usuario = ?
-                    AND u.activo = TRUE AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
+                    JOIN academico.materia_estudiante me
+                        ON me.id_materia = e.id_materia
+                    JOIN seguridad.usuario u
+                        ON u.id_usuario = me.id_estudiante
+                    JOIN seguridad.rol r
+                        ON r.id_rol = u.id_rol
+                    WHERE e.id_examen = ?
+                        AND u.id_usuario = ?
+                        AND u.activo = TRUE
+                        AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
                 )
-                """, Boolean.class, idExamen, idEstudiante));
+                """,
+                Boolean.class,
+                idExamen,
+                idEstudiante
+        ));
 
         if (!permitido) {
             throw new ResponseStatusException(

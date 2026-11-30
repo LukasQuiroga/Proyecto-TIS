@@ -41,6 +41,8 @@ import java.util.Map;
 @Service
 public class UsuarioServicio {
 
+    private static final String DOMINIO_ESTUDIANTE = "@est.umss.edu";
+
     private static final int LIMITE_FILAS_IMPORTACION = 2000;
 
     private static final java.util.regex.Pattern EMAIL_PATRON =
@@ -354,15 +356,14 @@ public class UsuarioServicio {
                             fila.correo()
                     );
 
-            String telefono =
-                    limpiar(
-                            fila.telefono()
-                    );
-
             String rolTexto =
                     limpiar(
                             fila.rol()
                     );
+
+            if(rolTexto.isBlank()){
+                rolTexto = "ESTUDIANTE";
+            }
 
             String estadoTexto =
                     limpiar(
@@ -426,24 +427,25 @@ public class UsuarioServicio {
 
             }
 
+            Rol rol = buscarRolPorNombre(rolTexto);
+            boolean esEstudiante = utilizaCorreoEstudiantil(rol);
+
+            if(esEstudiante){
+                correo = generarCorreoInstitucional(codigoSis);
+            }
+
             if(correo.isBlank()){
 
-                observaciones.add(
-                        "El correo es obligatorio"
-                );
+                if(!esEstudiante){
+                    observaciones.add(
+                            "El correo es obligatorio"
+                    );
+                }
 
             } else if(!EMAIL_PATRON.matcher(correo).matches()){
 
                 observaciones.add(
                         "Correo electrónico inválido"
-                );
-
-            }
-
-            if(!telefono.isBlank() && !soloDigitos(telefono)){
-
-                observaciones.add(
-                        "Teléfono inválido"
                 );
 
             }
@@ -457,27 +459,13 @@ public class UsuarioServicio {
 
             }
 
-            Rol rol =
-                    buscarRolPorNombre(rolTexto);
-
-            if(rolTexto.isBlank()){
-
-                observaciones.add(
-                        "Debe seleccionar un rol"
-                );
-
-            } else if(rol == null){
+            if(rol == null){
 
                 observaciones.add(
                         "Rol no válido"
                 );
 
             }
-
-            boolean esEstudiante =
-                    rol != null
-                    && rolTextoSinTilde(rol.getNombreRol())
-                            .equals("estudiante");
 
             if(esEstudiante){
 
@@ -592,12 +580,6 @@ public class UsuarioServicio {
 
                     usuario.setContrasena(documento);
 
-                    usuario.setCelular(
-                            telefono.isBlank()
-                                    ? null
-                                    : telefono
-                    );
-
                     if(esEstudiante){
 
                         usuario.setCodigoSis(codigoSis);
@@ -631,7 +613,6 @@ public class UsuarioServicio {
                                     nombres,
                                     apellidos,
                                     correo,
-                                    telefono,
                                     rolTexto,
                                     "Registrado",
                                     codigoSis,
@@ -653,7 +634,6 @@ public class UsuarioServicio {
                                     nombres,
                                     apellidos,
                                     correo,
-                                    telefono,
                                     rolTexto,
                                     codigoSis,
                                     carreras,
@@ -672,7 +652,6 @@ public class UsuarioServicio {
                                 nombres,
                                 apellidos,
                                 correo,
-                                telefono,
                                 rolTexto,
                                 codigoSis,
                                 carreras,
@@ -694,7 +673,6 @@ public class UsuarioServicio {
             String nombres,
             String apellidos,
             String correo,
-            String telefono,
             String rol,
             String codigoSis,
             List<String> carreras,
@@ -707,7 +685,6 @@ public class UsuarioServicio {
                 nombres,
                 apellidos,
                 correo,
-                telefono,
                 rol,
                 observaciones.isEmpty()
                         ? "Activo"
@@ -811,18 +788,26 @@ public class UsuarioServicio {
 
     }
 
-    private String rolTextoSinTilde(String texto){
-
-        return texto == null
-                ? ""
-                : normalizar(texto).toLowerCase(Locale.ROOT);
-    }
-
     private String limpiar(String valor){
 
         return valor == null
                 ? ""
                 : valor.trim();
+    }
+
+    private boolean utilizaCorreoEstudiantil(Rol rol){
+        if(rol == null || rol.getNombreRol() == null){
+            return false;
+        }
+        String nombreRol = rolNombreNormalizado(rol.getNombreRol());
+        return "estudiante".equals(nombreRol) || "auxiliar".equals(nombreRol);
+    }
+
+    private String generarCorreoInstitucional(String codigoSis){
+        if(codigoSis == null || codigoSis.isBlank() || !soloDigitos(codigoSis.trim())){
+            return "";
+        }
+        return codigoSis.trim() + DOMINIO_ESTUDIANTE;
     }
 
     private boolean soloDigitos(String valor){
@@ -982,12 +967,6 @@ public class UsuarioServicio {
                         ? ""
                         : datos.correo().trim();
 
-        String celular =
-                datos.celular() == null
-                        || datos.celular().isBlank()
-                        ? null
-                        : datos.celular().trim();
-
         if(nombre.isBlank()){
 
             errores.add(
@@ -1050,26 +1029,25 @@ public class UsuarioServicio {
                 codigoSis != null
                         && !codigoSis.isBlank();
 
+        Rol rol = datos.idRol() == null
+                ? buscarRolPorNombre("ESTUDIANTE")
+                : rolRepositorio.findById(datos.idRol()).orElse(null);
+
+        if(utilizaCorreoEstudiantil(rol)){
+            if(!codigoSisValido){
+                errores.add(new CampoError("codigoSis", "El código SIS es obligatorio"));
+            }
+            correo = generarCorreoInstitucional(codigoSis);
+        }
+
         if(correo.isBlank()){
-
-            errores.add(
-                    new CampoError(
-                            "correo",
-                            "El correo es obligatorio"
-                    )
-            );
-
-        } else if(usuarioRepositorio
-                .findByCorreo(correo)
-                .isPresent()){
-
-            errores.add(
-                    new CampoError(
-                            "correo",
-                            "El correo ya está registrado"
-                    )
-            );
-
+            if(!utilizaCorreoEstudiantil(rol)){
+                errores.add(new CampoError("correo", "El correo es obligatorio"));
+            }
+        } else if(!EMAIL_PATRON.matcher(correo).matches()){
+            errores.add(new CampoError("correo", "Correo electrónico inválido"));
+        } else if(usuarioRepositorio.findByCorreo(correo).isPresent()){
+            errores.add(new CampoError("correo", "El correo ya está registrado"));
         }
 
         if(!carnetIdentidad.isBlank()
@@ -1098,18 +1076,6 @@ public class UsuarioServicio {
 
         }
 
-        if(celular != null
-                && !soloDigitos(celular)){
-
-            errores.add(
-                    new CampoError(
-                            "celular",
-                            "El teléfono debe contener solo números"
-                    )
-            );
-
-        }
-
         if(codigoSisValido
                 && usuarioRepositorio.findByCodigoSis(codigoSis).isPresent()){
 
@@ -1132,10 +1098,6 @@ public class UsuarioServicio {
             );
 
         }
-
-        Rol rol =
-                rolRepositorio.findById(datos.idRol())
-                        .orElse(null);
 
         if(rol == null){
 
@@ -1206,10 +1168,6 @@ public class UsuarioServicio {
 
         usuario.setContrasena(
                 contrasena
-        );
-
-        usuario.setCelular(
-                celular
         );
 
         if(codigoSis == null || codigoSis.isBlank()){
@@ -1352,16 +1310,6 @@ public class UsuarioServicio {
 
         }
 
-        if(datos.celular() != null
-                && !datos.celular().isBlank()
-                && !soloDigitos(datos.celular())){
-
-            throw new RuntimeException(
-                    "El teléfono solo debe contener números"
-            );
-
-        }
-
         Usuario usuarioExistenteCorreo =
                 usuarioRepositorio.findByCorreo(
                         correo
@@ -1429,13 +1377,6 @@ public class UsuarioServicio {
 
         usuario.setCorreo(
                 correo
-        );
-
-        usuario.setCelular(
-                datos.celular() == null
-                        || datos.celular().isBlank()
-                        ? null
-                        : datos.celular()
         );
 
         if(datos.idsCarreras() != null){
@@ -1508,30 +1449,6 @@ public class UsuarioServicio {
 
     }
 
-    public Usuario cambiarRol(
-            Long idUsuario,
-            Long idRol
-    ){
-
-        Usuario usuario = buscar(idUsuario);
-
-        Rol rol =
-                rolRepositorio.findById(idRol)
-                        .orElseThrow(
-                                () -> new RuntimeException(
-                                        "Rol no encontrado"
-                                )
-                        );
-
-
-        usuario.setRol(
-                rol
-        );
-
-        return usuarioRepositorio.save(usuario);
-
-    }
-
     private UsuarioRespuesta convertirRespuesta(
             Usuario usuario
     ){
@@ -1582,8 +1499,6 @@ public class UsuarioServicio {
                 usuario.getCarnetIdentidad(),
 
                 usuario.getCorreo(),
-
-                usuario.getCelular(),
 
                 usuario.getCarreras() == null
                         ? List.of()

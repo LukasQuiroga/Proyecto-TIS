@@ -7,7 +7,6 @@ public record ActualizarUsuarioSolicitud(
     String apellido,
     String carnetIdentidad,
     String correo,
-    String celular,
     List<Long> idsCarreras,
     String codigoSis,
     Boolean activo,

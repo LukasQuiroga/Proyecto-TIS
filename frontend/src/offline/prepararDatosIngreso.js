@@ -1,14 +1,17 @@
 import api from "../services/api.js";
-import {
-  comprobarCorrespondencia,
-  consultarHabilitacion,
-  consultarIngresoRegistrado,
-  obtenerEstudiantesIngreso,
-  obtenerExamenesIdentificacionDocumento,
-} from "../services/validacionHabilitacionService.js";
+import { guardarCodigosQrOffline, obtenerRespuestaGet } from "./cacheApi.js";
 
 const CLAVE_ESTADO = "exampass_preparacion_ingreso";
 const preparacionesActivas = new Map();
+
+async function obtenerYConfirmarCache(url, params) {
+  const respuesta = await api.get(url, { params });
+  const guardada = await obtenerRespuestaGet(respuesta.config);
+  if (!guardada) {
+    throw new Error(`No se pudo guardar la consulta offline: ${url}`);
+  }
+  return respuesta.data;
+}
 
 function publicarEstado(estado) {
   try {
@@ -44,7 +47,7 @@ export function leerEstadoPreparacionIngreso() {
   }
 }
 
-export function prepararDatosIngresoDocente(idUsuario) {
+export function prepararDatosIngresoDocente(idUsuario, permisos = []) {
   const clave = String(idUsuario);
   if (!navigator.onLine || !idUsuario) return Promise.resolve(null);
   if (preparacionesActivas.has(clave)) return preparacionesActivas.get(clave);
@@ -70,12 +73,35 @@ export function prepararDatosIngresoDocente(idUsuario) {
         // El navegador puede denegar almacenamiento persistente; IndexedDB sigue disponible.
       }
 
-      const listaExamenes = await obtenerExamenesIdentificacionDocumento();
-      const examenes = Array.isArray(listaExamenes) ? listaExamenes : [];
+      const [examenesDisponibles, listaExamenes] = await Promise.all([
+        obtenerYConfirmarCache("/ingresos/examenes/disponibles"),
+        obtenerYConfirmarCache(
+          "/ingresos/examenes/identificar-documento/examenes",
+        ),
+      ]);
+      const examenesPorId = new Map();
+      [
+        ...(Array.isArray(examenesDisponibles) ? examenesDisponibles : []),
+        ...(Array.isArray(listaExamenes) ? listaExamenes : []),
+      ].forEach((examen) => {
+        if (examen?.idExamen != null) {
+          examenesPorId.set(String(examen.idExamen), examen);
+        }
+      });
+      const examenes = [...examenesPorId.values()];
       const listas = new Array(examenes.length);
       await ejecutarConLimite(examenes, 4, async (examen, indice) => {
         try {
-          const estudiantes = await obtenerEstudiantesIngreso(examen.idExamen);
+          const idExamen = Number(examen.idExamen);
+          const [estudiantes, respuestaQr] = await Promise.all([
+            obtenerYConfirmarCache(
+              `/ingresos/examenes/${idExamen}/estudiantes`,
+            ),
+            api.get(`/ingresos/examenes/${idExamen}/codigos-qr-offline`),
+          ]);
+          if (!(await guardarCodigosQrOffline(idExamen, respuestaQr.data))) {
+            fallidos += 1;
+          }
           listas[indice] = {
             examen,
             estudiantes: Array.isArray(estudiantes) ? estudiantes : [],
@@ -90,6 +116,136 @@ export function prepararDatosIngresoDocente(idUsuario) {
           listas[indice] = { examen, estudiantes: [] };
         }
       });
+
+      if (permisos.includes("CONTROL_INGRESO")) {
+        const consultasControlIngreso = [
+          { url: "/ingresos/examenes/registrados" },
+          { url: "/ingresos/examenes/pendientes" },
+          ...examenes.flatMap((examen) => {
+            const idExamen = Number(examen.idExamen);
+            return [
+              {
+                url: "/ingresos/examenes/registrados",
+                params: { idExamen },
+              },
+              {
+                url: "/ingresos/examenes/pendientes",
+                params: { idExamen },
+              },
+            ];
+          }),
+        ];
+        const listasControl = [];
+
+        await ejecutarConLimite(
+          consultasControlIngreso,
+          4,
+          async (consulta) => {
+            try {
+              const lista = await obtenerYConfirmarCache(
+                consulta.url,
+                consulta.params,
+              );
+              if (Array.isArray(lista)) listasControl.push(...lista);
+            } catch (error) {
+              fallidos += 1;
+              console.warn(
+                "No se pudo preparar una lista de Control de ingreso:",
+                error,
+              );
+            }
+          },
+        );
+
+        const detalles = new Map();
+        listasControl.forEach((registro) => {
+          if (registro.idIngreso != null) {
+            const url = `/ingresos/examenes/registrados/${registro.idIngreso}`;
+            detalles.set(url, { url });
+          }
+          if (registro.idExamen != null && registro.idEstudiante != null) {
+            const url = `/ingresos/examenes/pendientes/${registro.idExamen}/estudiantes/${registro.idEstudiante}`;
+            detalles.set(url, { url });
+          }
+        });
+
+        await ejecutarConLimite([...detalles.values()], 4, async ({ url }) => {
+          try {
+            await obtenerYConfirmarCache(url);
+          } catch (error) {
+            fallidos += 1;
+            console.warn(
+              "No se pudo preparar un detalle de Control de ingreso:",
+              url,
+              error,
+            );
+          }
+        });
+      }
+
+      if (permisos.includes("GENERAR_REPORTES")) {
+        const consultasReportes = [
+          { url: "/ingresos/examenes/registrados" },
+          { url: "/ingresos/examenes/registrados/resumen" },
+          { url: "/ingresos/examenes/pendientes" },
+          { url: "/carreras" },
+          {
+            url: "/ingresos/examenes/registrados/resumen/listado",
+            params: { tipo: "PENDIENTES" },
+          },
+          {
+            url: "/ingresos/examenes/registrados/resumen/listado",
+            params: { tipo: "RECHAZADOS" },
+          },
+          ...examenes.flatMap((examen) => {
+            const idExamen = Number(examen.idExamen);
+            return [
+              {
+                url: "/ingresos/examenes/registrados",
+                params: { idExamen },
+              },
+              {
+                url: "/ingresos/examenes/registrados/resumen",
+                params: { idExamen },
+              },
+              {
+                url: "/ingresos/examenes/pendientes",
+                params: { idExamen },
+              },
+              {
+                url: "/ingresos/examenes/registrados/resumen/listado",
+                params: { idExamen, tipo: "PENDIENTES" },
+              },
+              {
+                url: "/ingresos/examenes/registrados/resumen/listado",
+                params: { idExamen, tipo: "RECHAZADOS" },
+              },
+            ];
+          }),
+        ];
+        await ejecutarConLimite(consultasReportes, 4, async (consulta) => {
+          try {
+            await obtenerYConfirmarCache(consulta.url, consulta.params);
+          } catch (error) {
+            fallidos += 1;
+            console.warn(
+              "No se pudo descargar una vista de Control de ingreso:",
+              error,
+            );
+          }
+        });
+      }
+
+      if (permisos.includes("CONTROL_INGRESO")) {
+        try {
+          await obtenerYConfirmarCache(
+            "/ingresos/examenes/intentos-no-autorizados",
+          );
+        } catch (error) {
+          fallidos += 1;
+          console.warn("No se pudo descargar el historial de intentos:", error);
+        }
+      }
 
       const pares = listas.flatMap(({ examen, estudiantes }) =>
         estudiantes.map((estudiante) => ({ examen, estudiante })),
@@ -122,9 +278,10 @@ export function prepararDatosIngresoDocente(idUsuario) {
         4,
         async (estudiante) => {
           try {
-            await api.get("/ingresos/examenes/identificar-codigo", {
-              params: { codigo: estudiante.codigo },
-            });
+            await obtenerYConfirmarCache(
+              "/ingresos/examenes/identificar-codigo",
+              { codigo: estudiante.codigo },
+            );
           } catch (error) {
             fallidos += 1;
             console.warn(
@@ -143,9 +300,15 @@ export function prepararDatosIngresoDocente(idUsuario) {
         const idExamen = Number(examen.idExamen);
         const idEstudiante = Number(estudiante.idEstudiante);
         const resultados = await Promise.allSettled([
-          comprobarCorrespondencia(idExamen, idEstudiante),
-          consultarHabilitacion(idExamen, idEstudiante),
-          consultarIngresoRegistrado(idExamen, idEstudiante),
+          obtenerYConfirmarCache(
+            `/ingresos/examenes/${idExamen}/estudiantes/${idEstudiante}/correspondencia`,
+          ),
+          obtenerYConfirmarCache(
+            `/ingresos/examenes/${idExamen}/estudiantes/${idEstudiante}/habilitacion`,
+          ),
+          obtenerYConfirmarCache(
+            `/ingresos/examenes/${idExamen}/estudiantes/${idEstudiante}`,
+          ),
         ]);
         if (resultados.some((resultado) => resultado.status === "rejected"))
           fallidos += 1;

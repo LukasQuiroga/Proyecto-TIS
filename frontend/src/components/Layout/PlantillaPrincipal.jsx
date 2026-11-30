@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Navbar from "../Navbar/Navbar.jsx";
 import Sidebar from "../Sidebar/Sidebar.jsx";
+import EstadoConexion from "../EstadoConexion/EstadoConexion.jsx";
 import useInactividad from "../../hooks/useInactividad.js";
 import {useAuth} from "../../context/useAuth";
-import EstadoConexion from "../EstadoConexion/EstadoConexion.jsx";
 import ModalInicioSesion from "../InicioSesion/ModalInicioSesion.jsx";
 import "./PlantillaPrincipal.css";
 
@@ -104,7 +104,6 @@ function PlantillaPrincipal(){
             >
 
                 <Navbar abrirLogin={abrirLogin}/>
-
                 <EstadoConexion />
 
                 <ModalInicioSesion
