@@ -118,10 +118,13 @@ public class UsuarioServicio {
         return valor == null || valor.isBlank() ? null : valor.trim();
     }
 
-    public List<MateriaRespuesta> listarMaterias(){
+    public List<MateriaRespuesta> listarMaterias(Long idDocente){
 
-        return materiaRepositorio
-                .listarTodas()
+        List<Materia> materias = idDocente == null
+                ? materiaRepositorio.listarTodas()
+                : materiaRepositorio.listarPorDocente(idDocente);
+
+        return materias
                 .stream()
                 .map(
                         materia ->
@@ -132,7 +135,7 @@ public class UsuarioServicio {
                                 )
                 )
                 .toList();
-        }
+    }
 
     public Usuario buscar(Long id){
 
