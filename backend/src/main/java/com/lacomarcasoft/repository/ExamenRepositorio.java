@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -131,6 +132,20 @@ public interface ExamenRepositorio extends JpaRepository<Examen, Long> {
             @Param("idMateria") Long idMateria,
             @Param("tipo") String tipo,
             @Param("anio") String anio,
+            @Param("idExamen") Long idExamen
+    );
+
+    @Query("""
+        SELECT e
+        FROM Examen e
+        WHERE e.fechaExamen = :fecha
+        AND e.horaInicio IS NOT NULL
+        AND e.horaFin IS NOT NULL
+        AND (:idExamen IS NULL OR e.idExamen <> :idExamen)
+        ORDER BY e.horaInicio ASC
+        """)
+    List<Examen> listarHorariosPorFecha(
+            @Param("fecha") LocalDate fecha,
             @Param("idExamen") Long idExamen
     );
 }

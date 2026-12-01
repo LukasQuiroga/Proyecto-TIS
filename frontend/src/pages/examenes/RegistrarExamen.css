@@ -590,3 +590,100 @@ select.registrar-examen-control {
   margin-bottom: 12px;
 }
 
+.registrar-examen-guardar:disabled {
+  background-color: #a9c9ee;
+  border-color: #a9c9ee;
+  color: #ffffff;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.registrar-examen-horario-contenedor {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.registrar-examen-horario-boton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.registrar-examen-horario-boton span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.registrar-examen-horario-flecha {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-right: 2px solid #0f2a6b;
+  border-bottom: 2px solid #0f2a6b;
+  transform: rotate(45deg);
+  margin-right: 5px;
+  margin-top: -4px;
+}
+
+.registrar-examen-horario-lista {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  max-height: 225px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 100;
+  box-sizing: border-box;
+  padding: 5px;
+  background: #ffffff;
+  border: 1px solid #cbd9f0;
+  border-radius: 6px;
+  box-shadow: 0 5px 16px rgba(15, 42, 107, 0.12);
+  scrollbar-width: thin;
+  scrollbar-color: #a9bfd8 #edf5fc;
+}
+
+.registrar-examen-horario-opcion {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #173b60;
+  font-size: 14px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.registrar-examen-horario-opcion:hover,
+.registrar-examen-horario-opcion:focus-visible {
+  background: #edf5fc;
+  outline: none;
+}
+
+.registrar-examen-horario-opcion.seleccionado {
+  background: #e2efff;
+  color: #0057f5;
+  font-weight: 600;
+}
+
+.registrar-examen-horario-lista::-webkit-scrollbar {
+  width: 7px;
+}
+
+.registrar-examen-horario-lista::-webkit-scrollbar-thumb {
+  background: #a9bfd8;
+  border-radius: 8px;
+}
+
+.registrar-examen-horario-boton:disabled {
+  cursor: not-allowed;
+}
