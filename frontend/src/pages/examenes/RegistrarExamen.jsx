@@ -254,10 +254,7 @@ function RegistrarExamen() {
 
   useEffect(() => {
     if (!datos.fechaExamen || (modoEdicion && cargandoExamen)) {
-      setHorariosDisponibles([]);
-      setCargandoHorarios(false);
-      setErrorHorarios("");
-      return;
+      return undefined;
     }
 
     let activo = true;
@@ -434,7 +431,9 @@ function RegistrarExamen() {
         }
       : null;
 
-  const opcionesHorarios = [...horariosDisponibles];
+  const opcionesHorarios = datos.fechaExamen
+    ? [...horariosDisponibles]
+    : [];
 
   if (
     horarioOriginalEnFecha &&
