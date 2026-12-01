@@ -22,10 +22,10 @@ import java.util.List;
 @Configuration
 public class SecurityConfig {
     private static final String ACCESO_IDENTIFICACION =
-        "hasAuthority('CONTROL_INGRESO') and !hasRole('ADMINISTRADOR')";
-    private static final String ACCESO_SOLO_REPORTES_INGRESO =
-        "hasAuthority('GENERAR_REPORTES') and " +
-        "!hasRole('ADMINISTRADOR')";
+        "hasAuthority('CONTROL_INGRESO') and (" +
+        "hasAnyRole('DOCENTE', 'AUXILIAR', 'PERSONAL DE INGRESO') " +
+        "or !hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
+        "'AUXILIAR', 'PERSONAL DE INGRESO'))";
 
     private static final String ACCESO_INSCRIPCION_QR_DOCENTE =
         "hasRole('DOCENTE') or (" +
@@ -129,9 +129,7 @@ public class SecurityConfig {
                     "/api/ingresos/examenes/pendientes",
                     "/api/ingresos/examenes/pendientes/*/estudiantes/*"
                 )
-                .access(new WebExpressionAuthorizationManager(
-                    ACCESO_SOLO_REPORTES_INGRESO
-                ))
+                .hasAuthority("GENERAR_REPORTES")
 
                 .requestMatchers(
                       HttpMethod.GET,
@@ -139,9 +137,7 @@ public class SecurityConfig {
                       "/api/ingresos/examenes/registrados/resumen/listado",
                       "/api/ingresos/examenes/registrados"
                 )
-                .access(new WebExpressionAuthorizationManager(
-                    ACCESO_SOLO_REPORTES_INGRESO
-                ))
+                .hasAuthority("GENERAR_REPORTES")
 
 
                 .requestMatchers(
@@ -149,9 +145,8 @@ public class SecurityConfig {
                       "/api/ingresos/examenes/registrados/*"
                 )
                 .access(new WebExpressionAuthorizationManager(
-                    "!hasRole('ADMINISTRADOR') and (" +
-                    "hasAuthority('GENERAR_REPORTES') or " +
-                    "hasAuthority('CONTROL_INGRESO'))"
+                    "hasAuthority('GENERAR_REPORTES') " +
+                    "or (hasRole('DOCENTE') and hasAuthority('CONTROL_INGRESO'))"
                 ))
 
                 .requestMatchers(
@@ -159,9 +154,9 @@ public class SecurityConfig {
                     "/api/ingresos/examenes/disponibles"
                 )
                 .access(new WebExpressionAuthorizationManager(
-                    "!hasRole('ADMINISTRADOR') and (" +
                     "hasAuthority('GENERAR_REPORTES') or (" +
-                    ACCESO_IDENTIFICACION + "))"
+                    ACCESO_IDENTIFICACION +
+                    ")"
                 ))
 
                 .requestMatchers(
@@ -169,7 +164,7 @@ public class SecurityConfig {
                     "/api/ingresos/examenes/intentos-no-autorizados/**"
                 )
                 .access(new WebExpressionAuthorizationManager(
-                    ACCESO_IDENTIFICACION
+                    "hasRole('DOCENTE') and hasAuthority('CONTROL_INGRESO')"
                 ))
 
                 .requestMatchers("/api/ingresos/examenes/**")
@@ -257,7 +252,10 @@ public class SecurityConfig {
                     "/api/asignaturas/"
                 )
                 .access(new WebExpressionAuthorizationManager(
-                    "hasAuthority('GESTIONAR_MATERIAS')"
+                    "hasAuthority('GESTIONAR_MATERIAS') and (" +
+                    "hasRole('ADMINISTRADOR') or " +
+                    "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
+                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(
@@ -315,7 +313,10 @@ public class SecurityConfig {
                     "/api/habilitaciones/motivos"
                 )
                 .access(new WebExpressionAuthorizationManager(
-                    "hasAuthority('GESTIONAR_HABILITACIONES')"
+                    "hasAuthority('GESTIONAR_HABILITACIONES') and (" +
+                    "hasRole('ADMINISTRADOR') or " +
+                    "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
+                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(
@@ -323,7 +324,10 @@ public class SecurityConfig {
                     "/api/habilitaciones/motivos/*"
                 )
                 .access(new WebExpressionAuthorizationManager(
-                    "hasAuthority('GESTIONAR_HABILITACIONES')"
+                    "hasAuthority('GESTIONAR_HABILITACIONES') and (" +
+                    "hasRole('ADMINISTRADOR') or " +
+                    "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
+                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(
@@ -331,14 +335,20 @@ public class SecurityConfig {
                     "/api/habilitaciones/motivos/*/estado"
                 )
                 .access(new WebExpressionAuthorizationManager(
-                    "hasAuthority('GESTIONAR_HABILITACIONES')"
+                    "hasAuthority('GESTIONAR_HABILITACIONES') and (" +
+                    "hasRole('ADMINISTRADOR') or " +
+                    "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
+                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(
                     "/api/habilitaciones/examenes/**"
                 )
                 .access(new WebExpressionAuthorizationManager(
-                    "hasAuthority('GESTIONAR_HABILITACIONES') and hasRole('DOCENTE')"
+                    "hasAuthority('GESTIONAR_HABILITACIONES') and (" +
+                    "hasRole('DOCENTE') or " +
+                    "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
+                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(

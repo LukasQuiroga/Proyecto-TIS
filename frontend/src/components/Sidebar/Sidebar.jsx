@@ -55,10 +55,8 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
   const esRolPersonalizado =
     Boolean(rolActual) && !rolesPredefinidos.includes(rolActual);
 
-  const puedeConsultarIngresos =
-    rolActual !== "ADMINISTRADOR" && tienePermiso("GENERAR_REPORTES");
+  const puedeConsultarIngresos = tienePermiso("GENERAR_REPORTES");
   const puedeIdentificarDocumento =
-    rolActual !== "ADMINISTRADOR" &&
     (["DOCENTE", "AUXILIAR", "PERSONAL DE INGRESO"].includes(rolActual) ||
       esRolPersonalizado) &&
     tienePermiso("CONTROL_INGRESO");

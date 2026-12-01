@@ -93,37 +93,19 @@ public class ConsultaIngresoServicio {
             );
         }
 
-        boolean tienePermisoReportes = autenticacion.getAuthorities()
-                .stream()
-                .anyMatch(a ->
-                        "GENERAR_REPORTES".equals(a.getAuthority())
-                );
-
-        boolean esDocente = autenticacion.getAuthorities()
-                .stream()
-                .anyMatch(a ->
-                        "ROLE_DOCENTE".equals(a.getAuthority())
-                );
-
-        boolean tienePermisoIngreso = autenticacion.getAuthorities()
-                .stream()
-                .anyMatch(a ->
-                        "CONTROL_INGRESO".equals(a.getAuthority())
-                );
         boolean esAdministrador = autenticacion.getAuthorities()
                 .stream()
                 .anyMatch(a ->
                         "ROLE_ADMINISTRADOR".equals(a.getAuthority())
                 );
 
-        if (esAdministrador || (!tienePermisoReportes && !tienePermisoIngreso)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "No tiene permisos para consultar los examenes"
-            );
-        }
+        boolean tienePermisoReportes = autenticacion.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        "GENERAR_REPORTES".equals(a.getAuthority())
+                );
 
-        if (!esDocente) {
+        if (esAdministrador && tienePermisoReportes) {
             return jdbc.query("""
                     SELECT
                         e.id_examen,
@@ -148,17 +130,26 @@ public class ConsultaIngresoServicio {
             );
         }
 
-        if (autenticacion.getDetails() instanceof Long idDocente) {
-            return listarExamenesDelDocente(idDocente);
+        boolean esDocente = autenticacion.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        "ROLE_DOCENTE".equals(a.getAuthority())
+                );
+
+        boolean tienePermisoIngreso = autenticacion.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        "CONTROL_INGRESO".equals(a.getAuthority())
+                );
+
+        if (!esDocente || !tienePermisoIngreso) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "No tiene permisos para consultar los examenes"
+            );
         }
 
-        throw new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED,
-                "No se pudo identificar al usuario autenticado"
-        );
-    }
-
-    private List<ExamenDisponible> listarExamenesDelDocente(Long idDocente) {
+        Long idDocente = accesoExamenDocente.obtenerDocenteAutenticado();
 
         return jdbc.query("""
                 SELECT
@@ -182,7 +173,8 @@ public class ConsultaIngresoServicio {
                         rs.getString("materia"),
                         rs.getString("estado")
                 ),
-                idDocente);
+                idDocente
+        );
     }
 
     @Transactional(readOnly = true)

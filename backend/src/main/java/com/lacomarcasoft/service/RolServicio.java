@@ -19,6 +19,17 @@ import java.util.List;
 
 @Service
 public class RolServicio {
+        private static final Set<String> PERMISOS_DOCENTE = Set.of(
+                "GESTIONAR_USUARIOS",
+                "GESTIONAR_MATERIAS",
+                "GESTIONAR_EXAMENES",
+                "GESTIONAR_HABILITACIONES",
+                "CONTROL_INGRESO"
+        );
+
+        private static final Set<String> PERMISOS_CONTROL_INGRESO = Set.of(
+                "CONTROL_INGRESO"
+        );       
     private final RolRepositorio rolRepositorio;
     private final PermisoRepositorio permisoRepositorio;
     private final UsuarioRepositorio usuarioRepositorio;
@@ -171,9 +182,21 @@ public class RolServicio {
                 .trim()
                 .toUpperCase(Locale.ROOT);
 
-        if (idsPermisos == null) {
+        if ("ADMINISTRADOR".equals(nombreRol)) {
                 throw new IllegalArgumentException(
-                        "La lista de permisos es obligatoria."
+                        "No se pueden modificar los permisos del rol ADMINISTRADOR."
+                );
+        }
+
+        if ("ESTUDIANTE".equals(nombreRol)) {
+                throw new IllegalArgumentException(
+                        "Los accesos del rol ESTUDIANTE son fijos."
+                );
+        }
+
+        if (idsPermisos == null || idsPermisos.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Debe asignar al menos un permiso al rol."
                 );
         }
 
@@ -195,20 +218,23 @@ public class RolServicio {
                 );
         }
 
-        if ("ADMINISTRADOR".equals(nombreRol)
-                && permisos.stream().noneMatch(permiso ->
-                        "GESTIONAR_ROLES".equals(permiso.getNombrePermiso()))) {
-                throw new IllegalArgumentException(
-                        "El rol ADMINISTRADOR debe conservar el permiso GESTIONAR_ROLES."
-                );
-        }
+        Set<String> permitidos = switch (nombreRol) {
+                case "DOCENTE" -> PERMISOS_DOCENTE;
+                case "AUXILIAR", "PERSONAL DE INGRESO" -> PERMISOS_CONTROL_INGRESO;
+                default -> null;
+        };
 
-        if ("ADMINISTRADOR".equals(nombreRol)
-                && permisos.stream().anyMatch(permiso ->
-                        "CONTROL_INGRESO".equals(permiso.getNombrePermiso()))) {
+        if (permitidos != null) {
+                boolean tienePermisoNoPermitido = permisos.stream()
+                        .anyMatch(permiso ->
+                                !permitidos.contains(permiso.getNombrePermiso())
+                        );
+
+                if (tienePermisoNoPermitido) {
                 throw new IllegalArgumentException(
-                        "El rol ADMINISTRADOR no puede recibir acceso al control de ingreso."
+                        "El rol no puede recibir uno o más de los permisos seleccionados."
                 );
+                }
         }
 
         rol.setPermisos(permisos);
@@ -235,25 +261,12 @@ public class RolServicio {
                         );
                 }
 
-                if (solicitud.permisos() == null || solicitud.permisos().isEmpty()) {
+                if(
+                        solicitud.permisos() == null ||
+                        solicitud.permisos().isEmpty()
+                ){
                         throw new IllegalArgumentException(
                                 "Debe asignar al menos un permiso al rol."
-                        );
-                }
-
-                if (solicitud.permisos().contains(null)) {
-                        throw new IllegalArgumentException(
-                                "Los identificadores de permisos no son válidos."
-                        );
-                }
-
-                List<Long> idsPermisos = solicitud.permisos().stream()
-                        .distinct()
-                        .toList();
-                List<Permiso> permisos = permisoRepositorio.findAllById(idsPermisos);
-                if (permisos.size() != idsPermisos.size()) {
-                        throw new IllegalArgumentException(
-                                "Uno o más permisos seleccionados ya no existen. Actualiza la pantalla e inténtalo de nuevo."
                         );
                 }
 
@@ -269,6 +282,11 @@ public class RolServicio {
                 rol.setFechaAsignacion(
                         LocalDateTime.now()
                 );
+
+                List<Permiso> permisos =
+                        permisoRepositorio.findAllById(
+                                solicitud.permisos()
+                        );
 
                 rol.setPermisos(
                         permisos

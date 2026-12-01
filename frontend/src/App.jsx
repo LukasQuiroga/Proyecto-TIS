@@ -58,10 +58,23 @@ function AccesoSoloDocenteHabilitaciones({ children }) {
 
   const rolActual = usuario.nombreRol?.trim().toUpperCase();
 
+  const rolesPredefinidos = [
+    "ADMINISTRADOR",
+    "DOCENTE",
+    "ESTUDIANTE",
+    "AUXILIAR",
+    "PERSONAL DE INGRESO",
+  ];
+
+  const esRolPersonalizado =
+    Boolean(rolActual) && !rolesPredefinidos.includes(rolActual);
+
+  const rolPermitido = rolActual === "DOCENTE" || esRolPersonalizado;
+
   const tienePermiso =
     usuario.permisos?.includes("GESTIONAR_HABILITACIONES") ?? false;
 
-  if (rolActual !== "DOCENTE" || !tienePermiso) {
+  if (!rolPermitido || !tienePermiso) {
     return <AccesoDenegado />;
   }
 
@@ -126,31 +139,25 @@ function AccesoControlIngreso({ children }) {
     return <Navigate to="/?iniciar-sesion=1" replace />;
   }
 
-  const esAdministrador =
-    usuario.nombreRol?.trim().toUpperCase() === "ADMINISTRADOR";
-  const tienePermiso =
-    usuario.permisos?.includes("CONTROL_INGRESO") ?? false;
+  const rolActual = usuario.nombreRol?.trim().toUpperCase();
 
-  if (esAdministrador || !tienePermiso) {
-    return <AccesoDenegado />;
-  }
+  const rolesPredefinidos = [
+    "ADMINISTRADOR",
+    "DOCENTE",
+    "ESTUDIANTE",
+    "AUXILIAR",
+    "PERSONAL DE INGRESO",
+  ];
 
-  return children;
-}
+  const esRolPersonalizado = !rolesPredefinidos.includes(rolActual);
 
-function AccesoReportesControlIngreso({ children }) {
-  const { usuario } = useAuth();
+  const rolPermitido =
+    ["DOCENTE", "AUXILIAR", "PERSONAL DE INGRESO"].includes(rolActual) ||
+    esRolPersonalizado;
 
-  if (!usuario) {
-    return <Navigate to="/?iniciar-sesion=1" replace />;
-  }
+  const tienePermiso = usuario.permisos?.includes("CONTROL_INGRESO") ?? false;
 
-  const esAdministrador =
-    usuario.nombreRol?.trim().toUpperCase() === "ADMINISTRADOR";
-  const puedeConsultar =
-    usuario.permisos?.includes("GENERAR_REPORTES") ?? false;
-
-  if (esAdministrador || !puedeConsultar) {
+  if (!rolPermitido || !tienePermiso) {
     return <AccesoDenegado />;
   }
 
@@ -446,18 +453,18 @@ function App() {
             <Route
               path="/ingreso/ingresos-registrados"
               element={
-                <AccesoReportesControlIngreso>
+                <AccesoReportes>
                   <IngresosRegistrados />
-                </AccesoReportesControlIngreso>
+                </AccesoReportes>
               }
             />
 
             <Route
               path="/ingreso/estudiantes-pendientes"
               element={
-                <AccesoReportesControlIngreso>
+                <AccesoReportes>
                   <EstudiantesPendientes />
-                </AccesoReportesControlIngreso>
+                </AccesoReportes>
               }
             />
 

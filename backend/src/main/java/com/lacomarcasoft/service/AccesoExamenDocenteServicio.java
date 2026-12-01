@@ -37,28 +37,16 @@ public class AccesoExamenDocenteServicio {
                 "Inicie sesion"
             );
         }
+        boolean esDocente = auth.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_DOCENTE".equals(a.getAuthority()));
+
         boolean tienePermiso = auth.getAuthorities().stream()
             .anyMatch(a -> "CONTROL_INGRESO".equals(a.getAuthority()));
-        boolean esAdministrador = auth.getAuthorities().stream()
-            .anyMatch(a -> "ROLE_ADMINISTRADOR".equals(a.getAuthority()));
 
-        if (!tienePermiso || esAdministrador) {
+        if (!esDocente || !tienePermiso) {
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "No tiene permisos para controlar el ingreso"
-            );
-        }
-
-        Usuario usuario = usuarios.findById(idUsuario)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED,
-                "Usuario no encontrado"
-            ));
-
-        if (!Boolean.TRUE.equals(usuario.getActivo())) {
-            throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "El usuario se encuentra inactivo"
             );
         }
 
@@ -116,18 +104,6 @@ public class AccesoExamenDocenteServicio {
     }
 
     public Examen verificarExamenActual(Long examenId) {
-        obtenerDocenteAutenticado();
-        if (examenId == null || examenId <= 0) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Identificador de examen invalido"
-            );
-        }
-
-        return examenes.findById(examenId)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Examen no encontrado"
-            ));
+        return autorizado(examenId, obtenerDocenteAutenticado());
     }
 }
