@@ -331,6 +331,11 @@ function RegistrarExamen() {
   const validar = () => {
     const nuevos = {};
 
+    if (auxiliares.length === 0) {
+      nuevos.auxiliares =
+        "Debe registrar al menos un personal de ingreso.";
+    }
+
     if (!datos.codigoExamen.trim()) {
       nuevos.codigoExamen = "Este campo es obligatorio.";
     } else if (
@@ -879,6 +884,12 @@ function RegistrarExamen() {
                     </li>
                   ))}
                 </ul>
+              )}
+
+              {errores.auxiliares && (
+                <p className="registrar-examen-error-campo" role="alert">
+                  {errores.auxiliares}
+                </p>
               )}
 
               <div className="registrar-examen-auxiliares-acciones">
