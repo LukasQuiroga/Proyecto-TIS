@@ -220,7 +220,7 @@ public class RolServicio {
 
         Set<String> permitidos = switch (nombreRol) {
                 case "DOCENTE" -> PERMISOS_DOCENTE;
-                case "AUXILIAR", "PERSONAL DE INGRESO" -> PERMISOS_CONTROL_INGRESO;
+                case "PERSONAL DE INGRESO" -> PERMISOS_CONTROL_INGRESO;
                 default -> null;
         };
 

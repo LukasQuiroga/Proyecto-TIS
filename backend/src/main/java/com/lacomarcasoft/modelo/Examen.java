@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "examen", schema = "academico")
@@ -39,6 +41,15 @@ public class Examen {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_auxiliar")
     private Usuario auxiliar;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "examen_auxiliar",
+            schema = "academico",
+            joinColumns = @JoinColumn(name = "id_examen"),
+            inverseJoinColumns = @JoinColumn(name = "id_usuario")
+    )
+    private Set<Usuario> auxiliares = new LinkedHashSet<>();
 
     @Column(name = "fecha_examen")
     private LocalDate fechaExamen;
@@ -125,6 +136,16 @@ public class Examen {
 
     public void setAuxiliar(Usuario auxiliar) {
         this.auxiliar = auxiliar;
+    }
+
+    public Set<Usuario> getAuxiliares() {
+        return auxiliares;
+    }
+
+    public void setAuxiliares(Set<Usuario> auxiliares) {
+        this.auxiliares = auxiliares == null
+                ? new LinkedHashSet<>()
+                : new LinkedHashSet<>(auxiliares);
     }
 
     public LocalDate getFechaExamen() {

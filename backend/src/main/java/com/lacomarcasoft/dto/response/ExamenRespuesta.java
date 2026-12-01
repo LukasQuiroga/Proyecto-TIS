@@ -3,6 +3,7 @@ package com.lacomarcasoft.dto.response;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 public record ExamenRespuesta(
 
@@ -19,6 +20,7 @@ public record ExamenRespuesta(
     LocalTime horaInicio,
     LocalTime horaFin,
     Integer duracionMinutos,
-    String aula
+    String aula,
+    List<AuxiliarExamenRespuesta> auxiliares
 
 ) {}

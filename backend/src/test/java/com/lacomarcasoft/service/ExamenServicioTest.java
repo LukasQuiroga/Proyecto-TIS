@@ -11,6 +11,7 @@ import com.lacomarcasoft.repository.AsignaturaCarreraRepositorio;
 import com.lacomarcasoft.repository.CarreraRepositorio;
 import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.MateriaRepositorio;
+import com.lacomarcasoft.repository.UsuarioRepositorio;
 import com.lacomarcasoft.service.evento.QrExamenEnvioSolicitadoEvento;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,7 @@ class ExamenServicioTest {
 
     private ExamenRepositorio examenRepositorio;
     private MateriaRepositorio materiaRepositorio;
+    private UsuarioRepositorio usuarioRepositorio;
     private QrExamenServicio qrExamenServicio;
     private ApplicationEventPublisher eventPublisher;
     private ExamenServicio examenServicio;
@@ -46,6 +48,17 @@ class ExamenServicioTest {
         examenRepositorio = mock(ExamenRepositorio.class);
 
         materiaRepositorio = mock(MateriaRepositorio.class);
+        usuarioRepositorio = mock(UsuarioRepositorio.class);
+
+        Usuario estudianteAuxiliar = new Usuario();
+        estudianteAuxiliar.setIdUsuario(1L);
+        estudianteAuxiliar.setActivo(true);
+        com.lacomarcasoft.modelo.Rol rolEstudiante = new com.lacomarcasoft.modelo.Rol();
+        rolEstudiante.setNombreRol("ESTUDIANTE");
+        estudianteAuxiliar.setRol(rolEstudiante);
+
+        when(usuarioRepositorio.findById(anyLong()))
+                .thenReturn(Optional.of(estudianteAuxiliar));
         qrExamenServicio = mock(QrExamenServicio.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
 
@@ -60,6 +73,7 @@ class ExamenServicioTest {
         examenServicio = new ExamenServicio(
                 examenRepositorio,
                 materiaRepositorio,
+                usuarioRepositorio,
                 asignaturaCarreraRepositorio,
                 carreraRepositorio,
                 qrExamenServicio,
@@ -576,7 +590,8 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         null,
                         fecha,
                         LocalTime.of(8, 0),
-                        LocalTime.of(10, 0)
+                        LocalTime.of(10, 0),
+                        List.of(1L)
                 );
 
         ResponseStatusException error = assertThrows(
@@ -636,7 +651,8 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         null,
                         fecha,
                         LocalTime.of(8, 0),
-                        LocalTime.of(10, 0)
+                        LocalTime.of(10, 0),
+                        List.of(1L)
                 );
 
         ExamenRespuesta respuesta =
@@ -688,7 +704,8 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         "Descripci��n actualizada",
                         fecha,
                         LocalTime.of(9, 0),
-                        LocalTime.of(11, 0)
+                        LocalTime.of(11, 0),
+                        List.of(1L)
                 );
 
         ExamenRespuesta respuesta =
@@ -730,7 +747,8 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         null,
                         fecha,
                         LocalTime.of(8, 0),
-                        LocalTime.of(10, 0)
+                        LocalTime.of(10, 0),
+                        List.of(1L)
                 );
 
         ResponseStatusException error = assertThrows(
@@ -778,7 +796,8 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         null,
                         fecha,
                         LocalTime.of(8, 0),
-                        LocalTime.of(10, 0)
+                        LocalTime.of(10, 0),
+                        List.of(1L)
                 );
 
         ExamenRespuesta respuesta =
@@ -820,7 +839,8 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         null,
                         fecha,
                         LocalTime.of(8, 0),
-                        LocalTime.of(10, 0)
+                        LocalTime.of(10, 0),
+                        List.of(1L)
                 );
 
         ResponseStatusException error = assertThrows(

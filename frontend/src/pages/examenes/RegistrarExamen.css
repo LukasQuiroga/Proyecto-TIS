@@ -284,3 +284,309 @@ select.registrar-examen-control {
     text-align: left;
   }
 }
+
+
+.registrar-examen-auxiliares {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+.registrar-examen-auxiliares {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.registrar-examen-auxiliares-descripcion {
+  color: #6b7280;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+.registrar-examen-auxiliares-vacio {
+  color: #9ca3af;
+  font-style: italic;
+  margin-bottom: 12px;
+}
+
+.registrar-examen-auxiliares-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.registrar-examen-auxiliar-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.registrar-examen-auxiliar-foto,
+.registrar-examen-resultado-foto,
+.registrar-examen-info-foto {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.foto-estudiante-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3f4f6;
+  color: #9ca3af;
+  font-size: 10px;
+  text-align: center;
+}
+
+.registrar-examen-auxiliar-datos {
+  display: flex;
+  flex-direction: column;
+}
+
+.registrar-examen-auxiliar-nombre {
+  font-weight: 600;
+}
+
+.registrar-examen-auxiliar-codigo {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.registrar-examen-auxiliares-acciones {
+  display: flex;
+  gap: 8px;
+}
+
+.registrar-examen-auxiliar-boton {
+  padding: 8px 16px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.registrar-examen-auxiliar-boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.registrar-examen-auxiliar-boton-eliminar {
+  color: #dc2626;
+}
+
+.registrar-examen-modal-fondo {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.registrar-examen-modal {
+  background: #ffffff;
+  padding: 24px;
+  border-radius: 12px;
+  max-width: 480px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.registrar-examen-modal-busqueda {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.registrar-examen-modal-busqueda input {
+  flex: 1;
+}
+
+.registrar-examen-modal-resultados {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.registrar-examen-modal-resultados button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.registrar-examen-modal-resultados button.resultado-seleccionado {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.registrar-examen-modal-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.registrar-examen-modal-acciones {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  justify-content: flex-end;
+}
+
+.registrar-examen-modal-cerrar {
+  margin-top: 12px;
+}
+
+.registrar-examen-modal-boton {
+  min-width: 110px;
+  height: 40px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 6px;
+  background: #0057f5;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.registrar-examen-modal-boton:hover {
+  background: #0046c4;
+}
+
+.registrar-examen-modal-boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.registrar-examen-modal .registrar-examen-control {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 15px;
+}
+
+.registrar-examen-modal-boton-secundario {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+.registrar-examen-modal-boton-secundario:hover {
+  background: #d1d5db;
+}
+
+.registrar-examen-modal-cerrar {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.registrar-examen-modal {
+  width: 600px;
+  max-width: 95%;
+  height: auto;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 30px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.registrar-examen-modal-titulo {
+  color: #142e59;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: left;
+  margin: 0 0 24px 0;
+}
+
+.registrar-examen-modal-buscar-por {
+  display: flex;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.registrar-examen-modal-etiqueta {
+  color: #142e59;
+  font-size: 18px;
+  font-weight: 600;
+  margin-right: 16px;
+}
+
+.registrar-examen-modal-select {
+  width: 220px;
+  height: 40px;
+  background: #ffffff;
+  color: #142e59;
+  font-size: 16px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  padding: 0 14px;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23142E59' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+.registrar-examen-modal-select:focus {
+  border-color: #2878e8;
+  outline: none;
+}
+
+.registrar-examen-modal-campo {
+  margin-bottom: 18px;
+}
+
+.registrar-examen-modal-input {
+  width: 100%;
+  height: 48px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0 16px;
+  font-size: 16px;
+  color: #142e59;
+  box-sizing: border-box;
+}
+
+.registrar-examen-modal-input::placeholder {
+  color: #94a3b8;
+}
+
+.registrar-examen-modal-input:focus {
+  border-color: #2878e8;
+  outline: none;
+}
+
+.registrar-examen-modal-acciones-busqueda {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
