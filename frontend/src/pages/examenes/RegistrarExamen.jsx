@@ -837,16 +837,16 @@ function RegistrarExamen() {
             )}
 
             <div className="registrar-examen-auxiliares">
-              <h2 className="registrar-examen-seccion">
-                Auxiliares / personal de control de ingreso
-              </h2>
+                <h2 className="registrar-examen-seccion">
+                  Personal de ingreso
+                </h2>
               <p className="registrar-examen-auxiliares-descripcion">
                 Lista opcional de estudiantes que apoyarán el control de ingreso.
               </p>
 
               {auxiliares.length === 0 ? (
                 <p className="registrar-examen-auxiliares-vacio">
-                  No hay auxiliares asignados.
+                  No hay personal de ingreso asignado.
                 </p>
               ) : (
                 <ul className="registrar-examen-auxiliares-lista">
