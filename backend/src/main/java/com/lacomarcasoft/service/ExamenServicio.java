@@ -3,6 +3,7 @@ package com.lacomarcasoft.service;
 import com.lacomarcasoft.dto.request.ConfigurarExamenSolicitud;
 import com.lacomarcasoft.dto.request.RegistrarExamenSolicitud;
 import com.lacomarcasoft.dto.response.ExamenRespuesta;
+import com.lacomarcasoft.dto.response.HorarioDisponibleRespuesta;
 import com.lacomarcasoft.modelo.AsignaturaCarrera;
 import com.lacomarcasoft.modelo.Carrera;
 import com.lacomarcasoft.modelo.Examen;
@@ -31,6 +32,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.util.ArrayList;
 
 @Service
 public class ExamenServicio {
@@ -65,6 +69,8 @@ public class ExamenServicio {
     private final CarreraRepositorio carreraRepositorio;
     private final QrExamenServicio qrExamenServicio;
     private final ApplicationEventPublisher eventPublisher;
+    @PersistenceContext
+        private EntityManager entityManager;
 
     public ExamenServicio(
             ExamenRepositorio examenRepositorio,
@@ -112,6 +118,13 @@ public class ExamenServicio {
         validarPropiedadMateria(materia, idDocente);
 
         validarCupoParcial(materia, solicitud, null);
+
+        validarHorarioGlobal(
+                solicitud.fechaExamen(),
+                solicitud.horaInicio(),
+                solicitud.horaFin(),
+                null
+        );
 
         Examen examen = new Examen();
 
@@ -245,6 +258,20 @@ public class ExamenServicio {
         LocalTime inicioAnterior = examen.getHoraInicio();
         LocalTime finAnterior = examen.getHoraFin();
 
+        boolean horarioModificado =
+                !Objects.equals(fechaAnterior, solicitud.fechaExamen())
+                        || !Objects.equals(inicioAnterior, solicitud.horaInicio())
+                        || !Objects.equals(finAnterior, solicitud.horaFin());
+
+        if (horarioModificado) {
+        validarHorarioGlobal(
+                solicitud.fechaExamen(),
+                solicitud.horaInicio(),
+                solicitud.horaFin(),
+                id
+        );
+        }
+
         aplicar(examen, solicitud, codigo, materia);
 
         if (examen.getAuxiliares() == null) {
@@ -331,6 +358,20 @@ public ExamenRespuesta configurar(
         LocalDate fechaAnterior = examen.getFechaExamen();
         LocalTime inicioAnterior = examen.getHoraInicio();
         LocalTime finAnterior = examen.getHoraFin();
+
+        boolean horarioModificado =
+                !Objects.equals(fechaAnterior, solicitud.fechaExamen())
+                        || !Objects.equals(inicioAnterior, solicitud.horaInicio())
+                        || !Objects.equals(finAnterior, horaFin);
+
+        if (horarioModificado) {
+        validarHorarioGlobal(
+                solicitud.fechaExamen(),
+                solicitud.horaInicio(),
+                horaFin,
+                id
+        );
+        }
 
         examen.setFechaExamen(solicitud.fechaExamen());
         examen.setHoraInicio(solicitud.horaInicio());
@@ -527,6 +568,100 @@ public ExamenRespuesta configurar(
 
         return codigo;
     }
+    
+    @Transactional(readOnly = true)
+        public List<HorarioDisponibleRespuesta> obtenerHorariosDisponibles(
+                LocalDate fecha,
+                Long idExamen
+        ) {
+        if (fecha == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Debe seleccionar una fecha"
+                );
+        }
+
+        LocalDateTime ahora = LocalDateTime.now(
+                ZoneId.of("America/La_Paz")
+        );
+
+        if (fecha.isBefore(ahora.toLocalDate())) {
+                return List.of();
+        }
+
+        List<Examen> examenesExistentes =
+                examenRepositorio.listarHorariosPorFecha(fecha, idExamen);
+
+        return obtenerIniciosHorarios().stream()
+                .filter(inicio ->
+                        !fecha.isEqual(ahora.toLocalDate())
+                                || inicio.isAfter(ahora.toLocalTime())
+                )
+                .filter(inicio -> {
+                        LocalTime fin = inicio.plusMinutes(90);
+
+                        return examenesExistentes.stream().noneMatch(examen ->
+                                examen.getHoraInicio().isBefore(fin)
+                                        && examen.getHoraFin().isAfter(inicio)
+                        );
+                })
+                .map(inicio -> new HorarioDisponibleRespuesta(
+                        inicio,
+                        inicio.plusMinutes(90)
+                ))
+                .toList();
+        }
+
+    private List<LocalTime> obtenerIniciosHorarios() {
+        List<LocalTime> horarios = new ArrayList<>();
+        LocalTime inicio = LocalTime.of(6, 45);
+
+        for (int i = 0; i < 10; i++) {
+                horarios.add(inicio.plusMinutes(i * 90L));
+        }
+
+        return horarios;
+        }
+
+        private void bloquearFecha(LocalDate fecha) {
+        entityManager.createNativeQuery(
+                "SELECT pg_advisory_xact_lock(724310, :dia)"
+        )
+        .setParameter("dia", Math.toIntExact(fecha.toEpochDay()))
+        .getSingleResult();
+        }
+
+        private void validarHorarioGlobal(
+                LocalDate fecha,
+                LocalTime inicio,
+                LocalTime fin,
+                Long idExamen
+        ) {
+        if (!obtenerIniciosHorarios().contains(inicio)
+                || !inicio.plusMinutes(90).equals(fin)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Debe seleccionar un bloque horario válido de 90 minutos"
+                );
+        }
+
+        bloquearFecha(fecha);
+
+        List<Examen> existentes =
+                examenRepositorio.listarHorariosPorFecha(fecha, idExamen);
+
+        boolean ocupado = existentes.stream().anyMatch(examen ->
+                examen.getHoraInicio().isBefore(fin)
+                        && examen.getHoraFin().isAfter(inicio)
+        );
+
+        if (ocupado) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "El horario seleccionado ya está ocupado para esta fecha"
+                );
+        }
+        }
 
     private void validarProgramacion(
             LocalDate fechaExamen,

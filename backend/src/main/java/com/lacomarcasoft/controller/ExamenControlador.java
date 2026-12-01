@@ -14,7 +14,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.lacomarcasoft.dto.response.HorarioDisponibleRespuesta;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -140,6 +142,22 @@ public class ExamenControlador {
                 )
         );
     }
+
+    @GetMapping("/horarios-disponibles")
+        public ResponseEntity<List<HorarioDisponibleRespuesta>> obtenerHorariosDisponibles(
+                @RequestParam("fecha")
+                @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                LocalDate fecha,
+                @RequestParam(value = "idExamen", required = false)
+                Long idExamen
+        ) {
+        return ResponseEntity.ok(
+                examenServicio.obtenerHorariosDisponibles(
+                        fecha,
+                        idExamen
+                )
+        );
+        }
 
     @GetMapping("/{id}")
     public ResponseEntity<ExamenRespuesta> obtenerPorId(
