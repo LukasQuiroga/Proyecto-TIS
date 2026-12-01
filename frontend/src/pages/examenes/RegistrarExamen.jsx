@@ -847,7 +847,7 @@ function RegistrarExamen() {
                   <span className="registrar-examen-asterisco"> *</span>
                 </h2>
               <p className="registrar-examen-auxiliares-descripcion">
-                Lista opcional de estudiantes que apoyarán el control de ingreso.
+                Lista de estudiantes que apoyarán el control de ingreso.
               </p>
 
               {auxiliares.length === 0 ? (
