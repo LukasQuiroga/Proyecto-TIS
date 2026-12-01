@@ -23,3 +23,11 @@ export const actualizarPermisosRol = (id, permisos) => {
 export const crearRol = (rol) => {
   return api.post(API, rol);
 };
+
+export const obtenerUsoRol = (id) => {
+  return api.get(`${API}/${id}/usuarios`);
+};
+
+export const eliminarRol = (id, params) => {
+  return api.delete(`${API}/${id}`, { params });
+};
