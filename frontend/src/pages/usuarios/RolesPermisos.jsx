@@ -47,7 +47,6 @@ function RolesPermisos() {
         }
 
         if (
-            nombreRol === "AUXILIAR" ||
             nombreRol === "PERSONAL DE INGRESO"
         ) {
             return PERMISOS_CONTROL_INGRESO.includes(permiso.nombrePermiso);

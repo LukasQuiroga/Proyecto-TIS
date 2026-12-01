@@ -152,7 +152,7 @@ function AccesoControlIngreso({ children }) {
   const esRolPersonalizado = !rolesPredefinidos.includes(rolActual);
 
   const rolPermitido =
-    ["DOCENTE", "AUXILIAR", "PERSONAL DE INGRESO"].includes(rolActual) ||
+    ["DOCENTE", "PERSONAL DE INGRESO"].includes(rolActual) ||
     esRolPersonalizado;
 
   const tienePermiso = usuario.permisos?.includes("CONTROL_INGRESO") ?? false;

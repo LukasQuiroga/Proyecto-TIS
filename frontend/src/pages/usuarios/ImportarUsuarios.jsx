@@ -89,7 +89,7 @@ const normalizarRol = (rol) =>
     normalizar(rol).replace(/\s/g, "");
 
 const usaCorreoInstitucional = (rol) =>
-    ["estudiante", "auxiliar", "personaldeingreso"].includes(
+    ["estudiante", "personaldeingreso"].includes(
         normalizarRol(rol)
     );
 
@@ -582,7 +582,7 @@ const validarFilaLocal = (fila, esAdministrador) => {
     const rolNormalizado = normalizarRol(rol);
     const codigoSis = (fila.codigoSis || "").trim();
 
-    if (["auxiliar", "personaldeingreso"].includes(rolNormalizado) && !esAdministrador) {
+    if (["personaldeingreso"].includes(rolNormalizado) && !esAdministrador) {
         errores.push("Solo un administrador puede asignar el rol auxiliar");
     }
 

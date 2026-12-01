@@ -736,7 +736,7 @@ public class UsuarioServicio {
 
         if(resultado.equals("personaldeingreso")){
 
-            return "auxiliar";
+            return "personaldeingreso";
 
         }
 
@@ -805,7 +805,7 @@ public class UsuarioServicio {
             return false;
         }
         String nombreRol = rolNombreNormalizado(rol.getNombreRol());
-        return "estudiante".equals(nombreRol) || "auxiliar".equals(nombreRol);
+        return "estudiante".equals(nombreRol) || "personaldeingreso".equals(nombreRol);
     }
 
     private String generarCorreoInstitucional(String codigoSis){
