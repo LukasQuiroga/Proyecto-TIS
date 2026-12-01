@@ -517,6 +517,14 @@ public ExamenRespuesta configurar(
                 solicitud.horaFin()
         );
 
+        if (solicitud.idsAuxiliares() == null ||
+                solicitud.idsAuxiliares().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Debe registrar al menos un personal de ingreso"
+            );
+        }
+
         return codigo;
     }
 
