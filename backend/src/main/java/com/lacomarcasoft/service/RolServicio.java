@@ -7,9 +7,11 @@ import com.lacomarcasoft.modelo.Permiso;
 import com.lacomarcasoft.modelo.Rol;
 import com.lacomarcasoft.repository.PermisoRepositorio;
 import com.lacomarcasoft.repository.RolRepositorio;
+import com.lacomarcasoft.repository.UsuarioRepositorio;
 import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,15 +32,18 @@ public class RolServicio {
         );       
     private final RolRepositorio rolRepositorio;
     private final PermisoRepositorio permisoRepositorio;
+    private final UsuarioRepositorio usuarioRepositorio;
 
 
     public RolServicio(
             RolRepositorio rolRepositorio,
-            PermisoRepositorio permisoRepositorio
+            PermisoRepositorio permisoRepositorio,
+            UsuarioRepositorio usuarioRepositorio
     ){
 
         this.rolRepositorio = rolRepositorio;
         this.permisoRepositorio = permisoRepositorio;
+        this.usuarioRepositorio = usuarioRepositorio;
 
     }
 
@@ -72,6 +77,73 @@ public class RolServicio {
         );
 
     }    
+
+    @Transactional(readOnly = true)
+    public long contarUsuarios(Long idRol) {
+        buscar(idRol);
+        return usuarioRepositorio.contarUsuariosPorRol(idRol);
+    }
+
+    @Transactional
+    public String eliminar(Long idRol, String accion, Long idRolDestino) {
+        Rol rol = buscar(idRol);
+        String nombreRol = rol.getNombreRol()
+                .trim()
+                .toUpperCase(Locale.ROOT);
+        Set<String> rolesSistema = Set.of(
+                "ADMINISTRADOR",
+                "DOCENTE",
+                "ESTUDIANTE"
+        );
+
+        if (rolesSistema.contains(nombreRol)) {
+                throw new IllegalArgumentException(
+                        "No se pueden eliminar los roles base del sistema."
+                );
+        }
+
+        long cantidadUsuarios = usuarioRepositorio.contarUsuariosPorRol(idRol);
+        String detalleEliminacion;
+
+        if (cantidadUsuarios > 0) {
+                String accionNormalizada = accion == null
+                        ? ""
+                        : accion.trim().toUpperCase(Locale.ROOT);
+
+                if ("ELIMINAR_USUARIOS".equals(accionNormalizada)) {
+                        int eliminados = usuarioRepositorio.eliminarUsuariosPorRol(idRol);
+                        detalleEliminacion = "Se eliminaron " + eliminados
+                                + " usuarios junto con el rol " + nombreRol;
+                } else if ("REASIGNAR_USUARIOS".equals(accionNormalizada)) {
+                        if (idRolDestino == null || idRolDestino.equals(idRol)) {
+                                throw new IllegalArgumentException(
+                                        "Selecciona un rol destino diferente al que se va a eliminar."
+                                );
+                        }
+
+                        if (rolRepositorio.findById(idRolDestino).isEmpty()) {
+                                throw new IllegalArgumentException(
+                                        "El rol destino ya no existe. Actualiza la lista y vuelve a intentarlo."
+                                );
+                        }
+                        int reasignados = usuarioRepositorio.reasignarUsuariosPorRol(
+                                idRol,
+                                idRolDestino
+                        );
+                        detalleEliminacion = "Se reasignaron " + reasignados
+                                + " usuarios antes de eliminar el rol " + nombreRol;
+                } else {
+                        throw new IllegalArgumentException(
+                                "El rol tiene usuarios. Elige eliminarlos o reasignarlos a otro rol."
+                        );
+                }
+        } else {
+                detalleEliminacion = "Se eliminó el rol " + nombreRol;
+        }
+
+        rolRepositorio.delete(rol);
+        return detalleEliminacion;
+    }
 
     private RolRespuesta convertirRespuesta(
             Rol rol
@@ -148,7 +220,7 @@ public class RolServicio {
 
         Set<String> permitidos = switch (nombreRol) {
                 case "DOCENTE" -> PERMISOS_DOCENTE;
-                case "AUXILIAR", "PERSONAL DE INGRESO" -> PERMISOS_CONTROL_INGRESO;
+                case "PERSONAL DE INGRESO" -> PERMISOS_CONTROL_INGRESO;
                 default -> null;
         };
 
@@ -173,6 +245,22 @@ public class RolServicio {
         public RolRespuesta crear(
                 CrearRolSolicitud solicitud
         ){
+                String nombreNormalizado = solicitud.nombreRol() == null
+                        ? ""
+                        : solicitud.nombreRol().trim();
+
+                if (nombreNormalizado.isBlank()) {
+                        throw new IllegalArgumentException(
+                                "El nombre del rol es obligatorio."
+                        );
+                }
+
+                if (rolRepositorio.existeNombreNormalizado(nombreNormalizado)) {
+                        throw new IllegalArgumentException(
+                                "Ya existe un rol con ese nombre, sin importar mayúsculas o minúsculas."
+                        );
+                }
+
                 if(
                         solicitud.permisos() == null ||
                         solicitud.permisos().isEmpty()
@@ -184,7 +272,7 @@ public class RolServicio {
 
                 Rol rol = new Rol();
                 rol.setNombreRol(
-                        solicitud.nombreRol()
+                        nombreNormalizado
                 );
 
                 rol.setDescripcionRol(

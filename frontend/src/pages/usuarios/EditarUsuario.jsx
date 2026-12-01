@@ -116,7 +116,7 @@ function EditarUsuario() {
     ? `${codigoSisOriginal}@est.umss.edu`
     : "";
   const correoProtegido =
-    ["estudiante", "auxiliar", "personaldeingreso"].includes(nombreRolNormalizado) &&
+    ["estudiante", "personaldeingreso"].includes(nombreRolNormalizado) &&
     Boolean(correoInstitucional) &&
     String(usuarioOriginal?.correo || "").trim().toLowerCase() === correoInstitucional;
 

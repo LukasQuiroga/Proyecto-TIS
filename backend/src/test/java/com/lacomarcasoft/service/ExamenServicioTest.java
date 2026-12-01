@@ -6,10 +6,12 @@ import com.lacomarcasoft.dto.request.RegistrarExamenSolicitud;
 import com.lacomarcasoft.dto.response.ExamenRespuesta;
 import com.lacomarcasoft.modelo.Examen;
 import com.lacomarcasoft.modelo.Materia;
+import com.lacomarcasoft.modelo.Usuario;
 import com.lacomarcasoft.repository.AsignaturaCarreraRepositorio;
 import com.lacomarcasoft.repository.CarreraRepositorio;
 import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.MateriaRepositorio;
+import com.lacomarcasoft.repository.UsuarioRepositorio;
 import com.lacomarcasoft.service.evento.QrExamenEnvioSolicitadoEvento;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +29,16 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.*;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class ExamenServicioTest {
 
@@ -36,6 +47,7 @@ class ExamenServicioTest {
 
     private ExamenRepositorio examenRepositorio;
     private MateriaRepositorio materiaRepositorio;
+    private UsuarioRepositorio usuarioRepositorio;
     private QrExamenServicio qrExamenServicio;
     private ApplicationEventPublisher eventPublisher;
     private ExamenServicio examenServicio;
@@ -45,6 +57,17 @@ class ExamenServicioTest {
         examenRepositorio = mock(ExamenRepositorio.class);
 
         materiaRepositorio = mock(MateriaRepositorio.class);
+        usuarioRepositorio = mock(UsuarioRepositorio.class);
+
+        Usuario estudianteAuxiliar = new Usuario();
+        estudianteAuxiliar.setIdUsuario(1L);
+        estudianteAuxiliar.setActivo(true);
+        com.lacomarcasoft.modelo.Rol rolEstudiante = new com.lacomarcasoft.modelo.Rol();
+        rolEstudiante.setNombreRol("ESTUDIANTE");
+        estudianteAuxiliar.setRol(rolEstudiante);
+
+        when(usuarioRepositorio.findById(anyLong()))
+                .thenReturn(Optional.of(estudianteAuxiliar));
         qrExamenServicio = mock(QrExamenServicio.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
 
@@ -59,11 +82,34 @@ class ExamenServicioTest {
         examenServicio = new ExamenServicio(
                 examenRepositorio,
                 materiaRepositorio,
+                usuarioRepositorio,
                 asignaturaCarreraRepositorio,
                 carreraRepositorio,
                 qrExamenServicio,
                 eventPublisher
         );
+        EntityManager entityManager = mock(EntityManager.class);
+        Query query = mock(Query.class);
+
+        when(entityManager.createNativeQuery(anyString()))
+                .thenReturn(query);
+
+        when(query.setParameter(eq("dia"), anyInt()))
+                .thenReturn(query);
+
+        when(query.getSingleResult())
+                .thenReturn(1);
+
+        ReflectionTestUtils.setField(
+                examenServicio,
+                "entityManager",
+                entityManager
+        );
+
+        when(examenRepositorio.listarHorariosPorFecha(
+                any(LocalDate.class),
+                nullable(Long.class)
+        )).thenReturn(List.of());
     }
 
     @Test
@@ -84,8 +130,8 @@ class ExamenServicioTest {
         ConfigurarExamenSolicitud solicitud =
                 new ConfigurarExamenSolicitud(
                         fecha,
-                        LocalTime.of(8, 0),
-                        120
+                        LocalTime.of(6, 45),
+                        90
                 );
 
         ExamenRespuesta respuesta =
@@ -94,17 +140,17 @@ class ExamenServicioTest {
         assertEquals(10L, respuesta.idExamen());
         assertEquals(fecha, respuesta.fechaExamen());
         assertEquals(
-                LocalTime.of(8, 0),
+                LocalTime.of(6, 45),
                 respuesta.horaInicio()
         );
 
         assertEquals(
-                LocalTime.of(10, 0),
+                LocalTime.of(8, 15),
                 respuesta.horaFin()
         );
 
         assertEquals(
-                120,
+                90,
                 respuesta.duracionMinutos()
         );
 
@@ -334,7 +380,7 @@ class ExamenServicioTest {
         ConfigurarExamenSolicitud solicitud =
                 new ConfigurarExamenSolicitud(
                         fecha,
-                        LocalTime.of(14, 0),
+                        LocalTime.of(14, 15),
                         90
                 );
 
@@ -344,12 +390,12 @@ class ExamenServicioTest {
         assertEquals(fecha, respuesta.fechaExamen());
 
         assertEquals(
-                LocalTime.of(14, 0),
+                LocalTime.of(14, 15),
                 respuesta.horaInicio()
         );
 
         assertEquals(
-                LocalTime.of(15, 30),
+                LocalTime.of(15, 45),
                 respuesta.horaFin()
         );
 
@@ -362,79 +408,77 @@ class ExamenServicioTest {
     }
 
 @Test
-void debeAceptarDuracionMinimaDeUnMinuto() {
+void debeRechazarDuracionDeUnMinuto() {
+    LocalDate fecha = LocalDate.now(ZONA_BOLIVIA)
+            .plusDays(1);
 
-        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA)
-                .plusDays(1);
+    Examen examen = new Examen();
+    examen.setIdExamen(20L);
 
-        Examen examen = new Examen();
-        examen.setIdExamen(20L);
+    when(examenRepositorio.obtenerDetalle(20L))
+            .thenReturn(Optional.of(examen));
 
-        when(examenRepositorio.obtenerDetalle(20L))
-                .thenReturn(Optional.of(examen));
+    ConfigurarExamenSolicitud solicitud =
+            new ConfigurarExamenSolicitud(
+                    fecha,
+                    LocalTime.of(6, 45),
+                    1
+            );
 
-        when(examenRepositorio.save(examen))
-                .thenReturn(examen);
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> examenServicio.configurar(20L, solicitud)
+    );
 
-        ConfigurarExamenSolicitud solicitud =
-                new ConfigurarExamenSolicitud(
-                        fecha,
-                        LocalTime.of(8, 0),
-                        1
-                );
+    assertEquals(
+            HttpStatus.BAD_REQUEST,
+            error.getStatusCode()
+    );
 
-        ExamenRespuesta respuesta =
-                examenServicio.configurar(20L, solicitud);
+    assertEquals(
+            "Debe seleccionar un bloque horario válido de 90 minutos",
+            error.getReason()
+    );
 
-        assertEquals(
-                LocalTime.of(8, 1),
-                respuesta.horaFin()
-        );
-
-        assertEquals(
-                1,
-                respuesta.duracionMinutos()
-        );
-
-        verify(examenRepositorio).save(examen);
+    verify(examenRepositorio, never())
+            .save(any(Examen.class));
 }
 
 @Test
-void debeAceptarDuracionMaximaDelMismoDia() {
+void debeRechazarDuracionFueraDeLosBloquesPermitidos() {
+    LocalDate fecha = LocalDate.now(ZONA_BOLIVIA)
+            .plusDays(1);
 
-        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA)
-                .plusDays(1);
+    Examen examen = new Examen();
+    examen.setIdExamen(21L);
 
-        Examen examen = new Examen();
-        examen.setIdExamen(21L);
+    when(examenRepositorio.obtenerDetalle(21L))
+            .thenReturn(Optional.of(examen));
 
-        when(examenRepositorio.obtenerDetalle(21L))
-                .thenReturn(Optional.of(examen));
+    ConfigurarExamenSolicitud solicitud =
+            new ConfigurarExamenSolicitud(
+                    fecha,
+                    LocalTime.MIDNIGHT,
+                    1439
+            );
 
-        when(examenRepositorio.save(examen))
-                .thenReturn(examen);
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> examenServicio.configurar(21L, solicitud)
+    );
 
-        ConfigurarExamenSolicitud solicitud =
-                new ConfigurarExamenSolicitud(
-                        fecha,
-                        LocalTime.MIDNIGHT,
-                        1439
-                );
+    assertEquals(
+            HttpStatus.BAD_REQUEST,
+            error.getStatusCode()
+    );
 
-        ExamenRespuesta respuesta =
-                examenServicio.configurar(21L, solicitud);
+    assertEquals(
+            "Debe seleccionar un bloque horario válido de 90 minutos",
+            error.getReason()
+    );
 
-        assertEquals(
-                LocalTime.of(23, 59),
-                respuesta.horaFin()
-        );
-
-        assertEquals(
-                1439,
-                respuesta.duracionMinutos()
-        );
-
-        verify(examenRepositorio).save(examen);
+    verify(examenRepositorio, never())
+            .save(any(Examen.class));
 }
 
 @Test
@@ -575,7 +619,8 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         null,
                         fecha,
                         LocalTime.of(8, 0),
-                        LocalTime.of(10, 0)
+                        LocalTime.of(10, 0),
+                        List.of(1L)
                 );
 
         ResponseStatusException error = assertThrows(
@@ -634,16 +679,17 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         "ACTIVO",
                         null,
                         fecha,
-                        LocalTime.of(8, 0),
-                        LocalTime.of(10, 0)
+                        LocalTime.of(6, 45),
+                        LocalTime.of(8, 15),
+                        List.of(1L)
                 );
 
         ExamenRespuesta respuesta =
                 examenServicio.registrar(solicitud);
 
         assertEquals(fecha, respuesta.fechaExamen());
-        assertEquals(LocalTime.of(8, 0), respuesta.horaInicio());
-        assertEquals(LocalTime.of(10, 0), respuesta.horaFin());
+        assertEquals(LocalTime.of(6, 45), respuesta.horaInicio());
+        assertEquals(LocalTime.of(8, 15), respuesta.horaFin());
 
         verify(qrExamenServicio)
                 .generarFaltantesParaExamen(any(Examen.class));
@@ -686,8 +732,9 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
                         "ACTIVO",
                         "Descripci��n actualizada",
                         fecha,
-                        LocalTime.of(9, 0),
-                        LocalTime.of(11, 0)
+                        LocalTime.of(8, 15),
+                        LocalTime.of(9, 45),
+                        List.of(1L)
                 );
 
         ExamenRespuesta respuesta =
@@ -703,5 +750,194 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
         assertSame(materiaOriginal, examen.getMateria());
 
         verify(examenRepositorio).save(examen);
+    }
+
+    @Test
+    void debeRechazarRegistroDeMateriaDeOtroDocente() {
+
+        int anioActual = LocalDate.now(ZONA_BOLIVIA).getYear();
+        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA).plusDays(2);
+
+        Materia materia = new Materia();
+        materia.setIdMateria(7L);
+        materia.setDocente(docente(99L));
+
+        when(materiaRepositorio.findById(7L))
+                .thenReturn(Optional.of(materia));
+
+        RegistrarExamenSolicitud solicitud =
+                new RegistrarExamenSolicitud(
+                        "FIN-050",
+                        "Examen final de prueba",
+                        7L,
+                        "FINAL",
+                        "1/" + anioActual,
+                        "ACTIVO",
+                        null,
+                        fecha,
+                        LocalTime.of(8, 0),
+                        LocalTime.of(10, 0),
+                        List.of(1L)
+                );
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> examenServicio.registrar(solicitud, 5L)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verify(examenRepositorio, never())
+                .save(any(Examen.class));
+    }
+
+    @Test
+    void debePermitirRegistroDeMateriaDelMismoDocente() {
+
+        int anioActual = LocalDate.now(ZONA_BOLIVIA).getYear();
+        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA).plusDays(2);
+
+        Materia materia = new Materia();
+        materia.setIdMateria(7L);
+        materia.setDocente(docente(5L));
+
+        when(materiaRepositorio.findById(7L))
+                .thenReturn(Optional.of(materia));
+
+        when(examenRepositorio.existeCodigo("FIN-051"))
+                .thenReturn(false);
+
+        when(examenRepositorio.save(any(Examen.class)))
+                .thenAnswer(invocacion -> {
+                    Examen examen = invocacion.getArgument(0);
+                    examen.setIdExamen(51L);
+                    return examen;
+                });
+
+        RegistrarExamenSolicitud solicitud =
+                new RegistrarExamenSolicitud(
+                        "FIN-051",
+                        "Examen final de prueba",
+                        7L,
+                        "FINAL",
+                        "1/" + anioActual,
+                        "ACTIVO",
+                        null,
+                        fecha,
+                        LocalTime.of(8, 15),
+                        LocalTime.of(9, 45),
+                        List.of(1L)
+                );
+
+        ExamenRespuesta respuesta =
+                examenServicio.registrar(solicitud, 5L);
+
+        assertEquals(51L, respuesta.idExamen());
+
+        verify(examenRepositorio).save(any(Examen.class));
+    }
+
+    @Test
+    void debeRechazarEdicionDeMateriaDeOtroDocente() {
+
+        int anioActual = LocalDate.now(ZONA_BOLIVIA).getYear();
+        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA).plusDays(3);
+
+        Materia materia = new Materia();
+        materia.setIdMateria(7L);
+        materia.setDocente(docente(99L));
+
+        Examen examen = new Examen();
+        examen.setIdExamen(30L);
+        examen.setMateria(materia);
+
+        when(examenRepositorio.obtenerDetalle(30L))
+                .thenReturn(Optional.of(examen));
+
+        when(materiaRepositorio.findById(7L))
+                .thenReturn(Optional.of(materia));
+
+        RegistrarExamenSolicitud solicitud =
+                new RegistrarExamenSolicitud(
+                        "FIN-052",
+                        "Examen final actualizado",
+                        7L,
+                        "FINAL",
+                        "1/" + anioActual,
+                        "ACTIVO",
+                        null,
+                        fecha,
+                        LocalTime.of(8, 0),
+                        LocalTime.of(10, 0),
+                        List.of(1L)
+                );
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> examenServicio.actualizar(30L, solicitud, 5L)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verify(examenRepositorio, never())
+                .save(any(Examen.class));
+    }
+
+    @Test
+        void debeRechazarHorarioOcupadoPorOtroExamen() {
+        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA)
+                .plusDays(2);
+
+        Materia materia = new Materia();
+        materia.setIdMateria(7L);
+
+        when(materiaRepositorio.findById(7L))
+                .thenReturn(Optional.of(materia));
+
+        Examen existente = new Examen();
+        existente.setIdExamen(99L);
+        existente.setFechaExamen(fecha);
+        existente.setHoraInicio(LocalTime.of(6, 45));
+        existente.setHoraFin(LocalTime.of(8, 15));
+
+        when(examenRepositorio.listarHorariosPorFecha(
+                eq(fecha),
+                isNull()
+        )).thenReturn(List.of(existente));
+
+        RegistrarExamenSolicitud solicitud =
+                new RegistrarExamenSolicitud(
+                        "FIN-099",
+                        "Examen con horario ocupado",
+                        7L,
+                        "FINAL",
+                        "1/" + fecha.getYear(),
+                        "ACTIVO",
+                        null,
+                        fecha,
+                        LocalTime.of(6, 45),
+                        LocalTime.of(8, 15),
+                        List.of(1L)
+                );
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> examenServicio.registrar(solicitud)
+        );
+
+        assertEquals(
+                HttpStatus.CONFLICT,
+                error.getStatusCode()
+        );
+
+        verify(examenRepositorio, never())
+                .save(any(Examen.class));
+        }
+
+    private Usuario docente(Long idUsuario) {
+
+        Usuario usuario = new Usuario();
+        usuario.setIdUsuario(idUsuario);
+        return usuario;
     }
 }

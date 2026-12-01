@@ -14,7 +14,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.lacomarcasoft.dto.response.HorarioDisponibleRespuesta;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -41,7 +43,10 @@ public class ExamenControlador {
     ) {
 
         ExamenRespuesta respuesta =
-                examenServicio.registrar(solicitud);
+                examenServicio.registrar(
+                        solicitud,
+                        idDocenteEscritura(authentication)
+                );
 
         auditoria.registrar(
                 authentication,
@@ -98,6 +103,33 @@ public class ExamenControlador {
         );
     }
 
+    private Long idDocenteEscritura(Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Debe iniciar sesión"
+            );
+        }
+
+        boolean docente = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_DOCENTE".equals(authority.getAuthority()));
+
+        if (!docente) {
+            return null;
+        }
+
+        if (authentication.getDetails() instanceof Long idUsuario) {
+            return idUsuario;
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "No se pudo identificar al docente"
+        );
+    }
+
     @GetMapping("/materias/{idMateria}/plan-de-estudios")
     public ResponseEntity<Map<String, String>> obtenerPlanEstudiosMateria(
             @PathVariable Long idMateria
@@ -110,6 +142,22 @@ public class ExamenControlador {
                 )
         );
     }
+
+    @GetMapping("/horarios-disponibles")
+        public ResponseEntity<List<HorarioDisponibleRespuesta>> obtenerHorariosDisponibles(
+                @RequestParam("fecha")
+                @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                LocalDate fecha,
+                @RequestParam(value = "idExamen", required = false)
+                Long idExamen
+        ) {
+        return ResponseEntity.ok(
+                examenServicio.obtenerHorariosDisponibles(
+                        fecha,
+                        idExamen
+                )
+        );
+        }
 
     @GetMapping("/{id}")
     public ResponseEntity<ExamenRespuesta> obtenerPorId(
@@ -130,7 +178,11 @@ public class ExamenControlador {
     ) {
 
         ExamenRespuesta respuesta =
-                examenServicio.actualizar(id, solicitud);
+                examenServicio.actualizar(
+                        id,
+                        solicitud,
+                        idDocenteEscritura(authentication)
+                );
 
         auditoria.registrar(
                 authentication,

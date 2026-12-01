@@ -20,6 +20,24 @@ import java.util.Optional;
 public interface UsuarioRepositorio 
         extends JpaRepository<Usuario,Long> {
 
+    @Query("SELECT COUNT(u) FROM Usuario u WHERE u.rol.idRol = :idRol")
+    long contarUsuariosPorRol(@Param("idRol") Long idRol);
+
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM Usuario u WHERE u.rol.idRol = :idRol")
+    int eliminarUsuariosPorRol(@Param("idRol") Long idRol);
+
+    @Modifying
+    @Transactional
+    @Query(
+            value = "UPDATE seguridad.usuario SET id_rol = :idRolDestino WHERE id_rol = :idRol",
+            nativeQuery = true
+    )
+    int reasignarUsuariosPorRol(
+            @Param("idRol") Long idRol,
+            @Param("idRolDestino") Long idRolDestino
+    );
 
     Optional<Usuario> findByCorreo(String correo);
 
@@ -87,6 +105,27 @@ Optional<Usuario> findByCodigoSis(
         ORDER BY u.nombre ASC, u.apellido ASC
         """)
     List<Usuario> listarDocentesActivos();
+
+    @Query("""
+        SELECT u
+        FROM Usuario u
+        WHERE u.activo = true
+        AND UPPER(u.rol.nombreRol) = 'ESTUDIANTE'
+        AND (
+            LOWER(u.nombre) LIKE LOWER(CONCAT('%', :termino, '%'))
+            OR LOWER(u.apellido) LIKE LOWER(CONCAT('%', :termino, '%'))
+            OR LOWER(CONCAT(u.nombre, ' ', u.apellido))
+                LIKE LOWER(CONCAT('%', :termino, '%'))
+            OR LOWER(CONCAT(u.apellido, ' ', u.nombre))
+                LIKE LOWER(CONCAT('%', :termino, '%'))
+            OR UPPER(u.codigoSis) LIKE UPPER(CONCAT('%', :termino, '%'))
+        )
+        ORDER BY u.apellido ASC, u.nombre ASC
+        """)
+    List<Usuario> buscarEstudiantes(
+        @Param("termino") String termino,
+        Pageable pageable
+    );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM Usuario u WHERE u.idUsuario = :idUsuario")

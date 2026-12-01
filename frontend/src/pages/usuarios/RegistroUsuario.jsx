@@ -148,7 +148,7 @@ function RegistroUsuario(){
         rol => String(rol.idRol) === String(idRolSeleccionado)
     );
 
-    const esEstudiante = ["estudiante", "auxiliar", "personaldeingreso"]
+    const esEstudiante = ["estudiante", "personaldeingreso"]
         .includes(normalizarRol(rolSeleccionado?.nombreRol));
 
     const correoMostrado = esEstudiante
@@ -762,7 +762,7 @@ function RegistroUsuario(){
 
                                 {
                                     roles.filter(rol =>
-                                        !["auxiliar", "personaldeingreso"].includes(normalizarRol(rol.nombreRol)) ||
+                                        !["personaldeingreso"].includes(normalizarRol(rol.nombreRol)) ||
                                         normalizarRol(usuario?.nombreRol) === "administrador"
                                     ).map(
                                         rol => (

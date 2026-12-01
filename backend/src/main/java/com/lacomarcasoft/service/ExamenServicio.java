@@ -3,15 +3,18 @@ package com.lacomarcasoft.service;
 import com.lacomarcasoft.dto.request.ConfigurarExamenSolicitud;
 import com.lacomarcasoft.dto.request.RegistrarExamenSolicitud;
 import com.lacomarcasoft.dto.response.ExamenRespuesta;
+import com.lacomarcasoft.dto.response.HorarioDisponibleRespuesta;
 import com.lacomarcasoft.modelo.AsignaturaCarrera;
 import com.lacomarcasoft.modelo.Carrera;
 import com.lacomarcasoft.modelo.Examen;
 import com.lacomarcasoft.modelo.Materia;
 import com.lacomarcasoft.modelo.QrExamenEstudiante;
+import com.lacomarcasoft.modelo.Usuario;
 import com.lacomarcasoft.repository.AsignaturaCarreraRepositorio;
 import com.lacomarcasoft.repository.CarreraRepositorio;
 import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.MateriaRepositorio;
+import com.lacomarcasoft.repository.UsuarioRepositorio;
 import com.lacomarcasoft.service.evento.QrExamenEnvioSolicitadoEvento;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,6 +31,10 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.util.ArrayList;
 
 @Service
 public class ExamenServicio {
@@ -57,23 +64,28 @@ public class ExamenServicio {
 
     private final ExamenRepositorio examenRepositorio;
     private final MateriaRepositorio materiaRepositorio;
+    private final UsuarioRepositorio usuarioRepositorio;
     private final AsignaturaCarreraRepositorio asignaturaCarreraRepositorio;
     private final CarreraRepositorio carreraRepositorio;
     private final QrExamenServicio qrExamenServicio;
     private final ApplicationEventPublisher eventPublisher;
+    @PersistenceContext
+        private EntityManager entityManager;
 
     public ExamenServicio(
             ExamenRepositorio examenRepositorio,
             MateriaRepositorio materiaRepositorio,
+            UsuarioRepositorio usuarioRepositorio,
             AsignaturaCarreraRepositorio asignaturaCarreraRepositorio,
             CarreraRepositorio carreraRepositorio,
             QrExamenServicio qrExamenServicio,
             ApplicationEventPublisher eventPublisher
     ) {
-        this.examenRepositorio = examenRepositorio;
-        this.materiaRepositorio = materiaRepositorio;
-        this.asignaturaCarreraRepositorio = asignaturaCarreraRepositorio;
-        this.carreraRepositorio = carreraRepositorio;
+            this.examenRepositorio = examenRepositorio;
+            this.materiaRepositorio = materiaRepositorio;
+            this.usuarioRepositorio = usuarioRepositorio;
+            this.asignaturaCarreraRepositorio = asignaturaCarreraRepositorio;
+            this.carreraRepositorio = carreraRepositorio;
         this.qrExamenServicio = qrExamenServicio;
         this.eventPublisher = eventPublisher;
     }
@@ -81,6 +93,15 @@ public class ExamenServicio {
     @Transactional
     public ExamenRespuesta registrar(
             RegistrarExamenSolicitud solicitud
+    ) {
+
+        return registrar(solicitud, null);
+    }
+
+    @Transactional
+    public ExamenRespuesta registrar(
+            RegistrarExamenSolicitud solicitud,
+            Long idDocente
     ) {
 
         String codigo = validar(solicitud);
@@ -94,11 +115,22 @@ public class ExamenServicio {
 
         Materia materia = obtenerMateria(solicitud.idMateria());
 
+        validarPropiedadMateria(materia, idDocente);
+
         validarCupoParcial(materia, solicitud, null);
+
+        validarHorarioGlobal(
+                solicitud.fechaExamen(),
+                solicitud.horaInicio(),
+                solicitud.horaFin(),
+                null
+        );
 
         Examen examen = new Examen();
 
         aplicar(examen, solicitud, codigo, materia);
+
+        examen.setAuxiliares(obtenerAuxiliares(solicitud.idsAuxiliares()));
 
         Examen guardado = examenRepositorio.save(examen);
 
@@ -113,10 +145,79 @@ public class ExamenServicio {
         return convertir(guardado);
     }
 
+    private com.lacomarcasoft.dto.response.AuxiliarExamenRespuesta convertirAuxiliar(
+            Usuario usuario
+    ) {
+        String nombreCompleto = (
+                usuario.getNombre() + " " + usuario.getApellido()
+        ).trim();
+        String fotoPerfil = usuario.getFotoPerfil();
+        return new com.lacomarcasoft.dto.response.AuxiliarExamenRespuesta(
+                usuario.getIdUsuario(),
+                nombreCompleto,
+                usuario.getCodigoSis(),
+                fotoPerfil != null && !fotoPerfil.isBlank()
+        );
+    }
+
+    private Set<Usuario> obtenerAuxiliares(List<Long> ids) {
+
+        java.util.Set<Usuario> resultado =
+                new java.util.LinkedHashSet<>();
+
+        if (ids == null || ids.isEmpty()) {
+            return resultado;
+        }
+
+        for (Long id : ids) {
+            if (id == null) {
+                continue;
+            }
+            Usuario usuario = usuarioRepositorio
+                    .findById(id)
+                    .orElseThrow(() ->
+                            new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST,
+                                    "El estudiante seleccionado no existe"
+                            )
+                    );
+
+            if (!Boolean.TRUE.equals(usuario.getActivo())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El estudiante seleccionado no está activo"
+                );
+            }
+
+            if (usuario.getRol() == null
+                    || !"ESTUDIANTE".equalsIgnoreCase(
+                            usuario.getRol().getNombreRol())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Solo se pueden asignar estudiantes como auxiliares"
+                );
+            }
+
+            resultado.add(usuario);
+        }
+
+        return resultado;
+    }
+
     @Transactional
     public ExamenRespuesta actualizar(
             Long id,
             RegistrarExamenSolicitud solicitud
+    ) {
+
+        return actualizar(id, solicitud, null);
+    }
+
+    @Transactional
+    public ExamenRespuesta actualizar(
+            Long id,
+            RegistrarExamenSolicitud solicitud,
+            Long idDocente
     ) {
 
         Examen examen = examenRepositorio
@@ -149,13 +250,37 @@ public class ExamenServicio {
 
         Materia materia = obtenerMateria(solicitud.idMateria());
 
+        validarPropiedadMateria(materia, idDocente);
+
         validarCupoParcial(materia, solicitud, id);
 
         LocalDate fechaAnterior = examen.getFechaExamen();
         LocalTime inicioAnterior = examen.getHoraInicio();
         LocalTime finAnterior = examen.getHoraFin();
 
+        boolean horarioModificado =
+                !Objects.equals(fechaAnterior, solicitud.fechaExamen())
+                        || !Objects.equals(inicioAnterior, solicitud.horaInicio())
+                        || !Objects.equals(finAnterior, solicitud.horaFin());
+
+        if (horarioModificado) {
+        validarHorarioGlobal(
+                solicitud.fechaExamen(),
+                solicitud.horaInicio(),
+                solicitud.horaFin(),
+                id
+        );
+        }
+
         aplicar(examen, solicitud, codigo, materia);
+
+        if (examen.getAuxiliares() == null) {
+            examen.setAuxiliares(new java.util.LinkedHashSet<>());
+        }
+        examen.getAuxiliares().clear();
+        examen.getAuxiliares().addAll(
+                obtenerAuxiliares(solicitud.idsAuxiliares())
+        );
 
         Examen guardado = examenRepositorio.save(examen);
 
@@ -233,6 +358,20 @@ public ExamenRespuesta configurar(
         LocalDate fechaAnterior = examen.getFechaExamen();
         LocalTime inicioAnterior = examen.getHoraInicio();
         LocalTime finAnterior = examen.getHoraFin();
+
+        boolean horarioModificado =
+                !Objects.equals(fechaAnterior, solicitud.fechaExamen())
+                        || !Objects.equals(inicioAnterior, solicitud.horaInicio())
+                        || !Objects.equals(finAnterior, horaFin);
+
+        if (horarioModificado) {
+        validarHorarioGlobal(
+                solicitud.fechaExamen(),
+                solicitud.horaInicio(),
+                horaFin,
+                id
+        );
+        }
 
         examen.setFechaExamen(solicitud.fechaExamen());
         examen.setHoraInicio(solicitud.horaInicio());
@@ -419,8 +558,110 @@ public ExamenRespuesta configurar(
                 solicitud.horaFin()
         );
 
+        if (solicitud.idsAuxiliares() == null ||
+                solicitud.idsAuxiliares().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Debe registrar al menos un personal de ingreso"
+            );
+        }
+
         return codigo;
     }
+    
+    @Transactional(readOnly = true)
+        public List<HorarioDisponibleRespuesta> obtenerHorariosDisponibles(
+                LocalDate fecha,
+                Long idExamen
+        ) {
+        if (fecha == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Debe seleccionar una fecha"
+                );
+        }
+
+        LocalDateTime ahora = LocalDateTime.now(
+                ZoneId.of("America/La_Paz")
+        );
+
+        if (fecha.isBefore(ahora.toLocalDate())) {
+                return List.of();
+        }
+
+        List<Examen> examenesExistentes =
+                examenRepositorio.listarHorariosPorFecha(fecha, idExamen);
+
+        return obtenerIniciosHorarios().stream()
+                .filter(inicio ->
+                        !fecha.isEqual(ahora.toLocalDate())
+                                || inicio.isAfter(ahora.toLocalTime())
+                )
+                .filter(inicio -> {
+                        LocalTime fin = inicio.plusMinutes(90);
+
+                        return examenesExistentes.stream().noneMatch(examen ->
+                                examen.getHoraInicio().isBefore(fin)
+                                        && examen.getHoraFin().isAfter(inicio)
+                        );
+                })
+                .map(inicio -> new HorarioDisponibleRespuesta(
+                        inicio,
+                        inicio.plusMinutes(90)
+                ))
+                .toList();
+        }
+
+    private List<LocalTime> obtenerIniciosHorarios() {
+        List<LocalTime> horarios = new ArrayList<>();
+        LocalTime inicio = LocalTime.of(6, 45);
+
+        for (int i = 0; i < 10; i++) {
+                horarios.add(inicio.plusMinutes(i * 90L));
+        }
+
+        return horarios;
+        }
+
+        private void bloquearFecha(LocalDate fecha) {
+        entityManager.createNativeQuery(
+                "SELECT pg_advisory_xact_lock(724310, :dia)"
+        )
+        .setParameter("dia", Math.toIntExact(fecha.toEpochDay()))
+        .getSingleResult();
+        }
+
+        private void validarHorarioGlobal(
+                LocalDate fecha,
+                LocalTime inicio,
+                LocalTime fin,
+                Long idExamen
+        ) {
+        if (!obtenerIniciosHorarios().contains(inicio)
+                || !inicio.plusMinutes(90).equals(fin)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Debe seleccionar un bloque horario válido de 90 minutos"
+                );
+        }
+
+        bloquearFecha(fecha);
+
+        List<Examen> existentes =
+                examenRepositorio.listarHorariosPorFecha(fecha, idExamen);
+
+        boolean ocupado = existentes.stream().anyMatch(examen ->
+                examen.getHoraInicio().isBefore(fin)
+                        && examen.getHoraFin().isAfter(inicio)
+        );
+
+        if (ocupado) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "El horario seleccionado ya está ocupado para esta fecha"
+                );
+        }
+        }
 
     private void validarProgramacion(
             LocalDate fechaExamen,
@@ -536,7 +777,10 @@ private ExamenRespuesta convertir(Examen examen) {
                 examen.getHoraInicio(),
                 examen.getHoraFin(),
                 duracionMinutos,
-                examen.getAula()
+                examen.getAula(),
+                examen.getAuxiliares().stream()
+                        .map(this::convertirAuxiliar)
+                        .toList()
         );
 }
 
@@ -556,6 +800,26 @@ private ExamenRespuesta convertir(Examen examen) {
                                 "La asignatura seleccionada no existe"
                         )
                 );
+    }
+
+    private void validarPropiedadMateria(
+            Materia materia,
+            Long idDocente
+    ) {
+
+        if (idDocente == null) {
+            return;
+        }
+
+        if (materia.getDocente() == null
+                || !idDocente.equals(
+                        materia.getDocente().getIdUsuario())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "No puede gestionar exámenes de una asignatura "
+                            + "que no le pertenece"
+            );
+        }
     }
 
     private void validarCupoParcial(

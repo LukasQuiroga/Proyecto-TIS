@@ -3,6 +3,7 @@ package com.lacomarcasoft.dto.request;
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 public record RegistrarExamenSolicitud(
 
@@ -45,6 +46,36 @@ public record RegistrarExamenSolicitud(
     LocalTime horaInicio,
 
     @NotNull(message = "La hora de fin es obligatoria")
-    LocalTime horaFin
+    LocalTime horaFin,
 
-) {}
+    List<Long> idsAuxiliares
+
+) {
+
+    public RegistrarExamenSolicitud(
+            String codigoExamen,
+            String nombreExamen,
+            Long idMateria,
+            String tipoEvaluacion,
+            String gestion,
+            String estado,
+            String descripcion,
+            LocalDate fechaExamen,
+            LocalTime horaInicio,
+            LocalTime horaFin
+    ) {
+        this(
+                codigoExamen,
+                nombreExamen,
+                idMateria,
+                tipoEvaluacion,
+                gestion,
+                estado,
+                descripcion,
+                fechaExamen,
+                horaInicio,
+                horaFin,
+                null
+        );
+    }
+}

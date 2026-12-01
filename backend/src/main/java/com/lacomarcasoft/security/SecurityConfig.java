@@ -23,15 +23,15 @@ import java.util.List;
 public class SecurityConfig {
     private static final String ACCESO_IDENTIFICACION =
         "hasAuthority('CONTROL_INGRESO') and (" +
-        "hasAnyRole('DOCENTE', 'AUXILIAR', 'PERSONAL DE INGRESO') " +
+        "hasAnyRole('DOCENTE', 'PERSONAL DE INGRESO') " +
         "or !hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
-        "'AUXILIAR', 'PERSONAL DE INGRESO'))";
+        "'PERSONAL DE INGRESO'))";
 
     private static final String ACCESO_INSCRIPCION_QR_DOCENTE =
         "hasRole('DOCENTE') or (" +
         "hasAuthority('GESTIONAR_MATERIAS') and " +
         "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
-        "'AUXILIAR', 'PERSONAL DE INGRESO'))";
+        "'PERSONAL DE INGRESO'))";
         
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
@@ -255,7 +255,7 @@ public class SecurityConfig {
                     "hasAuthority('GESTIONAR_MATERIAS') and (" +
                     "hasRole('ADMINISTRADOR') or " +
                     "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
-                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
+                    "'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(
@@ -316,7 +316,7 @@ public class SecurityConfig {
                     "hasAuthority('GESTIONAR_HABILITACIONES') and (" +
                     "hasRole('ADMINISTRADOR') or " +
                     "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
-                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
+                    "'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(
@@ -327,7 +327,7 @@ public class SecurityConfig {
                     "hasAuthority('GESTIONAR_HABILITACIONES') and (" +
                     "hasRole('ADMINISTRADOR') or " +
                     "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
-                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
+                    "'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(
@@ -338,7 +338,7 @@ public class SecurityConfig {
                     "hasAuthority('GESTIONAR_HABILITACIONES') and (" +
                     "hasRole('ADMINISTRADOR') or " +
                     "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
-                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
+                    "'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(
@@ -348,7 +348,7 @@ public class SecurityConfig {
                     "hasAuthority('GESTIONAR_HABILITACIONES') and (" +
                     "hasRole('DOCENTE') or " +
                     "!hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
-                    "'AUXILIAR', 'PERSONAL DE INGRESO'))"
+                    "'PERSONAL DE INGRESO'))"
                 ))
 
                 .requestMatchers(

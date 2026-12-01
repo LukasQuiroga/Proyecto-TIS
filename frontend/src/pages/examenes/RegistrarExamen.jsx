@@ -3,11 +3,14 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import {
   actualizarExamen,
+  buscarEstudiantesExamen,
   obtenerAsignaturasParaExamen,
   obtenerExamenPorId,
+  obtenerHorariosDisponibles,
   obtenerPlanEstudiosMateria,
   registrarExamen,
 } from "../../services/examenService";
+import FotoEstudiante from "../../components/examenes/FotoEstudiante.jsx";
 import ModalExito from "../../components/Modal/ModalExito.jsx";
 import ModalError from "../../components/Modal/ModalError.jsx";
 
@@ -112,12 +115,33 @@ function RegistrarExamen() {
   const [errorAsignaturas, setErrorAsignaturas] = useState("");
 
   const [cargandoExamen, setCargandoExamen] = useState(modoEdicion);
+  const [datosOriginales, setDatosOriginales] = useState(null);
+  const [auxiliaresOriginales, setAuxiliaresOriginales] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [mostrarExito, setMostrarExito] = useState(false);
+
+  const [auxiliares, setAuxiliares] = useState([]);
+  const [seleccionados, setSeleccionados] = useState(() => new Set());
+  const [modalAñadirAbierto, setModalAñadirAbierto] = useState(false);
+  const [tipoBusqueda, setTipoBusqueda] = useState("Nombre");
+  const [terminoBusqueda, setTerminoBusqueda] = useState("");
+  const [resultadosBusqueda, setResultadosBusqueda] = useState([]);
+  const [buscando, setBuscando] = useState(false);
+  const [busquedaRealizada, setBusquedaRealizada] = useState(false);
+  const [estudianteSeleccionado, setEstudianteSeleccionado] = useState(null);
+  const [modalConfirmarCancelar, setModalConfirmarCancelar] = useState(false);
+  const [modalNoEncontrado, setModalNoEncontrado] = useState(false);
 
   const [planCargado, setPlanCargado] = useState(null);
   const [cargandoPlan, setCargandoPlan] = useState(false);
   const materiaAnteriorRef = useRef(datos.idMateria);
+  const [horariosDisponibles, setHorariosDisponibles] = useState([]);
+  const [cargandoHorarios, setCargandoHorarios] = useState(false);
+  const [errorHorarios, setErrorHorarios] = useState("");
+  const [horarioOriginal, setHorarioOriginal] = useState(null);
+  const [recargaHorarios, setRecargaHorarios] = useState(0);
+  const [horarioAbierto, setHorarioAbierto] = useState(false);
+  const horarioContenedorRef = useRef(null);
 
   useEffect(() => {
     let activo = true;
@@ -171,7 +195,7 @@ function RegistrarExamen() {
         const examen = respuesta.data;
 
         if (activo && examen) {
-          setDatos({
+          const datosCargados = {
             codigoExamen: examen.codigo ?? "",
             nombreExamen: examen.nombreExamen ?? "",
             idMateria: examen.idMateria ? String(examen.idMateria) : "",
@@ -179,6 +203,27 @@ function RegistrarExamen() {
             gestion: examen.gestion ?? "",
             estado: examen.estado ?? "ACTIVO",
             descripcion: examen.descripcion ?? "",
+            fechaExamen: examen.fechaExamen ?? "",
+            horaInicio: examen.horaInicio?.slice(0, 5) ?? "",
+            horaFin: examen.horaFin?.slice(0, 5) ?? "",
+          };
+
+          materiaAnteriorRef.current = datosCargados.idMateria;
+
+          setDatos(datosCargados);
+          setDatosOriginales({ ...datosCargados });
+
+          setAuxiliares(
+            Array.isArray(examen.auxiliares) ? examen.auxiliares : [],
+          );
+
+          setAuxiliaresOriginales(
+            Array.isArray(examen.auxiliares)
+              ? [...examen.auxiliares]
+              : [],
+          );
+
+          setHorarioOriginal({
             fechaExamen: examen.fechaExamen ?? "",
             horaInicio: examen.horaInicio?.slice(0, 5) ?? "",
             horaFin: examen.horaFin?.slice(0, 5) ?? "",
@@ -206,6 +251,66 @@ function RegistrarExamen() {
       activo = false;
     };
   }, [id, modoEdicion]);
+
+  useEffect(() => {
+    if (!datos.fechaExamen || (modoEdicion && cargandoExamen)) {
+      return undefined;
+    }
+
+    let activo = true;
+
+    const cargarHorarios = async () => {
+      setCargandoHorarios(true);
+      setErrorHorarios("");
+      setHorariosDisponibles([]);
+
+      try {
+        const respuesta = await obtenerHorariosDisponibles(
+          datos.fechaExamen,
+          modoEdicion ? id : null,
+        );
+
+        if (!activo) {
+          return;
+        }
+
+        const horarios = Array.isArray(respuesta.data)
+          ? respuesta.data.map((horario) => ({
+              horaInicio: horario.horaInicio.slice(0, 5),
+              horaFin: horario.horaFin.slice(0, 5),
+            }))
+          : [];
+
+        setHorariosDisponibles(horarios);
+      } catch (error) {
+        if (!activo) {
+          return;
+        }
+
+        console.error("Error cargando horarios:", error);
+        setHorariosDisponibles([]);
+        setErrorHorarios(
+          "No se pudieron consultar los horarios disponibles.",
+        );
+      } finally {
+        if (activo) {
+          setCargandoHorarios(false);
+        }
+      }
+    };
+
+    cargarHorarios();
+
+    return () => {
+      activo = false;
+    };
+  }, [
+    datos.fechaExamen,
+    id,
+    modoEdicion,
+    cargandoExamen,
+    recargaHorarios,
+  ]);
 
   useEffect(() => {
     const materiaAnterior = materiaAnteriorRef.current;
@@ -262,6 +367,31 @@ function RegistrarExamen() {
     };
   }, [datos.idMateria]);
 
+  useEffect(() => {
+    const cerrarAlHacerClickFuera = (evento) => {
+      if (
+        horarioContenedorRef.current &&
+        !horarioContenedorRef.current.contains(evento.target)
+      ) {
+        setHorarioAbierto(false);
+      }
+    };
+
+    const cerrarConEscape = (evento) => {
+      if (evento.key === "Escape") {
+        setHorarioAbierto(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", cerrarAlHacerClickFuera);
+    document.addEventListener("keydown", cerrarConEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", cerrarAlHacerClickFuera);
+      document.removeEventListener("keydown", cerrarConEscape);
+    };
+  }, []);
+
   const planEstudios =
     planCargado?.idMateria === datos.idMateria ? planCargado.plan : null;
 
@@ -289,6 +419,77 @@ function RegistrarExamen() {
     );
   })();
 
+  const horarioOriginalEnFecha =
+    horarioOriginal &&
+    horarioOriginal.fechaExamen === datos.fechaExamen &&
+    horarioOriginal.horaInicio &&
+    horarioOriginal.horaFin
+      ? {
+          horaInicio: horarioOriginal.horaInicio,
+          horaFin: horarioOriginal.horaFin,
+          esOriginal: true,
+        }
+      : null;
+
+  const opcionesHorarios = datos.fechaExamen
+    ? [...horariosDisponibles]
+    : [];
+
+  if (
+    horarioOriginalEnFecha &&
+    !opcionesHorarios.some(
+      (horario) =>
+        horario.horaInicio === horarioOriginalEnFecha.horaInicio &&
+        horario.horaFin === horarioOriginalEnFecha.horaFin,
+    )
+  ) {
+    opcionesHorarios.unshift(horarioOriginalEnFecha);
+  }
+
+  const horarioSeleccionado =
+    datos.horaInicio && datos.horaFin
+      ? `${datos.horaInicio}|${datos.horaFin}`
+      : "";
+
+  const datosModificados =
+    modoEdicion &&
+    datosOriginales !== null &&
+    Object.keys(DATOS_INICIALES).some(
+      (campo) => datos[campo] !== datosOriginales[campo],
+    );
+
+  const idsAuxiliaresActuales = auxiliares
+    .map((auxiliar) => auxiliar.idUsuario)
+    .sort((a, b) => a - b);
+
+  const idsAuxiliaresOriginales = auxiliaresOriginales
+    .map((auxiliar) => auxiliar.idUsuario)
+    .sort((a, b) => a - b);
+
+  const auxiliaresModificados =
+    modoEdicion &&
+    JSON.stringify(idsAuxiliaresActuales) !==
+      JSON.stringify(idsAuxiliaresOriginales);
+
+  const hayCambios = datosModificados || auxiliaresModificados;
+
+  const seleccionarHorario = (horario) => {
+    setDatos((anterior) => ({
+      ...anterior,
+      horaInicio: horario.horaInicio,
+      horaFin: horario.horaFin,
+    }));
+
+    setErrores((anterior) => {
+      const siguientes = { ...anterior };
+      delete siguientes.horaInicio;
+      delete siguientes.horaFin;
+      return siguientes;
+    });
+
+    setHorarioAbierto(false);
+  };
+
   const actualizarCampo = (campo, valor) => {
     setDatos((anterior) => ({
       ...anterior,
@@ -312,6 +513,11 @@ function RegistrarExamen() {
 
   const validar = () => {
     const nuevos = {};
+
+    if (auxiliares.length === 0) {
+      nuevos.auxiliares =
+        "Debe registrar al menos un personal de ingreso.";
+    }
 
     if (!datos.codigoExamen.trim()) {
       nuevos.codigoExamen = "Este campo es obligatorio.";
@@ -344,62 +550,140 @@ function RegistrarExamen() {
     }
 
     const tieneFecha = datos.fechaExamen.trim().length > 0;
-    const tieneHoraInicio = datos.horaInicio.trim().length > 0;
-    const tieneHoraFin = datos.horaFin.trim().length > 0;
 
     if (!tieneFecha) {
       nuevos.fechaExamen = "La fecha del examen es obligatoria.";
-    }
+    } else {
+      const fechaSeleccionada = new Date(`${datos.fechaExamen}T00:00:00`);
 
-    if (!tieneHoraInicio) {
-      nuevos.horaInicio = "La hora de inicio es obligatoria.";
-    }
-
-    if (!tieneHoraFin) {
-      nuevos.horaFin = "La hora de fin es obligatoria.";
-    }
-
-    if (tieneFecha) {
-      const hoy = new Date();
-      hoy.setHours(0, 0, 0, 0);
-      const fechaSeleccionada = new Date(datos.fechaExamen);
+      const ahora = new Date();
+      ahora.setHours(0, 0, 0, 0);
 
       if (Number.isNaN(fechaSeleccionada.getTime())) {
         nuevos.fechaExamen = "Ingrese una fecha válida.";
-      } else if (fechaSeleccionada < hoy) {
+      } else if (fechaSeleccionada < ahora) {
         nuevos.fechaExamen =
           "La fecha del examen no puede ser anterior a la fecha actual.";
       }
     }
 
-    if (
-      (tieneHoraInicio && !tieneHoraFin) ||
-      (!tieneHoraInicio && tieneHoraFin)
+    if (!datos.horaInicio || !datos.horaFin) {
+      nuevos.horaInicio = "Seleccione un horario para el examen.";
+    } else if (
+      !opcionesHorarios.some(
+        (horario) =>
+          horario.horaInicio === datos.horaInicio &&
+          horario.horaFin === datos.horaFin,
+      )
     ) {
-      nuevos.horaFin = "Complete la hora de inicio y la hora de fin.";
-      nuevos.horaInicio = "Complete la hora de inicio y la hora de fin.";
+      nuevos.horaInicio = "Seleccione un horario disponible.";
     }
 
-    if (tieneHoraInicio && tieneHoraFin) {
-      const [h1, m1] = datos.horaInicio.split(":").map(Number);
-      const [h2, m2] = datos.horaFin.split(":").map(Number);
-
-      const inicioMin = h1 * 60 + m1;
-      const finMin = h2 * 60 + m2;
-
-      if (Number.isNaN(inicioMin) || Number.isNaN(finMin)) {
-        nuevos.horaFin = "Ingrese una hora válida.";
-      } else if (finMin <= inicioMin) {
-        nuevos.horaFin =
-          "La hora de fin debe ser posterior a la hora de inicio.";
-      }
+    if (cargandoHorarios) {
+      nuevos.horaInicio = "Espere mientras se consultan los horarios.";
     }
 
+    if (errorHorarios) {
+      nuevos.horaInicio = errorHorarios;
+    }
     return nuevos;
+  };
+
+  const abrirModalAñadir = () => {
+    setTipoBusqueda("Nombre");
+    setTerminoBusqueda("");
+    setResultadosBusqueda([]);
+    setBusquedaRealizada(false);
+    setEstudianteSeleccionado(null);
+    setModalNoEncontrado(false);
+    setModalConfirmarCancelar(false);
+    setModalAñadirAbierto(true);
+  };
+
+  const cerrarModalAñadir = () => {
+    setModalAñadirAbierto(false);
+    setTerminoBusqueda("");
+    setResultadosBusqueda([]);
+    setBusquedaRealizada(false);
+    setEstudianteSeleccionado(null);
+    setModalNoEncontrado(false);
+    setModalConfirmarCancelar(false);
+  };
+
+  const realizarBusqueda = async () => {
+    if (!terminoBusqueda.trim()) return;
+    setBuscando(true);
+    try {
+      const respuesta = await buscarEstudiantesExamen(terminoBusqueda.trim());
+      const lista = Array.isArray(respuesta.data) ? respuesta.data : [];
+      setResultadosBusqueda(lista);
+      setBusquedaRealizada(true);
+      setEstudianteSeleccionado(null);
+      if (lista.length === 0) {
+        setModalNoEncontrado(true);
+      }
+    } catch (error) {
+      console.error("Error buscando estudiantes:", error);
+      setResultadosBusqueda([]);
+      setBusquedaRealizada(true);
+      setModalNoEncontrado(true);
+    } finally {
+      setBuscando(false);
+    }
+  };
+
+  const seleccionarEstudiante = (estudiante) => {
+    setEstudianteSeleccionado(estudiante);
+  };
+
+  const confirmarAñadir = () => {
+    if (!estudianteSeleccionado) return;
+    setAuxiliares((anterior) => {
+      if (
+        anterior.some(
+          (a) => a.idUsuario === estudianteSeleccionado.idUsuario,
+        )
+      ) {
+        return anterior;
+      }
+      return [...anterior, estudianteSeleccionado];
+    });
+    cerrarModalAñadir();
+  };
+
+  const solicitarCancelarAñadir = () => {
+    setModalConfirmarCancelar(true);
+  };
+
+  const confirmarCancelarAñadir = () => {
+    setModalConfirmarCancelar(false);
+    cerrarModalAñadir();
+  };
+
+  const toggleSeleccionado = (idUsuario) => {
+    setSeleccionados((anterior) => {
+      const siguiente = new Set(anterior);
+      if (siguiente.has(idUsuario)) {
+        siguiente.delete(idUsuario);
+      } else {
+        siguiente.add(idUsuario);
+      }
+      return siguiente;
+    });
+  };
+
+  const eliminarSeleccionados = () => {
+    setAuxiliares((anterior) =>
+      anterior.filter((a) => !seleccionados.has(a.idUsuario)),
+    );
+    setSeleccionados(new Set());
   };
 
   const manejarEnvio = async (evento) => {
     evento.preventDefault();
+    if (modoEdicion && !hayCambios) {
+      return;
+    }
 
     if (guardando) {
       return;
@@ -431,6 +715,7 @@ function RegistrarExamen() {
       fechaExamen: datos.fechaExamen.trim() || null,
       horaInicio: datos.horaInicio.trim() || null,
       horaFin: datos.horaFin.trim() || null,
+      idsAuxiliares: auxiliares.map((a) => a.idUsuario),
     };
 
     try {
@@ -445,9 +730,16 @@ function RegistrarExamen() {
       console.error("Error guardando el examen:", error);
 
       const status = error?.response?.status;
-      const mensajeBackend = error?.response?.data?.mensaje;
+      const datosError = error?.response?.data;
 
-      if (status === 409 && !modoEdicion) {
+      const mensajeBackend =
+        datosError?.mensaje ||
+        datosError?.detail ||
+        datosError?.message ||
+        "";
+
+      if (status === 409 && !modoEdicion && /c[oó]digo/i.test(mensajeBackend)
+      ) {
         const codigoAnterior = datos.codigoExamen;
         const codigoNuevo = generarCodigoExamen();
 
@@ -460,6 +752,9 @@ function RegistrarExamen() {
           `El código ${codigoAnterior} ya está en uso. Se generó el código ${codigoNuevo}; revisa los datos y vuelve a guardar.`,
         );
       } else {
+        if (status === 409) {
+          setRecargaHorarios((anterior) => anterior + 1);
+        }
         setErrorModal({
           titulo: modoEdicion
             ? "No se pudo guardar el examen"
@@ -663,47 +958,95 @@ function RegistrarExamen() {
                   type="date"
                   className={claseControl("fechaExamen")}
                   value={datos.fechaExamen}
-                  onChange={(e) =>
-                    actualizarCampo("fechaExamen", e.target.value)
-                  }
+                  onChange={(e) => {
+                    actualizarCampo("fechaExamen", e.target.value);
+
+                    setDatos((anterior) => ({
+                      ...anterior,
+                      horaInicio: "",
+                      horaFin: "",
+                    }));
+
+                    setErrores((anterior) => {
+                      const siguientes = { ...anterior };
+                      delete siguientes.horaInicio;
+                      delete siguientes.horaFin;
+                      return siguientes;
+                    });
+                  }}
                   disabled={guardando}
                 />
               </Campo>
 
               <Campo
-                id="examen-hora-inicio"
-                etiqueta="Hora de inicio"
+                id="examen-horario"
+                etiqueta="Horario del examen"
                 requerido
                 error={errores.horaInicio}
               >
-                <input
-                  id="examen-hora-inicio"
-                  type="time"
-                  className={claseControl("horaInicio")}
-                  value={datos.horaInicio}
-                  onChange={(e) =>
-                    actualizarCampo("horaInicio", e.target.value)
-                  }
-                  disabled={guardando}
-                  step={60}
-                />
-              </Campo>
+                <div
+                  className="registrar-examen-horario-contenedor"
+                  ref={horarioContenedorRef}
+                >
+                  <button
+                    id="examen-horario"
+                    type="button"
+                    className={`${claseControl("horaInicio")} registrar-examen-horario-boton`}
+                    aria-expanded={horarioAbierto}
+                    aria-controls="examen-horario-opciones"
+                    onClick={() => setHorarioAbierto((anterior) => !anterior)}
+                    disabled={
+                      guardando ||
+                      !datos.fechaExamen ||
+                      cargandoHorarios ||
+                      Boolean(errorHorarios) ||
+                      opcionesHorarios.length === 0
+                    }
+                  >
+                    <span>
+                      {!datos.fechaExamen
+                        ? "Seleccione primero una fecha"
+                        : cargandoHorarios
+                          ? "Consultando horarios..."
+                          : errorHorarios
+                            ? "No se pudieron cargar los horarios"
+                            : opcionesHorarios.length === 0
+                              ? "No hay horarios disponibles"
+                              : horarioSeleccionado
+                                ? `${datos.horaInicio} - ${datos.horaFin}`
+                                : "Seleccione un horario"}
+                    </span>
+                    <span className="registrar-examen-horario-flecha" aria-hidden="true" />
+                  </button>
 
-              <Campo
-                id="examen-hora-fin"
-                etiqueta="Hora de fin"
-                requerido
-                error={errores.horaFin}
-              >
-                <input
-                  id="examen-hora-fin"
-                  type="time"
-                  className={claseControl("horaFin")}
-                  value={datos.horaFin}
-                  onChange={(e) => actualizarCampo("horaFin", e.target.value)}
-                  disabled={guardando}
-                  step={60}
-                />
+                  {horarioAbierto && (
+                    <div
+                      id="examen-horario-opciones"
+                      className="registrar-examen-horario-lista"
+                    >
+                      {opcionesHorarios.map((horario) => {
+                        const seleccionado =
+                          datos.horaInicio === horario.horaInicio &&
+                          datos.horaFin === horario.horaFin;
+
+                        return (
+                          <button
+                            key={`${horario.horaInicio}-${horario.horaFin}`}
+                            type="button"
+                            className={`registrar-examen-horario-opcion ${
+                              seleccionado ? "seleccionado" : ""
+                            }`}
+                            aria-pressed={seleccionado}
+                            onClick={() => seleccionarHorario(horario)}
+                          >
+                            {horario.horaInicio} - {horario.horaFin}
+                            {horario.esOriginal ? " (horario actual)" : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </Campo>
 
               <div className="registrar-examen-campo registrar-examen-campo-ancho">
@@ -727,6 +1070,78 @@ function RegistrarExamen() {
               <p className="registrar-examen-aviso">{errorAsignaturas}</p>
             )}
 
+            <div className="registrar-examen-auxiliares">
+                <h2 className="registrar-examen-seccion">
+                  Personal de ingreso
+                  <span className="registrar-examen-asterisco"> *</span>
+                </h2>
+              <p className="registrar-examen-auxiliares-descripcion">
+                Lista de estudiantes que apoyarán el control de ingreso.
+              </p>
+
+              {auxiliares.length === 0 ? (
+                <p className="registrar-examen-auxiliares-vacio">
+                  No hay personal de ingreso asignado.
+                </p>
+              ) : (
+                <ul className="registrar-examen-auxiliares-lista">
+                  {auxiliares.map((auxiliar) => (
+                    <li
+                      key={auxiliar.idUsuario}
+                      className="registrar-examen-auxiliar-item"
+                    >
+                      <label className="registrar-examen-auxiliar-seleccion">
+                        <input
+                          type="checkbox"
+                          checked={seleccionados.has(auxiliar.idUsuario)}
+                          onChange={() => toggleSeleccionado(auxiliar.idUsuario)}
+                          disabled={guardando}
+                        />
+                      </label>
+                      <FotoEstudiante
+                        idUsuario={auxiliar.idUsuario}
+                        tieneFoto={auxiliar.tieneFoto}
+                        className="registrar-examen-auxiliar-foto"
+                      />
+                      <div className="registrar-examen-auxiliar-datos">
+                        <span className="registrar-examen-auxiliar-nombre">
+                          {auxiliar.nombreCompleto}
+                        </span>
+                        <span className="registrar-examen-auxiliar-codigo">
+                          {auxiliar.codigoSis}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {errores.auxiliares && (
+                <p className="registrar-examen-error-campo" role="alert">
+                  {errores.auxiliares}
+                </p>
+              )}
+
+              <div className="registrar-examen-auxiliares-acciones">
+                <button
+                  type="button"
+                  className="registrar-examen-auxiliar-boton"
+                  onClick={abrirModalAñadir}
+                  disabled={guardando}
+                >
+                  Añadir
+                </button>
+                <button
+                  type="button"
+                  className="registrar-examen-auxiliar-boton registrar-examen-auxiliar-boton-eliminar"
+                  onClick={eliminarSeleccionados}
+                  disabled={guardando || seleccionados.size === 0}
+                >
+                  Eliminar
+                </button>
+              </div>
+            </div>
+
             <div className="registrar-examen-pie">
               <span className="registrar-examen-obligatorios">
                 Los campos marcados con{" "}
@@ -747,7 +1162,10 @@ function RegistrarExamen() {
                 <button
                   type="submit"
                   className="registrar-examen-guardar"
-                  disabled={guardando}
+                  disabled={
+                    guardando ||
+                    (modoEdicion && (datosOriginales === null || !hayCambios))
+                  }
                 >
                   {guardando ? "Guardando..." : "Guardar examen"}
                 </button>
@@ -756,6 +1174,197 @@ function RegistrarExamen() {
           </form>
         )}
       </section>
+
+      {modalAñadirAbierto && (
+        <div
+          className="registrar-examen-modal-fondo"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="registrar-examen-modal">
+            <h3 className="registrar-examen-modal-titulo">
+              Añadir auxiliar
+            </h3>
+
+            <div className="registrar-examen-modal-buscar-por">
+              <span className="registrar-examen-modal-etiqueta">
+                Buscar por:
+              </span>
+              <select
+                className="registrar-examen-modal-select"
+                value={tipoBusqueda}
+                onChange={(e) => {
+                  setTipoBusqueda(e.target.value);
+                  setTerminoBusqueda("");
+                  setResultadosBusqueda([]);
+                  setBusquedaRealizada(false);
+                  setEstudianteSeleccionado(null);
+                }}
+              >
+                <option value="Nombre">Nombre</option>
+                <option value="Codigo">Código universitario</option>
+              </select>
+            </div>
+
+            <div className="registrar-examen-modal-campo">
+              <input
+                type="text"
+                className="registrar-examen-modal-input"
+                value={terminoBusqueda}
+                maxLength={tipoBusqueda === "Nombre" ? 40 : 12}
+                onChange={(e) => {
+                  const valor = e.target.value;
+                  if (tipoBusqueda === "Nombre") {
+                    setTerminoBusqueda(
+                      valor
+                        .replace(/[^A-Za-zÁÉÍÓÚáéíóúÜüÑñ\s]/g, "")
+                        .slice(0, 40),
+                    );
+                  } else {
+                    setTerminoBusqueda(
+                      valor.replace(/\D/g, "").slice(0, 12),
+                    );
+                  }
+                }}
+                placeholder={
+                  tipoBusqueda === "Nombre"
+                    ? "Ingrese el nombre del estudiante"
+                    : "Ingrese el código universitario"
+                }
+                disabled={buscando}
+              />
+            </div>
+
+            <div className="registrar-examen-modal-acciones-busqueda">
+              <button
+                type="button"
+                className="registrar-examen-modal-boton"
+                onClick={realizarBusqueda}
+                disabled={buscando || !terminoBusqueda.trim()}
+              >
+                {buscando ? "Buscando..." : "Buscar"}
+              </button>
+            </div>
+
+            {busquedaRealizada && resultadosBusqueda.length > 0 && (
+              <ul className="registrar-examen-modal-resultados">
+                {resultadosBusqueda.map((estudiante) => (
+                  <li key={estudiante.idUsuario}>
+                    <button
+                      type="button"
+                      className={
+                        estudianteSeleccionado?.idUsuario ===
+                        estudiante.idUsuario
+                          ? "resultado-seleccionado"
+                          : ""
+                      }
+                      onClick={() => seleccionarEstudiante(estudiante)}
+                    >
+                      <FotoEstudiante
+                        idUsuario={estudiante.idUsuario}
+                        tieneFoto={estudiante.tieneFoto}
+                        className="registrar-examen-resultado-foto"
+                      />
+                      <span>{estudiante.nombreCompleto}</span>
+                      <span>{estudiante.codigoSis}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {estudianteSeleccionado && (
+              <div className="registrar-examen-modal-info">
+                <FotoEstudiante
+                  idUsuario={estudianteSeleccionado.idUsuario}
+                  tieneFoto={estudianteSeleccionado.tieneFoto}
+                  className="registrar-examen-info-foto"
+                />
+                <div>
+                  <p>{estudianteSeleccionado.nombreCompleto}</p>
+                  <p>{estudianteSeleccionado.codigoSis}</p>
+                </div>
+                <div className="registrar-examen-modal-acciones">
+                  <button
+                    type="button"
+                    className="registrar-examen-modal-boton registrar-examen-modal-boton-secundario"
+                    onClick={solicitarCancelarAñadir}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="registrar-examen-modal-boton"
+                    onClick={confirmarAñadir}
+                  >
+                    Registrar
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="registrar-examen-modal-boton registrar-examen-modal-cerrar"
+              onClick={cerrarModalAñadir}
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modalNoEncontrado && (
+        <div
+          className="registrar-examen-modal-fondo"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="registrar-examen-modal">
+            <h3>Estudiante no encontrado</h3>
+            <p>
+              No se encontró un estudiante con ese nombre o código
+              universitario.
+            </p>
+            <button
+              type="button"
+              className="registrar-examen-modal-boton"
+              onClick={() => setModalNoEncontrado(false)}
+            >
+              Aceptar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modalConfirmarCancelar && (
+        <div
+          className="registrar-examen-modal-fondo"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="registrar-examen-modal">
+            <h3>¿Cancelar registro?</h3>
+            <p>Se descartará el estudiante seleccionado.</p>
+            <div className="registrar-examen-modal-acciones">
+              <button
+                type="button"
+                className="registrar-examen-modal-boton registrar-examen-modal-boton-secundario"
+                onClick={() => setModalConfirmarCancelar(false)}
+              >
+                No
+              </button>
+              <button
+                type="button"
+                className="registrar-examen-modal-boton"
+                onClick={confirmarCancelarAñadir}
+              >
+                Sí, cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ModalError
         abierto={Boolean(errorModal)}

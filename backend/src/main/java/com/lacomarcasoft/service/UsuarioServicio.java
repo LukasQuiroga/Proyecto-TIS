@@ -24,7 +24,9 @@ import com.lacomarcasoft.repository.RolRepositorio;
 import com.lacomarcasoft.repository.UsuarioRepositorio;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.springframework.stereotype.Service;
 
@@ -118,10 +120,13 @@ public class UsuarioServicio {
         return valor == null || valor.isBlank() ? null : valor.trim();
     }
 
-    public List<MateriaRespuesta> listarMaterias(){
+    public List<MateriaRespuesta> listarMaterias(Long idDocente){
 
-        return materiaRepositorio
-                .listarTodas()
+        List<Materia> materias = idDocente == null
+                ? materiaRepositorio.listarTodas()
+                : materiaRepositorio.listarPorDocente(idDocente);
+
+        return materias
                 .stream()
                 .map(
                         materia ->
@@ -132,7 +137,7 @@ public class UsuarioServicio {
                                 )
                 )
                 .toList();
-        }
+    }
 
     public Usuario buscar(Long id){
 
@@ -731,7 +736,7 @@ public class UsuarioServicio {
 
         if(resultado.equals("personaldeingreso")){
 
-            return "auxiliar";
+            return "personaldeingreso";
 
         }
 
@@ -800,7 +805,7 @@ public class UsuarioServicio {
             return false;
         }
         String nombreRol = rolNombreNormalizado(rol.getNombreRol());
-        return "estudiante".equals(nombreRol) || "auxiliar".equals(nombreRol);
+        return "estudiante".equals(nombreRol) || "personaldeingreso".equals(nombreRol);
     }
 
     private String generarCorreoInstitucional(String codigoSis){
@@ -1221,7 +1226,8 @@ public class UsuarioServicio {
 
         public Usuario modificar(
             Long id,
-            ActualizarUsuarioSolicitud datos
+            ActualizarUsuarioSolicitud datos,
+            Long idActor
     ){
 
         String nombre =
@@ -1363,6 +1369,12 @@ public class UsuarioServicio {
                                 )
                         );
 
+        validarCambioRol(
+                usuario,
+                rol,
+                idActor
+        );
+
         usuario.setNombre(
                 nombre
         );
@@ -1446,6 +1458,41 @@ public class UsuarioServicio {
         }
 
         return usuarioGuardado;
+
+    }
+
+    private void validarCambioRol(
+            Usuario usuario,
+            Rol nuevoRol,
+            Long idActor
+    ){
+
+        Rol rolActual = usuario.getRol();
+
+        if(rolActual != null
+                && nuevoRol.getIdRol() != null
+                && nuevoRol.getIdRol().equals(rolActual.getIdRol())){
+
+            return;
+
+        }
+
+        Usuario actor = idActor == null
+                ? null
+                : usuarioRepositorio.findById(idActor).orElse(null);
+
+        String nombreRolActor = actor == null || actor.getRol() == null
+                ? ""
+                : String.valueOf(actor.getRol().getNombreRol()).trim();
+
+        if(!"ADMINISTRADOR".equalsIgnoreCase(nombreRolActor)){
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo un administrador puede cambiar el rol de un usuario."
+            );
+
+        }
 
     }
 
