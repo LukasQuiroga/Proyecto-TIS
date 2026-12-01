@@ -3,11 +3,13 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import {
   actualizarExamen,
+  buscarEstudiantesExamen,
   obtenerAsignaturasParaExamen,
   obtenerExamenPorId,
   obtenerPlanEstudiosMateria,
   registrarExamen,
 } from "../../services/examenService";
+import FotoEstudiante from "../../components/examenes/FotoEstudiante.jsx";
 import ModalExito from "../../components/Modal/ModalExito.jsx";
 import ModalError from "../../components/Modal/ModalError.jsx";
 
@@ -115,6 +117,18 @@ function RegistrarExamen() {
   const [guardando, setGuardando] = useState(false);
   const [mostrarExito, setMostrarExito] = useState(false);
 
+  const [auxiliares, setAuxiliares] = useState([]);
+  const [seleccionados, setSeleccionados] = useState(() => new Set());
+  const [modalAñadirAbierto, setModalAñadirAbierto] = useState(false);
+  const [tipoBusqueda, setTipoBusqueda] = useState("Nombre");
+  const [terminoBusqueda, setTerminoBusqueda] = useState("");
+  const [resultadosBusqueda, setResultadosBusqueda] = useState([]);
+  const [buscando, setBuscando] = useState(false);
+  const [busquedaRealizada, setBusquedaRealizada] = useState(false);
+  const [estudianteSeleccionado, setEstudianteSeleccionado] = useState(null);
+  const [modalConfirmarCancelar, setModalConfirmarCancelar] = useState(false);
+  const [modalNoEncontrado, setModalNoEncontrado] = useState(false);
+
   const [planCargado, setPlanCargado] = useState(null);
   const [cargandoPlan, setCargandoPlan] = useState(false);
   const materiaAnteriorRef = useRef(datos.idMateria);
@@ -183,6 +197,10 @@ function RegistrarExamen() {
             horaInicio: examen.horaInicio?.slice(0, 5) ?? "",
             horaFin: examen.horaFin?.slice(0, 5) ?? "",
           });
+
+          setAuxiliares(
+            Array.isArray(examen.auxiliares) ? examen.auxiliares : [],
+          );
         }
       } catch (error) {
         console.error("Error cargando el examen:", error);
@@ -398,6 +416,96 @@ function RegistrarExamen() {
     return nuevos;
   };
 
+  const abrirModalAñadir = () => {
+    setTipoBusqueda("Nombre");
+    setTerminoBusqueda("");
+    setResultadosBusqueda([]);
+    setBusquedaRealizada(false);
+    setEstudianteSeleccionado(null);
+    setModalNoEncontrado(false);
+    setModalConfirmarCancelar(false);
+    setModalAñadirAbierto(true);
+  };
+
+  const cerrarModalAñadir = () => {
+    setModalAñadirAbierto(false);
+    setTerminoBusqueda("");
+    setResultadosBusqueda([]);
+    setBusquedaRealizada(false);
+    setEstudianteSeleccionado(null);
+    setModalNoEncontrado(false);
+    setModalConfirmarCancelar(false);
+  };
+
+  const realizarBusqueda = async () => {
+    if (!terminoBusqueda.trim()) return;
+    setBuscando(true);
+    try {
+      const respuesta = await buscarEstudiantesExamen(terminoBusqueda.trim());
+      const lista = Array.isArray(respuesta.data) ? respuesta.data : [];
+      setResultadosBusqueda(lista);
+      setBusquedaRealizada(true);
+      setEstudianteSeleccionado(null);
+      if (lista.length === 0) {
+        setModalNoEncontrado(true);
+      }
+    } catch (error) {
+      console.error("Error buscando estudiantes:", error);
+      setResultadosBusqueda([]);
+      setBusquedaRealizada(true);
+      setModalNoEncontrado(true);
+    } finally {
+      setBuscando(false);
+    }
+  };
+
+  const seleccionarEstudiante = (estudiante) => {
+    setEstudianteSeleccionado(estudiante);
+  };
+
+  const confirmarAñadir = () => {
+    if (!estudianteSeleccionado) return;
+    setAuxiliares((anterior) => {
+      if (
+        anterior.some(
+          (a) => a.idUsuario === estudianteSeleccionado.idUsuario,
+        )
+      ) {
+        return anterior;
+      }
+      return [...anterior, estudianteSeleccionado];
+    });
+    cerrarModalAñadir();
+  };
+
+  const solicitarCancelarAñadir = () => {
+    setModalConfirmarCancelar(true);
+  };
+
+  const confirmarCancelarAñadir = () => {
+    setModalConfirmarCancelar(false);
+    cerrarModalAñadir();
+  };
+
+  const toggleSeleccionado = (idUsuario) => {
+    setSeleccionados((anterior) => {
+      const siguiente = new Set(anterior);
+      if (siguiente.has(idUsuario)) {
+        siguiente.delete(idUsuario);
+      } else {
+        siguiente.add(idUsuario);
+      }
+      return siguiente;
+    });
+  };
+
+  const eliminarSeleccionados = () => {
+    setAuxiliares((anterior) =>
+      anterior.filter((a) => !seleccionados.has(a.idUsuario)),
+    );
+    setSeleccionados(new Set());
+  };
+
   const manejarEnvio = async (evento) => {
     evento.preventDefault();
 
@@ -431,6 +539,7 @@ function RegistrarExamen() {
       fechaExamen: datos.fechaExamen.trim() || null,
       horaInicio: datos.horaInicio.trim() || null,
       horaFin: datos.horaFin.trim() || null,
+      idsAuxiliares: auxiliares.map((a) => a.idUsuario),
     };
 
     try {
@@ -727,6 +836,71 @@ function RegistrarExamen() {
               <p className="registrar-examen-aviso">{errorAsignaturas}</p>
             )}
 
+            <div className="registrar-examen-auxiliares">
+              <h2 className="registrar-examen-seccion">
+                Auxiliares / personal de control de ingreso
+              </h2>
+              <p className="registrar-examen-auxiliares-descripcion">
+                Lista opcional de estudiantes que apoyarán el control de ingreso.
+              </p>
+
+              {auxiliares.length === 0 ? (
+                <p className="registrar-examen-auxiliares-vacio">
+                  No hay auxiliares asignados.
+                </p>
+              ) : (
+                <ul className="registrar-examen-auxiliares-lista">
+                  {auxiliares.map((auxiliar) => (
+                    <li
+                      key={auxiliar.idUsuario}
+                      className="registrar-examen-auxiliar-item"
+                    >
+                      <label className="registrar-examen-auxiliar-seleccion">
+                        <input
+                          type="checkbox"
+                          checked={seleccionados.has(auxiliar.idUsuario)}
+                          onChange={() => toggleSeleccionado(auxiliar.idUsuario)}
+                          disabled={guardando}
+                        />
+                      </label>
+                      <FotoEstudiante
+                        idUsuario={auxiliar.idUsuario}
+                        tieneFoto={auxiliar.tieneFoto}
+                        className="registrar-examen-auxiliar-foto"
+                      />
+                      <div className="registrar-examen-auxiliar-datos">
+                        <span className="registrar-examen-auxiliar-nombre">
+                          {auxiliar.nombreCompleto}
+                        </span>
+                        <span className="registrar-examen-auxiliar-codigo">
+                          {auxiliar.codigoSis}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="registrar-examen-auxiliares-acciones">
+                <button
+                  type="button"
+                  className="registrar-examen-auxiliar-boton"
+                  onClick={abrirModalAñadir}
+                  disabled={guardando}
+                >
+                  Añadir
+                </button>
+                <button
+                  type="button"
+                  className="registrar-examen-auxiliar-boton registrar-examen-auxiliar-boton-eliminar"
+                  onClick={eliminarSeleccionados}
+                  disabled={guardando || seleccionados.size === 0}
+                >
+                  Eliminar
+                </button>
+              </div>
+            </div>
+
             <div className="registrar-examen-pie">
               <span className="registrar-examen-obligatorios">
                 Los campos marcados con{" "}
@@ -756,6 +930,197 @@ function RegistrarExamen() {
           </form>
         )}
       </section>
+
+      {modalAñadirAbierto && (
+        <div
+          className="registrar-examen-modal-fondo"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="registrar-examen-modal">
+            <h3 className="registrar-examen-modal-titulo">
+              Añadir auxiliar
+            </h3>
+
+            <div className="registrar-examen-modal-buscar-por">
+              <span className="registrar-examen-modal-etiqueta">
+                Buscar por:
+              </span>
+              <select
+                className="registrar-examen-modal-select"
+                value={tipoBusqueda}
+                onChange={(e) => {
+                  setTipoBusqueda(e.target.value);
+                  setTerminoBusqueda("");
+                  setResultadosBusqueda([]);
+                  setBusquedaRealizada(false);
+                  setEstudianteSeleccionado(null);
+                }}
+              >
+                <option value="Nombre">Nombre</option>
+                <option value="Codigo">Código universitario</option>
+              </select>
+            </div>
+
+            <div className="registrar-examen-modal-campo">
+              <input
+                type="text"
+                className="registrar-examen-modal-input"
+                value={terminoBusqueda}
+                maxLength={tipoBusqueda === "Nombre" ? 40 : 12}
+                onChange={(e) => {
+                  const valor = e.target.value;
+                  if (tipoBusqueda === "Nombre") {
+                    setTerminoBusqueda(
+                      valor
+                        .replace(/[^A-Za-zÁÉÍÓÚáéíóúÜüÑñ\s]/g, "")
+                        .slice(0, 40),
+                    );
+                  } else {
+                    setTerminoBusqueda(
+                      valor.replace(/\D/g, "").slice(0, 12),
+                    );
+                  }
+                }}
+                placeholder={
+                  tipoBusqueda === "Nombre"
+                    ? "Ingrese el nombre del estudiante"
+                    : "Ingrese el código universitario"
+                }
+                disabled={buscando}
+              />
+            </div>
+
+            <div className="registrar-examen-modal-acciones-busqueda">
+              <button
+                type="button"
+                className="registrar-examen-modal-boton"
+                onClick={realizarBusqueda}
+                disabled={buscando || !terminoBusqueda.trim()}
+              >
+                {buscando ? "Buscando..." : "Buscar"}
+              </button>
+            </div>
+
+            {busquedaRealizada && resultadosBusqueda.length > 0 && (
+              <ul className="registrar-examen-modal-resultados">
+                {resultadosBusqueda.map((estudiante) => (
+                  <li key={estudiante.idUsuario}>
+                    <button
+                      type="button"
+                      className={
+                        estudianteSeleccionado?.idUsuario ===
+                        estudiante.idUsuario
+                          ? "resultado-seleccionado"
+                          : ""
+                      }
+                      onClick={() => seleccionarEstudiante(estudiante)}
+                    >
+                      <FotoEstudiante
+                        idUsuario={estudiante.idUsuario}
+                        tieneFoto={estudiante.tieneFoto}
+                        className="registrar-examen-resultado-foto"
+                      />
+                      <span>{estudiante.nombreCompleto}</span>
+                      <span>{estudiante.codigoSis}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {estudianteSeleccionado && (
+              <div className="registrar-examen-modal-info">
+                <FotoEstudiante
+                  idUsuario={estudianteSeleccionado.idUsuario}
+                  tieneFoto={estudianteSeleccionado.tieneFoto}
+                  className="registrar-examen-info-foto"
+                />
+                <div>
+                  <p>{estudianteSeleccionado.nombreCompleto}</p>
+                  <p>{estudianteSeleccionado.codigoSis}</p>
+                </div>
+                <div className="registrar-examen-modal-acciones">
+                  <button
+                    type="button"
+                    className="registrar-examen-modal-boton registrar-examen-modal-boton-secundario"
+                    onClick={solicitarCancelarAñadir}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="registrar-examen-modal-boton"
+                    onClick={confirmarAñadir}
+                  >
+                    Registrar
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="registrar-examen-modal-boton registrar-examen-modal-cerrar"
+              onClick={cerrarModalAñadir}
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modalNoEncontrado && (
+        <div
+          className="registrar-examen-modal-fondo"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="registrar-examen-modal">
+            <h3>Estudiante no encontrado</h3>
+            <p>
+              No se encontró un estudiante con ese nombre o código
+              universitario.
+            </p>
+            <button
+              type="button"
+              className="registrar-examen-modal-boton"
+              onClick={() => setModalNoEncontrado(false)}
+            >
+              Aceptar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modalConfirmarCancelar && (
+        <div
+          className="registrar-examen-modal-fondo"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="registrar-examen-modal">
+            <h3>¿Cancelar registro?</h3>
+            <p>Se descartará el estudiante seleccionado.</p>
+            <div className="registrar-examen-modal-acciones">
+              <button
+                type="button"
+                className="registrar-examen-modal-boton registrar-examen-modal-boton-secundario"
+                onClick={() => setModalConfirmarCancelar(false)}
+              >
+                No
+              </button>
+              <button
+                type="button"
+                className="registrar-examen-modal-boton"
+                onClick={confirmarCancelarAñadir}
+              >
+                Sí, cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ModalError
         abierto={Boolean(errorModal)}

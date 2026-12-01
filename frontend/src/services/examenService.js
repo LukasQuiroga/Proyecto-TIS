@@ -34,6 +34,16 @@ export const obtenerPlanEstudiosMateria = (idMateria) => {
   return api.get(`/examenes/materias/${idMateria}/plan-de-estudios`);
 };
 
+export const buscarEstudiantesExamen = (buscar) => {
+  return api.get("/examenes/estudiantes", { params: { buscar } });
+};
+
+export const obtenerFotoEstudianteExamen = (id) => {
+  return api.get(`/examenes/estudiantes/${id}/foto`, {
+    responseType: "blob",
+  });
+};
+
 export const obtenerMensajeErrorExamen = (
   error,
   mensajePredeterminado = "No se pudieron cargar los exámenes. Intenta nuevamente.",
