@@ -216,7 +216,7 @@ public class ResumenIngresosControlador {
         if (esDocente) {
             if (!(autenticacion.getDetails() instanceof Long idDocente)) {
                 throw new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED, "No se pudo identificar al docente");
+                        HttpStatus.FORBIDDEN, "No se pudo identificar al docente");
             }
             return idDocente;
         }
