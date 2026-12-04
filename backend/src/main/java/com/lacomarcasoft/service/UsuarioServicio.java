@@ -415,6 +415,16 @@ public class UsuarioServicio {
             }
 
             Rol rol = buscarRolPorNombre(rolTexto);
+
+            if(rol != null
+                    && "personaldeingreso".equals(
+                            rolNombreNormalizado(rol.getNombreRol())
+                    )){
+
+                rol = null;
+
+            }
+
             boolean esEstudiante = utilizaCorreoEstudiantil(rol);
 
             if(esEstudiante){
@@ -546,9 +556,17 @@ public class UsuarioServicio {
 
                     usuario.setCorreo(correo);
 
+                    String contrasenaTemporal = esEstudiante
+                            ? generarContrasenaEstudiante(
+                                    codigoSis,
+                                    nombres,
+                                    apellidos
+                            )
+                            : java.util.UUID.randomUUID().toString();
+
                     usuario.setContrasena(
                             passwordEncoder.encode(
-                                    java.util.UUID.randomUUID().toString()
+                                    contrasenaTemporal
                             )
                     );
 
@@ -760,6 +778,36 @@ public class UsuarioServicio {
         return valor == null
                 ? ""
                 : valor.trim();
+    }
+
+    private String generarContrasenaEstudiante(
+            String codigoSis,
+            String nombres,
+            String apellidos
+    ){
+
+        String base = codigoSis == null
+                ? ""
+                : codigoSis.trim();
+
+        StringBuilder iniciales =
+                new StringBuilder();
+
+        String texto =
+                (limpiar(nombres) + " " + limpiar(apellidos)).trim();
+
+        for(String parte : texto.split("\\s+")){
+
+            if(!parte.isEmpty()){
+
+                iniciales.append(parte.charAt(0));
+
+            }
+
+        }
+
+        return base + iniciales;
+
     }
 
     private boolean utilizaCorreoEstudiantil(Rol rol){
@@ -976,17 +1024,6 @@ public class UsuarioServicio {
 
         }
 
-        if(carnetIdentidad.isBlank()){
-
-            errores.add(
-                    new CampoError(
-                            "carnetIdentidad",
-                            "El carnet de identidad es obligatorio"
-                    )
-            );
-
-        }
-
         String codigoSis =
                 datos.codigoSis() == null
                         ? null
@@ -1000,6 +1037,12 @@ public class UsuarioServicio {
                 ? buscarRolPorNombre("ESTUDIANTE")
                 : rolRepositorio.findById(datos.idRol()).orElse(null);
 
+        boolean esRolEstudiante =
+                rol != null
+                        && "estudiante".equals(
+                                rolNombreNormalizado(rol.getNombreRol())
+                        );
+
         if(utilizaCorreoEstudiantil(rol)){
             if(!codigoSisValido){
                 errores.add(new CampoError("codigoSis", "El código SIS es obligatorio"));
@@ -1007,14 +1050,15 @@ public class UsuarioServicio {
             correo = generarCorreoInstitucional(codigoSis);
         }
 
-        if(correo.isBlank()){
-            if(!utilizaCorreoEstudiantil(rol)){
-                errores.add(new CampoError("correo", "El correo es obligatorio"));
-            }
-        } else if(!EMAIL_PATRON.matcher(correo).matches()){
-            errores.add(new CampoError("correo", "Correo electrónico inválido"));
-        } else if(usuarioRepositorio.findByCorreo(correo).isPresent()){
-            errores.add(new CampoError("correo", "El correo ya está registrado"));
+        if(!esRolEstudiante && carnetIdentidad.isBlank()){
+
+            errores.add(
+                    new CampoError(
+                            "carnetIdentidad",
+                            "El carnet de identidad es obligatorio"
+                    )
+            );
+
         }
 
         if(!carnetIdentidad.isBlank()
@@ -1041,6 +1085,16 @@ public class UsuarioServicio {
                     )
             );
 
+        }
+
+        if(correo.isBlank()){
+            if(!utilizaCorreoEstudiantil(rol)){
+                errores.add(new CampoError("correo", "El correo es obligatorio"));
+            }
+        } else if(!EMAIL_PATRON.matcher(correo).matches()){
+            errores.add(new CampoError("correo", "Correo electrónico inválido"));
+        } else if(usuarioRepositorio.findByCorreo(correo).isPresent()){
+            errores.add(new CampoError("correo", "El correo ya está registrado"));
         }
 
         if(codigoSisValido
@@ -1120,18 +1174,27 @@ public class UsuarioServicio {
         );
 
         usuario.setCarnetIdentidad(
-                carnetIdentidad
+                carnetIdentidad.isBlank()
+                        ? null
+                        : carnetIdentidad
         );
 
         usuario.setCorreo(
                 correo
         );
 
-        String contrasena =
-                datos.contrasena() == null
-                        || datos.contrasena().isBlank()
-                        ? carnetIdentidad
-                        : datos.contrasena().trim();
+        String contrasena;
+        if (datos.contrasena() != null && !datos.contrasena().isBlank()) {
+            contrasena = datos.contrasena().trim();
+        } else if (esRolEstudiante) {
+            contrasena = generarContrasenaEstudiante(
+                    codigoSis,
+                    nombre,
+                    apellido
+            );
+        } else {
+            contrasena = carnetIdentidad;
+        }
 
         usuario.setContrasena(
                 contrasena

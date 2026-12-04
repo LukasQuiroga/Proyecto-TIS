@@ -50,7 +50,7 @@ public class ValidacionHabilitacionIngresoControlador {
 
         ValidacionHabilitacionRespuesta resultado = servicio.validar(idExamen, idEstudiante);
         if (!resultado.puedeContinuar()) {
-            Long responsable = acceso.obtenerDocenteAutenticado();
+            Long responsable = acceso.obtenerResponsableControlIngreso();
             intentos.registrar(idExamen, idEstudiante, responsable,
                     String.valueOf(idEstudiante), "SISTEMA", resultado.mensaje(), null);
         }

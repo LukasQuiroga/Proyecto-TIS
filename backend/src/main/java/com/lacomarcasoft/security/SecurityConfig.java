@@ -22,8 +22,10 @@ import java.util.List;
 @Configuration
 public class SecurityConfig {
     private static final String ACCESO_IDENTIFICACION =
-        "hasAuthority('CONTROL_INGRESO') and (" +
+        "(hasAuthority('CONTROL_INGRESO') " +
+        "or hasAuthority('CONTROL_INGRESO_AUXILIAR')) and (" +
         "hasAnyRole('DOCENTE', 'PERSONAL DE INGRESO') " +
+        "or hasAuthority('CONTROL_INGRESO_AUXILIAR') " +
         "or !hasAnyRole('ADMINISTRADOR', 'DOCENTE', 'ESTUDIANTE', " +
         "'PERSONAL DE INGRESO'))";
 

@@ -148,4 +148,27 @@ public interface ExamenRepositorio extends JpaRepository<Examen, Long> {
             @Param("fecha") LocalDate fecha,
             @Param("idExamen") Long idExamen
     );
+
+    @Query("""
+        SELECT COUNT(e) > 0
+        FROM Examen e
+        JOIN e.auxiliares a
+        WHERE a.idUsuario = :idUsuario
+        """)
+    boolean existeAuxiliar(@Param("idUsuario") Long idUsuario);
+
+    @Query("""
+        SELECT COUNT(e) > 0
+        FROM Examen e
+        LEFT JOIN e.auxiliares a
+        WHERE e.idExamen = :idExamen
+          AND (
+              a.idUsuario = :idUsuario
+              OR (e.auxiliar IS NOT NULL AND e.auxiliar.idUsuario = :idUsuario)
+          )
+        """)
+    boolean esAuxiliarDeExamen(
+            @Param("idExamen") Long idExamen,
+            @Param("idUsuario") Long idUsuario
+    );
 }
