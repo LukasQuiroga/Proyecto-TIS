@@ -38,14 +38,14 @@ public class ResumenIngresosControlador {
             @RequestParam(required = false) String fecha,
             Authentication autenticacion
     ) {
-        validarAcceso(autenticacion);
+        Long idDocente = validarAcceso(autenticacion);
 
-        Filtros filtros = validarFiltros(idExamen, q, fecha);
+        Filtros filtros = validarFiltros(idExamen, q, fecha, idDocente);
 
         return new ResumenIngresosRespuesta(
-                contarIngresados(filtros.examen(), filtros.busqueda(), filtros.fecha()),
-                contarPendientes(filtros.examen(), filtros.busqueda(), filtros.fecha()),
-                contarRechazados(filtros.examen(), filtros.busqueda(), filtros.fecha())
+                contarIngresados(filtros),
+                contarPendientes(filtros),
+                contarRechazados(filtros)
         );
     }
 
@@ -71,25 +71,27 @@ public class ResumenIngresosControlador {
             @RequestParam(required = false) String fecha,
             Authentication autenticacion
     ) {
-        validarAcceso(autenticacion);
+        Long idDocente = validarAcceso(autenticacion);
         if (!"PENDIENTES".equals(tipo) && !"RECHAZADOS".equals(tipo)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tipo de consulta invalido");
         }
-        Filtros filtros = validarFiltros(idExamen, q, fecha);
+        Filtros filtros = validarFiltros(idExamen, q, fecha, idDocente);
         return "PENDIENTES".equals(tipo)
                 ? listarPendientes(filtros)
                 : listarRechazados(filtros);
     }
 
-    private record Filtros(Long examen, String busqueda, LocalDate fecha) {}
+    private record Filtros(
+            Long examen, String busqueda, LocalDate fecha, Long docente) {}
 
-    private Filtros validarFiltros(Long idExamen, String q, String fecha) {
+    private Filtros validarFiltros(
+            Long idExamen, String q, String fecha, Long idDocente) {
         if (idExamen != null && idExamen <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Identificador de examen invalido");
         }
         if (idExamen != null) {
-            validarExistenciaExamen(idExamen);
+            validarExistenciaExamen(idExamen, idDocente);
         }
         String busqueda = q == null ? "" : q.strip();
         if (busqueda.length() > 100 || !busqueda.matches("[\\p{L}\\p{N} -]*")) {
@@ -110,7 +112,7 @@ public class ResumenIngresosControlador {
                         HttpStatus.BAD_REQUEST, "Fecha fuera del rango permitido");
             }
         }
-        return new Filtros(idExamen, busqueda, fechaFiltrada);
+        return new Filtros(idExamen, busqueda, fechaFiltrada, idDocente);
     }
 
     private List<RegistroEstadoRespuesta> listarPendientes(Filtros filtros) {
@@ -133,6 +135,7 @@ public class ResumenIngresosControlador {
                 """);
         List<Object> parametros = new ArrayList<>();
         agregarFiltroExamen(sql, parametros, "e.id_examen", filtros.examen());
+        agregarFiltroDocente(sql, parametros, filtros.docente(), "e.id_materia");
         agregarFiltroEstudiante(sql, parametros, filtros.busqueda(), "u");
         if (filtros.fecha() != null) {
             sql.append(" AND e.fecha_examen = ?");
@@ -164,6 +167,7 @@ public class ResumenIngresosControlador {
                 """);
         List<Object> parametros = new ArrayList<>();
         agregarFiltroExamen(sql, parametros, "i.id_examen", filtros.examen());
+        agregarFiltroDocente(sql, parametros, filtros.docente(), "e.id_materia");
         if (!filtros.busqueda().isBlank()) {
             String termino = "%" + filtros.busqueda().toLowerCase() + "%";
             sql.append("""
@@ -195,7 +199,7 @@ public class ResumenIngresosControlador {
         }, parametros.toArray());
     }
 
-    private void validarAcceso(Authentication autenticacion) {
+    private Long validarAcceso(Authentication autenticacion) {
         if (autenticacion == null || !autenticacion.isAuthenticated()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debe iniciar sesion");
         }
@@ -203,36 +207,57 @@ public class ResumenIngresosControlador {
                 .anyMatch(a -> "ROLE_ADMINISTRADOR".equals(a.getAuthority()));
         boolean tienePermiso = autenticacion.getAuthorities().stream()
                 .anyMatch(a -> "GENERAR_REPORTES".equals(a.getAuthority()));
-        if (!esAdministrador || !tienePermiso) {
+        boolean esDocente = autenticacion.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_DOCENTE".equals(a.getAuthority()));
+        if ((!esAdministrador || !tienePermiso) && !esDocente) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "No tiene permisos para consultar indicadores");
         }
+        if (esDocente) {
+            if (!(autenticacion.getDetails() instanceof Long idDocente)) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "No se pudo identificar al docente");
+            }
+            return idDocente;
+        }
+        return null;
     }
 
-    private void validarExistenciaExamen(Long idExamen) {
-        Boolean existe = jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM academico.examen WHERE id_examen = ?)
-                """, Boolean.class, idExamen);
+    private void validarExistenciaExamen(Long idExamen, Long idDocente) {
+        Boolean existe = idDocente == null
+                ? jdbc.queryForObject("""
+                    SELECT EXISTS (SELECT 1 FROM academico.examen WHERE id_examen = ?)
+                    """, Boolean.class, idExamen)
+                : jdbc.queryForObject("""
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM academico.examen e
+                        JOIN academico.materia m ON m.id_materia = e.id_materia
+                        WHERE e.id_examen = ? AND m.id_docente = ?
+                    )
+                    """, Boolean.class, idExamen, idDocente);
         if (!Boolean.TRUE.equals(existe)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Examen no encontrado");
         }
     }
 
-    private long contarIngresados(Long idExamen, String q, LocalDate fecha) {
+    private long contarIngresados(Filtros filtros) {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(*)
                 FROM academico.ingreso_examen ie
+                JOIN academico.examen e ON e.id_examen = ie.id_examen
                 JOIN seguridad.usuario u ON u.id_usuario = ie.id_estudiante
                 WHERE 1=1
                 """);
         List<Object> parametros = new ArrayList<>();
-        agregarFiltroExamen(sql, parametros, "ie.id_examen", idExamen);
-        agregarFiltroEstudiante(sql, parametros, q, "u");
-        agregarFiltroFecha(sql, parametros, "ie.fecha_hora_ingreso", fecha);
+        agregarFiltroExamen(sql, parametros, "ie.id_examen", filtros.examen());
+        agregarFiltroDocente(sql, parametros, filtros.docente(), "e.id_materia");
+        agregarFiltroEstudiante(sql, parametros, filtros.busqueda(), "u");
+        agregarFiltroFecha(sql, parametros, "ie.fecha_hora_ingreso", filtros.fecha());
         return contar(sql, parametros);
     }
 
-    private long contarPendientes(Long idExamen, String q, LocalDate fecha) {
+    private long contarPendientes(Filtros filtros) {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(DISTINCT (e.id_examen, me.id_estudiante))
                 FROM academico.examen e
@@ -248,27 +273,30 @@ public class ResumenIngresosControlador {
                   )
                 """);
         List<Object> parametros = new ArrayList<>();
-        agregarFiltroExamen(sql, parametros, "e.id_examen", idExamen);
-        agregarFiltroEstudiante(sql, parametros, q, "u");
+        agregarFiltroExamen(sql, parametros, "e.id_examen", filtros.examen());
+        agregarFiltroDocente(sql, parametros, filtros.docente(), "e.id_materia");
+        agregarFiltroEstudiante(sql, parametros, filtros.busqueda(), "u");
         // Un estudiante pendiente no tiene fecha de ingreso: se usa la fecha del examen.
-        if (fecha != null) {
+        if (filtros.fecha() != null) {
             sql.append(" AND e.fecha_examen = ?");
-            parametros.add(Date.valueOf(fecha));
+            parametros.add(Date.valueOf(filtros.fecha()));
         }
         return contar(sql, parametros);
     }
 
-    private long contarRechazados(Long idExamen, String q, LocalDate fecha) {
+    private long contarRechazados(Filtros filtros) {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(*)
                 FROM academico.intento_ingreso_no_autorizado i
+                JOIN academico.examen e ON e.id_examen = i.id_examen
                 LEFT JOIN seguridad.usuario u ON u.id_usuario = i.id_estudiante
                 WHERE 1=1
                 """);
         List<Object> parametros = new ArrayList<>();
-        agregarFiltroExamen(sql, parametros, "i.id_examen", idExamen);
-        if (!q.isBlank()) {
-            String termino = "%" + q.toLowerCase() + "%";
+        agregarFiltroExamen(sql, parametros, "i.id_examen", filtros.examen());
+        agregarFiltroDocente(sql, parametros, filtros.docente(), "e.id_materia");
+        if (!filtros.busqueda().isBlank()) {
+            String termino = "%" + filtros.busqueda().toLowerCase() + "%";
             sql.append("""
                      AND (LOWER(COALESCE(i.identificador_intentado, '')) LIKE ?
                       OR LOWER(COALESCE(u.codigo_sis, '')) LIKE ?
@@ -278,7 +306,7 @@ public class ResumenIngresosControlador {
             parametros.add(termino);
             parametros.add(termino);
         }
-        agregarFiltroFecha(sql, parametros, "i.fecha_hora", fecha);
+        agregarFiltroFecha(sql, parametros, "i.fecha_hora", filtros.fecha());
         return contar(sql, parametros);
     }
 
@@ -287,6 +315,19 @@ public class ResumenIngresosControlador {
         if (idExamen != null) {
             sql.append(" AND ").append(columna).append(" = ?");
             parametros.add(idExamen);
+        }
+    }
+
+    private void agregarFiltroDocente(
+            StringBuilder sql,
+            List<Object> parametros,
+            Long idDocente,
+            String columnaMateria) {
+        if (idDocente != null) {
+            sql.append(" AND ").append(columnaMateria)
+                    .append(" IN (SELECT m.id_materia FROM academico.materia m " +
+                            "WHERE m.id_docente = ?)");
+            parametros.add(idDocente);
         }
     }
 
