@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -23,6 +24,29 @@ public class IdentificacionCodigoControlador {
 
     private static final Pattern FORMATO =
         Pattern.compile("^[0-9]+$");
+
+    private static final String FILTRO_AUXILIAR = """
+        AND (
+            EXISTS (
+                SELECT 1
+                FROM academico.examen_auxiliar ea
+                JOIN academico.examen e
+                    ON e.id_examen = ea.id_examen
+                JOIN academico.materia_estudiante me
+                    ON me.id_materia = e.id_materia
+                WHERE ea.id_usuario = ?
+                  AND me.id_estudiante = u.id_usuario
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM academico.examen e2
+                JOIN academico.materia_estudiante me2
+                    ON me2.id_materia = e2.id_materia
+                WHERE e2.id_auxiliar = ?
+                  AND me2.id_estudiante = u.id_usuario
+            )
+        )
+        """;
 
     private final JdbcTemplate jdbc;
     private final AccesoExamenDocenteServicio accesoDocente;
@@ -52,12 +76,12 @@ public class IdentificacionCodigoControlador {
     public EstudianteIdentificadoCodigo identificar(
             @RequestParam String codigo) {
 
-        accesoDocente.obtenerDocenteAutenticado();
+        Long idUsuario = accesoDocente.obtenerResponsableControlIngreso();
+        boolean esDocente = accesoDocente.esDocenteAutenticado();
 
         String codigoLimpio = validarCodigo(codigo);
 
-        List<EstudianteIdentificadoCodigo> estudiantes =
-                jdbc.query("""
+        String sql = """
                     SELECT
                         u.id_usuario,
                         u.carnet_identidad,
@@ -72,8 +96,19 @@ public class IdentificacionCodigoControlador {
                     WHERE u.codigo_sis = ?
                       AND u.activo = TRUE
                       AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
-                    LIMIT 2
-                    """, (rs, fila) -> {
+                    """
+                + (esDocente ? "" : FILTRO_AUXILIAR)
+                + " LIMIT 2";
+
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(codigoLimpio);
+        if (!esDocente) {
+            parametros.add(idUsuario);
+            parametros.add(idUsuario);
+        }
+
+        List<EstudianteIdentificadoCodigo> estudiantes =
+                jdbc.query(sql, (rs, fila) -> {
 
                     String foto =
                             rs.getString("foto_perfil");
@@ -87,7 +122,7 @@ public class IdentificacionCodigoControlador {
                             foto != null && !foto.isBlank()
                     );
 
-                }, codigoLimpio);
+                }, parametros.toArray());
 
         if (estudiantes.isEmpty()) {
             throw new ResponseStatusException(
@@ -112,7 +147,8 @@ public class IdentificacionCodigoControlador {
             @PathVariable Long idEstudiante,
             @RequestParam String codigo) {
 
-        accesoDocente.obtenerDocenteAutenticado();
+        Long idUsuario = accesoDocente.obtenerResponsableControlIngreso();
+        boolean esDocente = accesoDocente.esDocenteAutenticado();
 
         String codigoLimpio = validarCodigo(codigo);
 
@@ -123,7 +159,7 @@ public class IdentificacionCodigoControlador {
             );
         }
 
-        Boolean coincide = jdbc.queryForObject("""
+        String sql = """
                 SELECT EXISTS (
                     SELECT 1
                     FROM seguridad.usuario u
@@ -133,11 +169,22 @@ public class IdentificacionCodigoControlador {
                       AND u.codigo_sis = ?
                       AND u.activo = TRUE
                       AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
-                )
-                """,
+                    """
+                + (esDocente ? "" : FILTRO_AUXILIAR)
+                + "\n)";
+
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(idEstudiante);
+        parametros.add(codigoLimpio);
+        if (!esDocente) {
+            parametros.add(idUsuario);
+            parametros.add(idUsuario);
+        }
+
+        Boolean coincide = jdbc.queryForObject(
+                sql,
                 Boolean.class,
-                idEstudiante,
-                codigoLimpio
+                parametros.toArray()
         );
 
         if (!Boolean.TRUE.equals(coincide)) {

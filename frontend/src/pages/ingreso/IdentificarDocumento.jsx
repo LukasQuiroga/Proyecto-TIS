@@ -22,6 +22,8 @@ function IdentificarDocumento() {
   const navigate = useNavigate();
   const { usuario } = useAuth();
   const esDocente = usuario?.nombreRol?.trim().toUpperCase() === "DOCENTE";
+  const esAuxiliarIngreso =
+    usuario?.permisos?.includes("CONTROL_INGRESO_AUXILIAR") ?? false;
 
   const [documento, setDocumento] = useState("");
   const [identificado, setIdentificado] = useState(null);
@@ -241,7 +243,7 @@ function IdentificarDocumento() {
               {buscando ? "Buscando..." : "Buscar estudiante"}
             </button>
 
-            {esDocente && (
+            {(esDocente || esAuxiliarIngreso) && (
               <button
                 type="button"
                 className="identificacion-boton identificacion-secundario"
