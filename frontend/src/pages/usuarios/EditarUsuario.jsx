@@ -6,7 +6,6 @@ import {
   obtenerUsuario,
   modificarUsuario,
 } from "../../services/usuarioService";
-import { obtenerRoles } from "../../services/rolService";
 import { obtenerFacultades } from "../../services/facultadService";
 
 function EditarUsuario() {
@@ -16,7 +15,6 @@ function EditarUsuario() {
   const [usuario, setUsuario] = useState(null);
   const [usuarioOriginal, setUsuarioOriginal] = useState(null);
 
-  const [roles, setRoles] = useState([]);
   const [materiasDisponibles, setMateriasDisponibles] = useState([]);
 
   const [facultades, setFacultades] = useState([]);
@@ -36,10 +34,9 @@ function EditarUsuario() {
       try {
         setError("");
 
-        const [usuarioRespuesta, rolesRespuesta, materiasRespuesta, facultadesRespuesta] =
+        const [usuarioRespuesta, materiasRespuesta, facultadesRespuesta] =
           await Promise.all([
             obtenerUsuario(id),
-            obtenerRoles(),
             obtenerMaterias(),
             obtenerFacultades(),
           ]);
@@ -53,6 +50,7 @@ function EditarUsuario() {
                correo: datos.correo || "",
                codigoSis: datos.codigoSis || "",
                idRol: datos.idRol || "",
+                nombreRol: datos.nombreRol || "Sin rol",
                activo: datos.activo ?? true,
         };
 
@@ -61,8 +59,6 @@ function EditarUsuario() {
              setUsuarioOriginal({
                ...usuarioCargado
         });
-
-        setRoles(rolesRespuesta.data || []);
 
         setMateriasDisponibles(materiasRespuesta.data || []);
 
@@ -105,8 +101,7 @@ function EditarUsuario() {
     cargarDatos();
   }, [id]);
 
-  const rolActual = roles.find((rol) => Number(rol.idRol) === Number(usuario?.idRol));
-  const nombreRolNormalizado = String(rolActual?.nombreRol || "")
+  const nombreRolNormalizado = String(usuario?.nombreRol || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -433,8 +428,7 @@ function EditarUsuario() {
                 <label>Rol</label>
 
                 <div className="editar-solo-lectura">
-                  {roles.find((rol) => rol.idRol === Number(usuario.idRol))
-                    ?.nombreRol || "Sin rol"}
+                  {usuario.nombreRol || "Sin rol"}
                 </div>
               </div>
 

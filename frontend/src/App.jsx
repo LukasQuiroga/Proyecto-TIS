@@ -264,7 +264,7 @@ function App() {
             <Route
               path="/usuarios"
               element={
-                <ProtectedPermission permiso="GESTIONAR_USUARIOS">
+                <ProtectedPermission permiso="CONSULTAR_USUARIOS">
                   <Usuarios />
                 </ProtectedPermission>
               }
@@ -273,7 +273,7 @@ function App() {
             <Route
               path="/usuarios/:id"
               element={
-                <ProtectedPermission permiso="GESTIONAR_USUARIOS">
+                <ProtectedPermission permiso="CONSULTAR_USUARIOS">
                   <VerUsuario />
                 </ProtectedPermission>
               }
@@ -282,7 +282,7 @@ function App() {
             <Route
               path="/usuarios/:id/editar"
               element={
-                <ProtectedPermission permiso="GESTIONAR_USUARIOS">
+                <ProtectedPermission permiso="EDITAR_USUARIOS">
                   <EditarUsuario />
                 </ProtectedPermission>
               }
