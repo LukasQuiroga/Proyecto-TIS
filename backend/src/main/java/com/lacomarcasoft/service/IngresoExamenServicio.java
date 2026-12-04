@@ -80,17 +80,7 @@ public class IngresoExamenServicio {
             );
         }
 
-        Long idDocenteAutenticado =
-            accesoExamenDocente.obtenerDocenteAutenticado();
-
-        if (!idDocenteAutenticado.equals(idResponsable)) {
-            throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "El responsable no coincide con el docente autenticado"
-            );
-        }
-
-        accesoExamenDocente.verificarExamenActual(idExamen);
+        accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
         validarExistencia(idExamen, idEstudiante);
 
         if (!usuarios.existsById(idResponsable)) {
@@ -171,16 +161,7 @@ public class IngresoExamenServicio {
                 "Debe iniciar sesion"
             );
         }
-        Long idDocenteAutenticado =
-            accesoExamenDocente.obtenerDocenteAutenticado();
-
-        if (!idDocenteAutenticado.equals(idResponsable)) {
-            throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "El responsable no coincide con el docente autenticado"
-            );
-        }
-        accesoExamenDocente.verificarExamenActual(idExamen);
+        accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
 
         validarExistencia(idExamen, idEstudiante);
 

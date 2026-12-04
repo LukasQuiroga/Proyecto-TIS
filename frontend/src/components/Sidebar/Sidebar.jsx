@@ -56,10 +56,12 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
     Boolean(rolActual) && !rolesPredefinidos.includes(rolActual);
 
   const puedeConsultarIngresos = tienePermiso("GENERAR_REPORTES");
+  const esAuxiliarIngreso = tienePermiso("CONTROL_INGRESO_AUXILIAR");
   const puedeIdentificarDocumento =
     (["DOCENTE", "AUXILIAR", "PERSONAL DE INGRESO"].includes(rolActual) ||
+      (rolActual === "ESTUDIANTE" && esAuxiliarIngreso) ||
       esRolPersonalizado) &&
-    tienePermiso("CONTROL_INGRESO");
+    (tienePermiso("CONTROL_INGRESO") || esAuxiliarIngreso);
   return (
     <aside className={sidebarAbierto ? "sidebar abierto" : "sidebar cerrado"}>
       <button

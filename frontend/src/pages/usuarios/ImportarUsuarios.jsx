@@ -16,7 +16,6 @@ import {
     FiDownload,
     FiSearch,
     FiDatabase,
-    FiLock,
     FiUsers,
     FiCheckCircle,
     FiXCircle,
@@ -73,7 +72,6 @@ const FILAS_INVALIDAS = [4, 17, 33, 52, 88];
 const ROL_POR_INDEX = (i) => {
     if (i % 91 === 0) return "Administrador";
     if (i % 37 === 0) return "Docente";
-    if (i % 53 === 0) return "Personal de ingreso";
     return "Estudiante";
 };
 
@@ -88,7 +86,7 @@ const normalizarRol = (rol) =>
     normalizar(rol).replace(/\s/g, "");
 
 const usaCorreoInstitucional = (rol) =>
-    ["estudiante", "personaldeingreso"].includes(
+    ["estudiante"].includes(
         normalizarRol(rol)
     );
 
@@ -199,11 +197,11 @@ const DATOS_EJEMPLO = [
 const COLUMNAS_ARCHIVO = [
     "Nombres",
     "Apellidos",
-    "Correo electrónico (opcional para estudiantes y personal de ingreso)",
+    "Correo electrónico (opcional para estudiantes)",
     "Rol (Estudiante por defecto)",
     "Estado",
-    "Código universitario (estudiantes y personal de ingreso)",
-    "Carreras (estudiantes y personal de ingreso)"
+    "Código universitario (estudiantes)",
+    "Carreras (Estudiantes)"
 ];
 
 
@@ -548,7 +546,7 @@ const indicesPosicionales = () => {
 };
 
 
-const validarFilaLocal = (fila, esAdministrador) => {
+const validarFilaLocal = (fila) => {
 
     const errores = [
         ...(fila.erroresLocales || [])
@@ -571,12 +569,7 @@ const validarFilaLocal = (fila, esAdministrador) => {
     }
 
     const rol = (fila.rol || "").trim() || "Estudiante";
-    const rolNormalizado = normalizarRol(rol);
     const codigoSis = (fila.codigoSis || "").trim();
-
-    if (["personaldeingreso"].includes(rolNormalizado) && !esAdministrador) {
-        errores.push("Solo un administrador puede asignar el rol auxiliar");
-    }
 
     if (usaCorreoInstitucional(rol)) {
         if (!codigoSis) {
@@ -609,8 +602,7 @@ const validarFilaLocal = (fila, esAdministrador) => {
 
 const combinarValidaciones = (
     filasRespuesta,
-    filasEnviadas,
-    esAdministrador
+    filasEnviadas
 ) => {
 
     const erroresPorFila =
@@ -618,7 +610,7 @@ const combinarValidaciones = (
             filasEnviadas.map(
                 fila => [
                     fila.fila,
-                    validarFilaLocal(fila, esAdministrador)
+                    validarFilaLocal(fila)
                 ]
             )
         );
@@ -874,7 +866,6 @@ function ImportarUsuarios(){
     const navigate = useNavigate();
 
     const { usuario } = useAuth();
-    const esAdministrador = normalizarRol(usuario?.nombreRol) === "administrador";
 
     const inputArchivo = useRef(null);
 
@@ -1069,8 +1060,7 @@ function ImportarUsuarios(){
             const filasCombinadas =
                 combinarValidaciones(
                     respuesta.data.filas,
-                    filasParseadas,
-                    esAdministrador
+                    filasParseadas
                 );
 
             setArchivo(archivoSeleccionado);
@@ -1135,7 +1125,7 @@ function ImportarUsuarios(){
         const filasImportables =
                 filasCsv.filter(
                     fila =>
-                        validarFilaLocal(fila, esAdministrador).length === 0
+                        validarFilaLocal(fila).length === 0
                 );
 
 
@@ -1458,11 +1448,12 @@ function ImportarUsuarios(){
                     <div className="import-formato-aviso">
 
                         La plantilla utiliza las columnas indicadas a continuación.
-                        Para estudiantes y personal de ingreso, el correo institucional
-                        se genera automáticamente a partir del código universitario.
+                        Para estudiantes, el correo institucional se genera
+                        automáticamente a partir del código universitario.
                         Si el rol está vacío, se asigna Estudiante.
                         Para docentes y otros roles, ingrese el correo manualmente.
-                        Solo un administrador puede asignar personal de ingreso.
+                        La columna Estado se rellena automáticamente, por lo que
+                        puede estar vacía.
 
                     </div>
 
@@ -1721,19 +1712,6 @@ function ImportarUsuarios(){
                             <option>No</option>
 
                         </select>
-
-                    </div>
-
-
-                    <div className="import-aviso">
-
-                        <FiLock />
-
-                        <span>
-                            Se generará una contraseña temporal para cada
-                            usuario, la cual deberá ser cambiada en su
-                            primer inicio de sesión.
-                        </span>
 
                     </div>
 
