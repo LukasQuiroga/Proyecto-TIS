@@ -12,29 +12,13 @@ const ROLES_SISTEMA = new Set([
   "ESTUDIANTE",
 ]);
 
-const PERMISOS_DOCENTE = [
-  "GESTIONAR_USUARIOS",
-  "GESTIONAR_MATERIAS",
-  "GESTIONAR_EXAMENES",
-  "GESTIONAR_HABILITACIONES",
-  "CONTROL_INGRESO",
-];
-
-const PERMISOS_CONTROL_INGRESO = ["CONTROL_INGRESO"];
-const accesosFijosEstudiante = [
-  "Inscripción QR",
-  "Mis materias",
-  "Mis exámenes",
-];
-
 function RolesPermisos() {
 
     const [roles, setRoles] = useState([]);
     const [rolSeleccionado, setRolSeleccionado] = useState(null);
     const nombreRol = rolSeleccionado?.nombre?.trim().toUpperCase();
     const esAdministrador = nombreRol === "ADMINISTRADOR";
-    const esEstudiante = nombreRol === "ESTUDIANTE";
-    const permisosFijos = esAdministrador || esEstudiante;
+    const permisosFijos = esAdministrador;
     const [permisos, setPermisos] = useState([]);
     const [permisosSeleccionados, setPermisosSeleccionados] = useState([]);
     const permisosPermitidos = permisos.filter((permiso) => {
@@ -44,20 +28,6 @@ function RolesPermisos() {
 
         if (esAdministrador) {
             return permiso.nombrePermiso !== "GESTIONAR_EXAMENES";
-        }
-
-        if (esEstudiante) {
-            return false;
-        }
-
-        if (nombreRol === "DOCENTE") {
-            return PERMISOS_DOCENTE.includes(permiso.nombrePermiso);
-        }
-
-        if (
-            nombreRol === "PERSONAL DE INGRESO"
-        ) {
-            return PERMISOS_CONTROL_INGRESO.includes(permiso.nombrePermiso);
         }
 
         return true;
@@ -243,13 +213,6 @@ function RolesPermisos() {
     };
 
     const guardarPermisos = async () => {
-        if (permisosSeleccionados.length === 0) {
-            setMensajeError(
-                "Debe asignar al menos un permiso al rol."
-            );
-            setMostrarError(true);
-            return;
-        }
         try {
             setGuardandoPermisos(true);
             await actualizarPermisosRol(
@@ -516,22 +479,6 @@ function RolesPermisos() {
                     )}
         
                     <div className="lista-permisos">
-                        {esEstudiante && (
-                            <div className="permisos-bloque-fijo">
-                                <div className="permisos-lista">
-                                    {accesosFijosEstudiante.map((acceso) => (
-                                    <label key={acceso} className="permiso-item permiso-item-fijo">
-                                        <input type="checkbox" checked disabled />
-                                        <span>{acceso}</span>
-                                    </label>
-                                    ))}
-                                </div>
-
-                                <p className="permisos-nota-fija">
-                                    Estos accesos son fijos y no se pueden modificar.
-                                </p>
-                                </div>
-                        )}
                         {
                             rolSeleccionado ? (
 

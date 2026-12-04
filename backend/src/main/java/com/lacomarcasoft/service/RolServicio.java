@@ -19,17 +19,6 @@ import java.util.List;
 
 @Service
 public class RolServicio {
-        private static final Set<String> PERMISOS_DOCENTE = Set.of(
-                "GESTIONAR_USUARIOS",
-                "GESTIONAR_MATERIAS",
-                "GESTIONAR_EXAMENES",
-                "GESTIONAR_HABILITACIONES",
-                "CONTROL_INGRESO"
-        );
-
-        private static final Set<String> PERMISOS_CONTROL_INGRESO = Set.of(
-                "CONTROL_INGRESO"
-        );       
     private final RolRepositorio rolRepositorio;
     private final PermisoRepositorio permisoRepositorio;
     private final UsuarioRepositorio usuarioRepositorio;
@@ -188,15 +177,9 @@ public class RolServicio {
                 );
         }
 
-        if ("ESTUDIANTE".equals(nombreRol)) {
+        if (idsPermisos == null) {
                 throw new IllegalArgumentException(
-                        "Los accesos del rol ESTUDIANTE son fijos."
-                );
-        }
-
-        if (idsPermisos == null || idsPermisos.isEmpty()) {
-                throw new IllegalArgumentException(
-                        "Debe asignar al menos un permiso al rol."
+                        "La lista de permisos es obligatoria."
                 );
         }
 
@@ -216,25 +199,6 @@ public class RolServicio {
                 throw new IllegalArgumentException(
                         "Uno o más permisos no existen."
                 );
-        }
-
-        Set<String> permitidos = switch (nombreRol) {
-                case "DOCENTE" -> PERMISOS_DOCENTE;
-                case "PERSONAL DE INGRESO" -> PERMISOS_CONTROL_INGRESO;
-                default -> null;
-        };
-
-        if (permitidos != null) {
-                boolean tienePermisoNoPermitido = permisos.stream()
-                        .anyMatch(permiso ->
-                                !permitidos.contains(permiso.getNombrePermiso())
-                        );
-
-                if (tienePermisoNoPermitido) {
-                throw new IllegalArgumentException(
-                        "El rol no puede recibir uno o más de los permisos seleccionados."
-                );
-                }
         }
 
         rol.setPermisos(permisos);
