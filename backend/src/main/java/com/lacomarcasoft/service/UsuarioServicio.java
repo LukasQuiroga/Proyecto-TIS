@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import org.springframework.stereotype.Service;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.text.Normalizer;
 import java.time.LocalDateTime;
@@ -57,19 +58,22 @@ public class UsuarioServicio {
     private final MateriaRepositorio materiaRepositorio;
     private final MateriaEstudianteRepositorio materiaEstudianteRepositorio;
     private final CarreraRepositorio carreraRepositorio;
+    private final PasswordEncoder passwordEncoder;
 
     public UsuarioServicio(
             UsuarioRepositorio usuarioRepositorio,
             RolRepositorio rolRepositorio,
             MateriaRepositorio materiaRepositorio,
             MateriaEstudianteRepositorio materiaEstudianteRepositorio,
-            CarreraRepositorio carreraRepositorio
-    ){
+            CarreraRepositorio carreraRepositorio,
+            PasswordEncoder passwordEncoder
+            ){
         this.usuarioRepositorio = usuarioRepositorio;
         this.rolRepositorio = rolRepositorio;
         this.materiaRepositorio = materiaRepositorio;
         this.materiaEstudianteRepositorio = materiaEstudianteRepositorio;
         this.carreraRepositorio = carreraRepositorio;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -329,9 +333,6 @@ public class UsuarioServicio {
         Map<String,Integer> correosVistos =
                 new HashMap<>();
 
-        Map<String,Integer> documentosVistos =
-                new HashMap<>();
-
         Map<String,Integer> codigosVistos =
                 new HashMap<>();
 
@@ -340,11 +341,6 @@ public class UsuarioServicio {
 
             List<String> observaciones =
                     new ArrayList<>();
-
-            String documento =
-                    limpiar(
-                            fila.documento()
-                    );
 
             String nombres =
                     limpiar(
@@ -389,20 +385,6 @@ public class UsuarioServicio {
                     separarCarreras(
                             carrerasTexto
                     );
-
-            if(documento.isBlank()){
-
-                observaciones.add(
-                        "El documento de identidad es obligatorio"
-                );
-
-            } else if(!soloDigitos(documento)){
-
-                observaciones.add(
-                        "Documento inválido"
-                );
-
-            }
 
             if(nombres.isBlank()){
 
@@ -512,17 +494,6 @@ public class UsuarioServicio {
 
             }
 
-            if(!documento.isBlank()
-                    && usuarioRepositorio
-                            .findByCarnetIdentidad(documento)
-                            .isPresent()){
-
-                observaciones.add(
-                        "El documento de identidad ya está registrado"
-                );
-
-            }
-
             if(!correo.isBlank()
                     && usuarioRepositorio
                             .findByCorreo(correo)
@@ -541,14 +512,6 @@ public class UsuarioServicio {
 
                 observaciones.add(
                         "El código SIS ya está registrado"
-                );
-
-            }
-
-            if(marcarVisto(documentosVistos, documento)){
-
-                observaciones.add(
-                        "El documento se repite en el archivo"
                 );
 
             }
@@ -579,11 +542,15 @@ public class UsuarioServicio {
 
                     usuario.setApellido(apellidos);
 
-                    usuario.setCarnetIdentidad(documento);
+                    usuario.setCarnetIdentidad(null);
 
                     usuario.setCorreo(correo);
 
-                    usuario.setContrasena(documento);
+                    usuario.setContrasena(
+                            passwordEncoder.encode(
+                                    java.util.UUID.randomUUID().toString()
+                            )
+                    );
 
                     if(esEstudiante){
 
@@ -614,7 +581,6 @@ public class UsuarioServicio {
                     filas.add(
                             new FilaImportacionRespuesta(
                                     fila.fila(),
-                                    documento,
                                     nombres,
                                     apellidos,
                                     correo,
@@ -635,7 +601,6 @@ public class UsuarioServicio {
                     filas.add(
                             nuevaFila(
                                     fila.fila(),
-                                    documento,
                                     nombres,
                                     apellidos,
                                     correo,
@@ -653,7 +618,6 @@ public class UsuarioServicio {
                 filas.add(
                         nuevaFila(
                                 fila.fila(),
-                                documento,
                                 nombres,
                                 apellidos,
                                 correo,
@@ -674,7 +638,6 @@ public class UsuarioServicio {
 
     private FilaImportacionRespuesta nuevaFila(
             int fila,
-            String documento,
             String nombres,
             String apellidos,
             String correo,
@@ -686,7 +649,6 @@ public class UsuarioServicio {
 
         return new FilaImportacionRespuesta(
                 fila,
-                documento,
                 nombres,
                 apellidos,
                 correo,

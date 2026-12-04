@@ -117,12 +117,6 @@ public class RecuperacionContrasenaServicio {
                 );
 
 
-        System.out.println(
-                "CODIGO DE RECUPERACION: "
-                + codigo
-        );
-
-
         LocalDateTime ahora =
                 LocalDateTime.now();
 
