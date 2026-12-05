@@ -1,6 +1,7 @@
 package com.lacomarcasoft.service;
 
 import com.lacomarcasoft.dto.response.ValidacionHabilitacionRespuesta;
+import com.lacomarcasoft.modelo.Usuario;
 import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.UsuarioRepositorio;
 import org.springframework.http.HttpStatus;
@@ -73,12 +74,11 @@ private ValidacionHabilitacionRespuesta consultarEstado(
             );
         }
 
-        if (!usuarios.existsById(idEstudiante)) {
-            throw new ResponseStatusException(
+        Usuario estudiante = usuarios.findById(idEstudiante)
+            .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "Estudiante no encontrado"
-            );
-        }
+            ));
 
         List<ValidacionHabilitacionRespuesta> resultados = jdbc.query("""
             SELECT
@@ -155,6 +155,37 @@ private ValidacionHabilitacionRespuesta consultarEstado(
             );
         }
 
-        return resultados.get(0);
+        ValidacionHabilitacionRespuesta base = resultados.get(0);
+        String motivoDocumentacion = motivoDocumentacionFaltante(estudiante);
+
+        if (motivoDocumentacion != null && base.puedeContinuar()) {
+            return new ValidacionHabilitacionRespuesta(
+                idExamen,
+                idEstudiante,
+                "INHABILITADO",
+                false,
+                "Documentación incompleta",
+                motivoDocumentacion,
+                "Estudiante inhabilitado para este examen"
+            );
+        }
+
+        return base;
+    }
+
+    private String motivoDocumentacionFaltante(Usuario estudiante) {
+        boolean faltaFoto = estudiante.getFotoPerfil() == null || estudiante.getFotoPerfil().isBlank();
+        boolean faltaCi = estudiante.getCarnetIdentidad() == null || estudiante.getCarnetIdentidad().isBlank();
+
+        if (faltaFoto && faltaCi) {
+            return "El estudiante no tiene fotografía ni carnet de identidad registrado.";
+        }
+        if (faltaFoto) {
+            return "El estudiante no tiene fotografía registrada.";
+        }
+        if (faltaCi) {
+            return "El estudiante no tiene carnet de identidad registrado.";
+        }
+        return null;
     }
 }
