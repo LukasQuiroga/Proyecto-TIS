@@ -119,10 +119,11 @@ public class ExamenServicio {
 
         validarCupoParcial(materia, solicitud, null);
 
-        validarHorarioGlobal(
+        validarHorarioSemestre(
                 solicitud.fechaExamen(),
                 solicitud.horaInicio(),
                 solicitud.horaFin(),
+                materia.getAsignatura().getSemestre(),
                 null
         );
 
@@ -264,12 +265,13 @@ public class ExamenServicio {
                         || !Objects.equals(finAnterior, solicitud.horaFin());
 
         if (horarioModificado) {
-        validarHorarioGlobal(
-                solicitud.fechaExamen(),
-                solicitud.horaInicio(),
-                solicitud.horaFin(),
-                id
-        );
+                validarHorarioSemestre(
+                        solicitud.fechaExamen(),
+                        solicitud.horaInicio(),
+                        solicitud.horaFin(),
+                        materia.getAsignatura().getSemestre(),
+                        id
+                );
         }
 
         aplicar(examen, solicitud, codigo, materia);
@@ -365,12 +367,13 @@ public ExamenRespuesta configurar(
                         || !Objects.equals(finAnterior, horaFin);
 
         if (horarioModificado) {
-        validarHorarioGlobal(
-                solicitud.fechaExamen(),
-                solicitud.horaInicio(),
-                horaFin,
-                id
-        );
+                validarHorarioSemestre(
+                        solicitud.fechaExamen(),
+                        solicitud.horaInicio(),
+                        horaFin,
+                        examen.getMateria().getAsignatura().getSemestre(),
+                        id
+                );
         }
 
         examen.setFechaExamen(solicitud.fechaExamen());
@@ -572,13 +575,40 @@ public ExamenRespuesta configurar(
     @Transactional(readOnly = true)
         public List<HorarioDisponibleRespuesta> obtenerHorariosDisponibles(
                 LocalDate fecha,
-                Long idExamen
+                Long idMateria,
+                Long idExamen,
+                Long idDocente
         ) {
         if (fecha == null) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Debe seleccionar una fecha"
                 );
+        }
+
+        if (idMateria == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Debe seleccionar una asignatura"
+                );
+        }
+
+        Materia materia = obtenerMateria(idMateria);
+        validarPropiedadMateria(materia, idDocente);
+
+        if (idExamen != null) {
+                Examen examenActual = examenRepositorio.obtenerDetalle(idExamen)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Examen no encontrado"
+                        ));
+
+                if (!idMateria.equals(examenActual.getMateria().getIdMateria())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El examen no pertenece a la asignatura seleccionada"
+                );
+                }
         }
 
         LocalDateTime ahora = LocalDateTime.now(
@@ -589,8 +619,14 @@ public ExamenRespuesta configurar(
                 return List.of();
         }
 
+        Short semestre = materia.getAsignatura().getSemestre();
+
         List<Examen> examenesExistentes =
-                examenRepositorio.listarHorariosPorFecha(fecha, idExamen);
+                examenRepositorio.listarHorariosPorFechaYSemestre(
+                        fecha,
+                        semestre,
+                        idExamen
+                );
 
         return obtenerIniciosHorarios().stream()
                 .filter(inicio ->
@@ -631,36 +667,41 @@ public ExamenRespuesta configurar(
         .getSingleResult();
         }
 
-        private void validarHorarioGlobal(
+        private void validarHorarioSemestre(
                 LocalDate fecha,
                 LocalTime inicio,
                 LocalTime fin,
+                Short semestre,
                 Long idExamen
         ) {
-        if (!obtenerIniciosHorarios().contains(inicio)
-                || !inicio.plusMinutes(90).equals(fin)) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Debe seleccionar un bloque horario válido de 90 minutos"
+                if (!obtenerIniciosHorarios().contains(inicio)
+                        || !inicio.plusMinutes(90).equals(fin)) {
+                        throw new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Debe seleccionar un bloque horario válido de 90 minutos"
+                        );
+                }
+
+                bloquearFecha(fecha);
+
+                List<Examen> existentes =
+                        examenRepositorio.listarHorariosPorFechaYSemestre(
+                                fecha,
+                                semestre,
+                                idExamen
+                        );
+
+                boolean ocupado = existentes.stream().anyMatch(examen ->
+                        examen.getHoraInicio().isBefore(fin)
+                                && examen.getHoraFin().isAfter(inicio)
                 );
-        }
 
-        bloquearFecha(fecha);
-
-        List<Examen> existentes =
-                examenRepositorio.listarHorariosPorFecha(fecha, idExamen);
-
-        boolean ocupado = existentes.stream().anyMatch(examen ->
-                examen.getHoraInicio().isBefore(fin)
-                        && examen.getHoraFin().isAfter(inicio)
-        );
-
-        if (ocupado) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "El horario seleccionado ya está ocupado para esta fecha"
-                );
-        }
+                if (ocupado) {
+                        throw new ResponseStatusException(
+                                HttpStatus.CONFLICT,
+                                "El horario seleccionado ya está ocupado por otra materia del mismo semestre"
+                        );
+                }
         }
 
     private void validarProgramacion(

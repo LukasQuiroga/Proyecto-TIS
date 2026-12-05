@@ -148,15 +148,20 @@ public class ExamenControlador {
                 @RequestParam("fecha")
                 @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                 LocalDate fecha,
+                @RequestParam("idMateria")
+                Long idMateria,
                 @RequestParam(value = "idExamen", required = false)
-                Long idExamen
+                Long idExamen,
+                Authentication authentication
         ) {
-        return ResponseEntity.ok(
-                examenServicio.obtenerHorariosDisponibles(
-                        fecha,
-                        idExamen
-                )
-        );
+                return ResponseEntity.ok(
+                        examenServicio.obtenerHorariosDisponibles(
+                                fecha,
+                                idMateria,
+                                idExamen,
+                                idDocenteEscritura(authentication)
+                        )
+                );
         }
 
     @GetMapping("/{id}")

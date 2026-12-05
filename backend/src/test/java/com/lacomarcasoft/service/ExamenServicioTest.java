@@ -4,6 +4,7 @@ package com.lacomarcasoft.service;
 import com.lacomarcasoft.dto.request.ConfigurarExamenSolicitud;
 import com.lacomarcasoft.dto.request.RegistrarExamenSolicitud;
 import com.lacomarcasoft.dto.response.ExamenRespuesta;
+import com.lacomarcasoft.modelo.Asignatura;
 import com.lacomarcasoft.modelo.Examen;
 import com.lacomarcasoft.modelo.Materia;
 import com.lacomarcasoft.modelo.Usuario;
@@ -106,8 +107,9 @@ class ExamenServicioTest {
                 entityManager
         );
 
-        when(examenRepositorio.listarHorariosPorFecha(
+        when(examenRepositorio.listarHorariosPorFechaYSemestre(
                 any(LocalDate.class),
+                any(Short.class),
                 nullable(Long.class)
         )).thenReturn(List.of());
     }
@@ -120,6 +122,7 @@ class ExamenServicioTest {
 
         Examen examen = new Examen();
         examen.setIdExamen(10L);
+        examen.setMateria(materiaConSemestre(1L, (short) 1));
 
         when(examenRepositorio.obtenerDetalle(10L))
                 .thenReturn(Optional.of(examen));
@@ -367,6 +370,7 @@ class ExamenServicioTest {
 
         Examen examen = new Examen();
         examen.setIdExamen(5L);
+        examen.setMateria(materiaConSemestre(1L, (short) 1));
         examen.setFechaExamen(fecha.minusDays(1));
         examen.setHoraInicio(LocalTime.of(9, 0));
         examen.setHoraFin(LocalTime.of(11, 0));
@@ -414,6 +418,7 @@ void debeRechazarDuracionDeUnMinuto() {
 
     Examen examen = new Examen();
     examen.setIdExamen(20L);
+    examen.setMateria(materiaConSemestre(1L, (short) 1));
 
     when(examenRepositorio.obtenerDetalle(20L))
             .thenReturn(Optional.of(examen));
@@ -451,6 +456,7 @@ void debeRechazarDuracionFueraDeLosBloquesPermitidos() {
 
     Examen examen = new Examen();
     examen.setIdExamen(21L);
+    examen.setMateria(materiaConSemestre(1L, (short) 1));
 
     when(examenRepositorio.obtenerDetalle(21L))
             .thenReturn(Optional.of(examen));
@@ -653,8 +659,7 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
         LocalDate fecha = LocalDate.now(ZONA_BOLIVIA)
                 .plusDays(5);
 
-        Materia materia = new Materia();
-        materia.setIdMateria(7L);
+        Materia materia = materiaConSemestre(7L, (short) 1);
 
         when(materiaRepositorio.findById(7L))
                 .thenReturn(Optional.of(materia));
@@ -706,8 +711,7 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
         LocalDate fecha = LocalDate.now(ZONA_BOLIVIA)
                 .plusDays(4);
 
-        Materia materiaOriginal = new Materia();
-        materiaOriginal.setIdMateria(7L);
+        Materia materiaOriginal = materiaConSemestre(7L, (short) 1);
 
         Examen examen = new Examen();
         examen.setIdExamen(31L);
@@ -797,8 +801,7 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
         int anioActual = LocalDate.now(ZONA_BOLIVIA).getYear();
         LocalDate fecha = LocalDate.now(ZONA_BOLIVIA).plusDays(2);
 
-        Materia materia = new Materia();
-        materia.setIdMateria(7L);
+        Materia materia = materiaConSemestre(7L, (short) 1);
         materia.setDocente(docente(5L));
 
         when(materiaRepositorio.findById(7L))
@@ -888,8 +891,7 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
         LocalDate fecha = LocalDate.now(ZONA_BOLIVIA)
                 .plusDays(2);
 
-        Materia materia = new Materia();
-        materia.setIdMateria(7L);
+        Materia materia = materiaConSemestre(7L, (short) 1);
 
         when(materiaRepositorio.findById(7L))
                 .thenReturn(Optional.of(materia));
@@ -900,8 +902,9 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
         existente.setHoraInicio(LocalTime.of(6, 45));
         existente.setHoraFin(LocalTime.of(8, 15));
 
-        when(examenRepositorio.listarHorariosPorFecha(
+        when(examenRepositorio.listarHorariosPorFechaYSemestre(
                 eq(fecha),
+                eq((short) 1),
                 isNull()
         )).thenReturn(List.of(existente));
 
@@ -932,6 +935,76 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
 
         verify(examenRepositorio, never())
                 .save(any(Examen.class));
+        }
+
+        @Test
+        void debePermitirHorarioOcupadoPorOtroSemestre() {
+        LocalDate fecha = LocalDate.now(ZONA_BOLIVIA).plusDays(2);
+
+        Materia materia = materiaConSemestre(7L, (short) 2);
+
+        when(materiaRepositorio.findById(7L))
+                .thenReturn(Optional.of(materia));
+
+        Examen existente = new Examen();
+        existente.setIdExamen(99L);
+        existente.setMateria(materiaConSemestre(8L, (short) 1));
+        existente.setFechaExamen(fecha);
+        existente.setHoraInicio(LocalTime.of(6, 45));
+        existente.setHoraFin(LocalTime.of(8, 15));
+
+        when(examenRepositorio.listarHorariosPorFechaYSemestre(
+                eq(fecha),
+                eq((short) 2),
+                isNull()
+        )).thenReturn(List.of());
+
+        when(examenRepositorio.save(any(Examen.class)))
+                .thenAnswer(invocacion -> {
+                        Examen examen = invocacion.getArgument(0);
+                        examen.setIdExamen(100L);
+                        return examen;
+                });
+
+        RegistrarExamenSolicitud solicitud = new RegistrarExamenSolicitud(
+                "FIN-100",
+                "Examen de segundo semestre",
+                7L,
+                "FINAL",
+                "1/" + fecha.getYear(),
+                "ACTIVO",
+                null,
+                fecha,
+                LocalTime.of(6, 45),
+                LocalTime.of(8, 15),
+                List.of(1L)
+        );
+
+        ExamenRespuesta respuesta = examenServicio.registrar(solicitud);
+
+        assertEquals(100L, respuesta.idExamen());
+
+        verify(examenRepositorio).listarHorariosPorFechaYSemestre(
+                fecha,
+                (short) 2,
+                null
+        );
+
+        verify(examenRepositorio).save(any(Examen.class));
+        }
+
+
+        private Materia materiaConSemestre(Long idMateria, short semestre) {
+                Asignatura asignatura = new Asignatura();
+                asignatura.setIdAsignatura(1L);
+                asignatura.setNombreAsignatura("Materia de prueba");
+                asignatura.setSemestre(semestre);
+
+                Materia materia = new Materia();
+                materia.setIdMateria(idMateria);
+                materia.setAsignatura(asignatura);
+
+                return materia;
         }
 
     private Usuario docente(Long idUsuario) {
