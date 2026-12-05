@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.lacomarcasoft.dto.response.HistorialExpulsionRespuesta;
 import java.util.List;
 
@@ -69,6 +71,8 @@ public class ExpulsionServicio {
                 "Examen no encontrado"
             );
         }
+
+        validarPropiedadDocente(idExamen, idResponsable);
 
         if (!usuarios.existsById(idEstudiante)) {
             throw new ResponseStatusException(
@@ -136,6 +140,13 @@ public class ExpulsionServicio {
             );
         }
 
+        Authentication authentication =
+            SecurityContextHolder.getContext().getAuthentication();
+        if (esDocente(authentication)) {
+            Long idDocente = obtenerIdAutenticado(authentication);
+            validarPropiedadDocente(idExamen, idDocente);
+        }
+
         return expulsiones
             .findByExamen_IdExamenOrderByFechaHoraExpulsionDesc(idExamen)
             .stream()
@@ -167,5 +178,29 @@ public class ExpulsionServicio {
                 );
             })
             .toList();
+    }
+
+    private void validarPropiedadDocente(Long idExamen, Long idDocente) {
+        Authentication authentication =
+            SecurityContextHolder.getContext().getAuthentication();
+        if (esDocente(authentication)
+                && (idDocente == null
+                    || !examenes.perteneceADocente(idExamen, idDocente))) {
+            throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Solo puede gestionar expulsiones de exámenes de sus materias"
+            );
+        }
+    }
+
+    private boolean esDocente(Authentication authentication) {
+        return authentication != null
+            && authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                    "ROLE_DOCENTE".equals(authority.getAuthority()));
+    }
+
+    private Long obtenerIdAutenticado(Authentication authentication) {
+        return authentication.getDetails() instanceof Long id ? id : null;
     }
 }

@@ -383,7 +383,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/expulsiones",
                     "/api/expulsiones/**"
-                ).hasRole("ADMINISTRADOR")
+                ).hasRole("DOCENTE")
 
                 .anyRequest().authenticated()
             )

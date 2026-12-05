@@ -193,7 +193,7 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
               </Opcion>
             )}
 
-            {rolActual === "ADMINISTRADOR" && (
+            {rolActual === "DOCENTE" && (
               <Opcion to="/expulsiones" icono={<FiAlertTriangle />}>
                 Registrar expulsiones
               </Opcion>

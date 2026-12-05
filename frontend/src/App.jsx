@@ -185,14 +185,14 @@ function AccesoControlIngreso({ children }) {
   return children;
 }
 
-function AccesoSoloAdministradorExpulsiones({ children }) {
+function AccesoSoloDocenteExpulsiones({ children }) {
   const { usuario } = useAuth();
 
   if (!usuario) {
     return <Navigate to="/?iniciar-sesion=1" replace />;
   }
 
-  if (usuario.nombreRol?.trim().toUpperCase() !== "ADMINISTRADOR") {
+  if (usuario.nombreRol?.trim().toUpperCase() !== "DOCENTE") {
     return <AccesoDenegado />;
   }
 
@@ -501,9 +501,9 @@ function App() {
             <Route
               path="/expulsiones"
               element={
-                <AccesoSoloAdministradorExpulsiones>
+                <AccesoSoloDocenteExpulsiones>
                   <Expulsiones />
-                </AccesoSoloAdministradorExpulsiones>
+                </AccesoSoloDocenteExpulsiones>
               }
             />
 
