@@ -375,7 +375,7 @@ function ModalInicioSesion({ abierto, onCerrar }) {
                 ) : (
                     <>
                         <h1 id="modal-login-titulo">
-                            Acceso al sistema
+                            Bienvenido a ExamPass
                         </h1>
 
                         <p className="modal-login-description">
