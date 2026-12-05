@@ -55,11 +55,16 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
   const esRolPersonalizado =
     Boolean(rolActual) && !rolesPredefinidos.includes(rolActual);
 
-  const puedeConsultarIngresos = tienePermiso("GENERAR_REPORTES");
+  // Estas dos consultas también están disponibles para docentes, sin darles
+  // acceso al resto de reportes.
+  const puedeConsultarIngresos =
+    rolActual === "DOCENTE" || tienePermiso("GENERAR_REPORTES");
+  const esAuxiliarIngreso = tienePermiso("CONTROL_INGRESO_AUXILIAR");
   const puedeIdentificarDocumento =
     (["DOCENTE", "AUXILIAR", "PERSONAL DE INGRESO"].includes(rolActual) ||
+      (rolActual === "ESTUDIANTE" && esAuxiliarIngreso) ||
       esRolPersonalizado) &&
-    tienePermiso("CONTROL_INGRESO");
+    (tienePermiso("CONTROL_INGRESO") || esAuxiliarIngreso);
   return (
     <aside className={sidebarAbierto ? "sidebar abierto" : "sidebar cerrado"}>
       <button
@@ -85,7 +90,7 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
               Inicio
             </Opcion>
 
-            {(tienePermiso("GESTIONAR_USUARIOS") ||
+            {(tienePermiso("CONSULTAR_USUARIOS") ||
               tienePermiso("IMPORTAR_USUARIOS") ||
               tienePermiso("GESTIONAR_ROLES") ||
               tienePermiso("REGISTRAR_USUARIOS")) && (
@@ -105,7 +110,7 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
                 </button>
                 {usuariosAbierto && (
                   <div className="sidebar-submenu">
-                    {tienePermiso("GESTIONAR_USUARIOS") && (
+                    {tienePermiso("CONSULTAR_USUARIOS") && (
                       <NavLink
                         to="/usuarios"
                         end

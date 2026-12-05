@@ -1,6 +1,7 @@
 package com.lacomarcasoft.security;
 
 import com.lacomarcasoft.modelo.Usuario;
+import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.UsuarioRepositorio;
 import com.lacomarcasoft.service.TokenSesionService;
 import com.lacomarcasoft.service.PlazoFotoPerfilServicio;
@@ -27,17 +28,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final TokenSesionService tokenSesionService;
     private final UsuarioRepositorio usuarioRepositorio;
+    private final ExamenRepositorio examenRepositorio;
     private final PlazoFotoPerfilServicio plazoFotoPerfilServicio;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             TokenSesionService tokenSesionService,
             UsuarioRepositorio usuarioRepositorio,
+            ExamenRepositorio examenRepositorio,
             PlazoFotoPerfilServicio plazoFotoPerfilServicio
     ) {
         this.jwtService = jwtService;
         this.tokenSesionService = tokenSesionService;
         this.usuarioRepositorio = usuarioRepositorio;
+        this.examenRepositorio = examenRepositorio;
         this.plazoFotoPerfilServicio = plazoFotoPerfilServicio;
     }
 
@@ -135,6 +139,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         );
                     }
                 });
+            }
+
+            if (examenRepositorio.existeAuxiliar(usuario.getIdUsuario())) {
+                autoridades.add(
+                        new SimpleGrantedAuthority(
+                                "CONTROL_INGRESO_AUXILIAR"
+                        )
+                );
             }
 
             UsernamePasswordAuthenticationToken autenticacion =

@@ -13,6 +13,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.lacomarcasoft.service.ReporteAsistenciaExcelServicio;
+import com.lacomarcasoft.service.ReporteAsistenciaPdfServicio;
+import com.lacomarcasoft.service.ReporteAusentesExcelServicio;
+import com.lacomarcasoft.service.ReporteAusentesPdfServicio;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -22,9 +26,23 @@ import java.util.List;
 public class ReporteAsistenciaControlador {
 
     private final ReporteAsistenciaServicio servicio;
+    private final ReporteAsistenciaExcelServicio excelServicio;
+    private final ReporteAsistenciaPdfServicio pdfServicio;
+    private final ReporteAusentesExcelServicio ausentesExcelServicio;
+    private final ReporteAusentesPdfServicio ausentesPdfServicio;
 
-    public ReporteAsistenciaControlador(ReporteAsistenciaServicio servicio) {
+    public ReporteAsistenciaControlador(
+            ReporteAsistenciaServicio servicio,
+            ReporteAsistenciaExcelServicio excelServicio,
+            ReporteAsistenciaPdfServicio pdfServicio,
+            ReporteAusentesExcelServicio ausentesExcelServicio,
+            ReporteAusentesPdfServicio ausentesPdfServicio) {
+
         this.servicio = servicio;
+        this.excelServicio = excelServicio;
+        this.pdfServicio = pdfServicio;
+        this.ausentesExcelServicio = ausentesExcelServicio;
+        this.ausentesPdfServicio = ausentesPdfServicio;
     }
 
     @GetMapping("/examenes")
@@ -88,6 +106,83 @@ public class ReporteAsistenciaControlador {
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"reporte-asistencia-" + idReporte + ".csv\"")
                 .body(servicio.descargarCsv(idReporte));
+    }
+
+    @GetMapping(
+            value = "/{idReporte}/excel",
+            produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    public ResponseEntity<byte[]> descargarExcel(@PathVariable Long idReporte) {
+        byte[] archivo = excelServicio.generarExcel(idReporte);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"reporte-asistencia-" + idReporte + ".xlsx\""
+                )
+                .contentLength(archivo.length)
+                .body(archivo);
+    }
+
+    @GetMapping(
+            value = "/{idReporte}/pdf",
+            produces = MediaType.APPLICATION_PDF_VALUE
+    )
+    public ResponseEntity<byte[]> descargarPdf(@PathVariable Long idReporte) {
+        byte[] archivo = pdfServicio.generarPdf(idReporte);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"reporte-asistencia-" + idReporte + ".pdf\""
+                )
+                .contentLength(archivo.length)
+                .body(archivo);
+    }
+
+    @GetMapping(
+            value = "/ausentes/{idReporte}/excel",
+            produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    public ResponseEntity<byte[]> descargarAusentesExcel(
+            @PathVariable Long idReporte) {
+
+        byte[] archivo = ausentesExcelServicio.generarExcel(idReporte);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                ))
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"reporte-ausentes-"
+                                + idReporte + ".xlsx\""
+                )
+                .contentLength(archivo.length)
+                .body(archivo);
+    }
+
+    @GetMapping(
+            value = "/ausentes/{idReporte}/pdf",
+            produces = MediaType.APPLICATION_PDF_VALUE
+    )
+    public ResponseEntity<byte[]> descargarAusentesPdf(
+            @PathVariable Long idReporte) {
+
+        byte[] archivo = ausentesPdfServicio.generarPdf(idReporte);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"reporte-ausentes-"
+                                + idReporte + ".pdf\""
+                )
+                .contentLength(archivo.length)
+                .body(archivo);
     }
 
     private String obtenerIp(HttpServletRequest request) {

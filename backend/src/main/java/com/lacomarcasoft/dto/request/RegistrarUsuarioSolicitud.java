@@ -12,7 +12,6 @@ public record RegistrarUsuarioSolicitud(
         @NotBlank(message = "El apellido es obligatorio")
         String apellido,
 
-        @NotBlank(message = "El carnet de identidad es obligatorio")
         String carnetIdentidad,
 
         String correo,

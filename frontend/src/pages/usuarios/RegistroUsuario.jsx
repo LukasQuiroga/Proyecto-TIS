@@ -151,6 +151,9 @@ function RegistroUsuario(){
     const esEstudiante = ["estudiante", "personaldeingreso"]
         .includes(normalizarRol(rolSeleccionado?.nombreRol));
 
+    const esRolEstudiante =
+        normalizarRol(rolSeleccionado?.nombreRol) === "estudiante";
+
     const correoMostrado = esEstudiante
         ? (formulario.codigoSis.trim() ? `${formulario.codigoSis.trim()}@est.umss.edu` : "")
         : formulario.correo;
@@ -308,26 +311,30 @@ function RegistroUsuario(){
         }
 
 
-        if(!formulario.carnetIdentidad.trim()){
+        if(!esRolEstudiante){
 
-            erroresValidos.carnetIdentidad =
-                "El documento de identidad es obligatorio";
+            if(!formulario.carnetIdentidad.trim()){
 
-        }
-        else if(
-            !/^[0-9]+$/.test(
-                formulario.carnetIdentidad
-            )
-        ){
+                erroresValidos.carnetIdentidad =
+                    "El documento de identidad es obligatorio";
 
-            erroresValidos.carnetIdentidad =
-                "Solo debe contener números";
+            }
+            else if(
+                !/^[0-9]+$/.test(
+                    formulario.carnetIdentidad
+                )
+            ){
 
-        }
-        else if(formulario.carnetIdentidad.trim().length > 11){
+                erroresValidos.carnetIdentidad =
+                    "Solo debe contener números";
 
-            erroresValidos.carnetIdentidad =
-                "El documento no puede superar los 11 caracteres";
+            }
+            else if(formulario.carnetIdentidad.trim().length > 11){
+
+                erroresValidos.carnetIdentidad =
+                    "El documento no puede superar los 11 caracteres";
+
+            }
 
         }
 
@@ -413,12 +420,18 @@ function RegistroUsuario(){
         const datos = {
             nombre: formulario.nombre.trim(),
             apellido: formulario.apellido.trim(),
-            carnetIdentidad:
-                formulario.carnetIdentidad.trim(),
             correo: correoMostrado.trim(),
             idRol: idRolSeleccionado,
             activo: formulario.activo
         };
+
+
+        if(!esRolEstudiante){
+
+            datos.carnetIdentidad =
+                formulario.carnetIdentidad.trim();
+
+        }
 
 
         if(esEstudiante){
@@ -654,36 +667,42 @@ function RegistroUsuario(){
                         </Campo>
 
 
-                        <Campo
-                            etiqueta="Documento de identidad"
-                            requerido
-                            error={
-                                errores.carnetIdentidad
-                            }
-                        >
+                        {
+                        !esRolEstudiante && (
 
-                            <input
-                                className="registro-input"
-                                value={
-                                    formulario.carnetIdentidad
+                            <Campo
+                                etiqueta="Documento de identidad"
+                                requerido
+                                error={
+                                    errores.carnetIdentidad
                                 }
-                                onChange={
-                                    e => {
-                                        const valor =
-                                            e.target.value.replace(/\D/g, "");
+                            >
 
-                                        cambiar(
-                                            "carnetIdentidad",
-                                            valor.slice(0, 11)
-                                        );
+                                <input
+                                    className="registro-input"
+                                    value={
+                                        formulario.carnetIdentidad
                                     }
-                                }
-                                placeholder="Ingrese documento"
-                                inputMode="numeric"
-                                maxLength={11}
-                            />
+                                    onChange={
+                                        e => {
+                                            const valor =
+                                                e.target.value.replace(/\D/g, "");
 
-                        </Campo>
+                                            cambiar(
+                                                "carnetIdentidad",
+                                                valor.slice(0, 11)
+                                            );
+                                        }
+                                    }
+                                    placeholder="Ingrese documento"
+                                    inputMode="numeric"
+                                    maxLength={11}
+                                />
+
+                            </Campo>
+
+                        )
+                        }
 
 
                         <Campo
@@ -696,7 +715,7 @@ function RegistroUsuario(){
                                 className="registro-input"
                                 type="email"
                                 value={correoMostrado}
-                                readOnly={esEstudiante}
+                                disabled={esEstudiante}
                                 onChange={
                                     e =>
                                     cambiar(
@@ -762,8 +781,7 @@ function RegistroUsuario(){
 
                                 {
                                     roles.filter(rol =>
-                                        !["personaldeingreso"].includes(normalizarRol(rol.nombreRol)) ||
-                                        normalizarRol(usuario?.nombreRol) === "administrador"
+                                        !["personaldeingreso"].includes(normalizarRol(rol.nombreRol))
                                     ).map(
                                         rol => (
                                             <option
@@ -821,8 +839,7 @@ function RegistroUsuario(){
                         <div className="registro-tarjeta-estudiante">
 
                             <h3 className="registro-tarjeta-estudiante-titulo">
-                                Información adicional
-                                (estudiantes y auxiliares)
+                                Información adicional para estudiantes
                             </h3>
 
 
@@ -1023,15 +1040,21 @@ function RegistroUsuario(){
                                 </span>
                             </div>
 
-                            <div className="registro-modal-dato">
-                                <FiCreditCard />
-                                <span className="registro-modal-dato-etiqueta">
-                                    Documento de identidad
-                                </span>
-                                <span className="registro-modal-dato-valor">
-                                    {usuarioRegistrado.carnetIdentidad}
-                                </span>
-                            </div>
+                            {
+                            usuarioRegistrado.carnetIdentidad && (
+
+                                <div className="registro-modal-dato">
+                                    <FiCreditCard />
+                                    <span className="registro-modal-dato-etiqueta">
+                                        Documento de identidad
+                                    </span>
+                                    <span className="registro-modal-dato-valor">
+                                        {usuarioRegistrado.carnetIdentidad}
+                                    </span>
+                                </div>
+
+                            )
+                            }
 
                             <div className="registro-modal-dato">
                                 <FiMail />

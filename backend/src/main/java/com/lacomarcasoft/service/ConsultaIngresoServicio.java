@@ -8,6 +8,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -17,6 +18,29 @@ public class ConsultaIngresoServicio {
 
     private static final java.util.regex.Pattern PATRON_DOCUMENTO =
             java.util.regex.Pattern.compile("^[0-9]+(?:-[A-Za-z0-9]{1,2})?$");
+
+    private static final String FILTRO_AUXILIAR = """
+            AND (
+                EXISTS (
+                    SELECT 1
+                    FROM academico.examen_auxiliar ea
+                    JOIN academico.examen e
+                        ON e.id_examen = ea.id_examen
+                    JOIN academico.materia_estudiante me
+                        ON me.id_materia = e.id_materia
+                    WHERE ea.id_usuario = ?
+                      AND me.id_estudiante = u.id_usuario
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM academico.examen e2
+                    JOIN academico.materia_estudiante me2
+                        ON me2.id_materia = e2.id_materia
+                    WHERE e2.id_auxiliar = ?
+                      AND me2.id_estudiante = u.id_usuario
+                )
+            )
+            """;
 
     private final JdbcTemplate jdbc;
     private final AccesoExamenDocenteServicio accesoExamenDocente;
@@ -136,23 +160,50 @@ public class ConsultaIngresoServicio {
                         "ROLE_DOCENTE".equals(a.getAuthority())
                 );
 
+        boolean esAuxiliar = autenticacion.getAuthorities()
+                .stream()
+                .anyMatch(a ->
+                        "CONTROL_INGRESO_AUXILIAR".equals(a.getAuthority())
+                );
+
         boolean tienePermisoIngreso = autenticacion.getAuthorities()
                 .stream()
                 .anyMatch(a ->
                         "CONTROL_INGRESO".equals(a.getAuthority())
+                        || "CONTROL_INGRESO_AUXILIAR".equals(a.getAuthority())
                 );
 
-        if (!esDocente || !tienePermisoIngreso) {
+        if (!tienePermisoIngreso || (!esDocente && !esAuxiliar)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "No tiene permisos para consultar los examenes"
             );
         }
 
-        Long idDocente = accesoExamenDocente.obtenerDocenteAutenticado();
+        Long idUsuario = accesoExamenDocente.obtenerResponsableControlIngreso();
 
-        return jdbc.query("""
-                SELECT
+        if (esDocente && !esAuxiliar) {
+            return consultarExamenes("""
+                    SELECT
+                        e.id_examen,
+                        e.codigo,
+                        e.nombre_examen,
+                        e.estado,
+                        CONCAT(a.nombre_asignatura, ' - Grupo ', m.grupo) AS materia
+                    FROM academico.examen e
+                    JOIN academico.materia m
+                        ON m.id_materia = e.id_materia
+                    JOIN academico.asignatura a
+                        ON a.id_asignatura = m.id_asignatura
+                    WHERE m.id_docente = ?
+                    ORDER BY e.id_examen DESC
+                    """,
+                    idUsuario
+            );
+        }
+
+        return consultarExamenes("""
+                SELECT DISTINCT
                     e.id_examen,
                     e.codigo,
                     e.nombre_examen,
@@ -164,8 +215,27 @@ public class ConsultaIngresoServicio {
                 JOIN academico.asignatura a
                     ON a.id_asignatura = m.id_asignatura
                 WHERE m.id_docente = ?
+                   OR EXISTS (
+                        SELECT 1
+                        FROM academico.examen_auxiliar ea
+                        WHERE ea.id_examen = e.id_examen
+                          AND ea.id_usuario = ?
+                   )
+                   OR e.id_auxiliar = ?
                 ORDER BY e.id_examen DESC
                 """,
+                esDocente ? idUsuario : -1L,
+                idUsuario,
+                idUsuario
+        );
+    }
+
+    private List<ExamenDisponible> consultarExamenes(
+            String sql,
+            Object... parametros) {
+
+        return jdbc.query(
+                sql,
                 (rs, fila) -> new ExamenDisponible(
                         rs.getLong("id_examen"),
                         rs.getString("codigo"),
@@ -173,7 +243,7 @@ public class ConsultaIngresoServicio {
                         rs.getString("materia"),
                         rs.getString("estado")
                 ),
-                idDocente
+                parametros
         );
     }
 
@@ -321,9 +391,12 @@ public class ConsultaIngresoServicio {
     public EstudianteIdentificadoDocumento identificarPorDocumento(
             String documento) {
 
+        Long idUsuario = accesoExamenDocente.obtenerResponsableControlIngreso();
+        boolean esDocente = accesoExamenDocente.esDocenteAutenticado();
+
         String documentoLimpio = validarDocumento(documento);
 
-        List<EstudianteIdentificadoDocumento> resultados = jdbc.query("""
+        String sql = """
                 SELECT
                     u.id_usuario,
                     u.carnet_identidad,
@@ -336,8 +409,19 @@ public class ConsultaIngresoServicio {
                 WHERE u.carnet_identidad = ?
                     AND u.activo = TRUE
                     AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
-                LIMIT 2
-                """,
+                """
+                + (esDocente ? "" : FILTRO_AUXILIAR)
+                + " LIMIT 2";
+
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(documentoLimpio);
+        if (!esDocente) {
+            parametros.add(idUsuario);
+            parametros.add(idUsuario);
+        }
+
+        List<EstudianteIdentificadoDocumento> resultados = jdbc.query(
+                sql,
                 (rs, fila) -> {
                     String fotoPerfil = rs.getString("foto_perfil");
 
@@ -349,7 +433,7 @@ public class ConsultaIngresoServicio {
                             fotoPerfil != null && !fotoPerfil.isBlank()
                     );
                 },
-                documentoLimpio
+                parametros.toArray()
         );
 
         if (resultados.isEmpty()) {
@@ -515,9 +599,12 @@ public class ConsultaIngresoServicio {
             );
         }
 
+        Long idUsuario = accesoExamenDocente.obtenerResponsableControlIngreso();
+        boolean esDocente = accesoExamenDocente.esDocenteAutenticado();
+
         String documentoLimpio = validarDocumento(documento);
 
-        boolean permitido = Boolean.TRUE.equals(jdbc.queryForObject("""
+        String sql = """
                 SELECT EXISTS (
                     SELECT 1
                     FROM seguridad.usuario u
@@ -527,12 +614,25 @@ public class ConsultaIngresoServicio {
                         AND u.carnet_identidad = ?
                         AND u.activo = TRUE
                         AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
+                    """
+                + (esDocente ? "" : FILTRO_AUXILIAR)
+                + "\n)";
+
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(idEstudiante);
+        parametros.add(documentoLimpio);
+        if (!esDocente) {
+            parametros.add(idUsuario);
+            parametros.add(idUsuario);
+        }
+
+        boolean permitido = Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        sql,
+                        Boolean.class,
+                        parametros.toArray()
                 )
-                """,
-                Boolean.class,
-                idEstudiante,
-                documentoLimpio
-        ));
+        );
 
         if (!permitido) {
             throw new ResponseStatusException(

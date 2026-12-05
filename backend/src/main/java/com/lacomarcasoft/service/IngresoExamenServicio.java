@@ -80,17 +80,7 @@ public class IngresoExamenServicio {
             );
         }
 
-        Long idDocenteAutenticado =
-            accesoExamenDocente.obtenerDocenteAutenticado();
-
-        if (!idDocenteAutenticado.equals(idResponsable)) {
-            throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "El responsable no coincide con el docente autenticado"
-            );
-        }
-
-        accesoExamenDocente.verificarExamenActual(idExamen);
+        accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
         validarExistencia(idExamen, idEstudiante);
 
         if (!usuarios.existsById(idResponsable)) {
@@ -171,16 +161,7 @@ public class IngresoExamenServicio {
                 "Debe iniciar sesion"
             );
         }
-        Long idDocenteAutenticado =
-            accesoExamenDocente.obtenerDocenteAutenticado();
-
-        if (!idDocenteAutenticado.equals(idResponsable)) {
-            throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "El responsable no coincide con el docente autenticado"
-            );
-        }
-        accesoExamenDocente.verificarExamenActual(idExamen);
+        accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
 
         validarExistencia(idExamen, idEstudiante);
 
@@ -344,11 +325,14 @@ public class IngresoExamenServicio {
                 ie.metodo_registro
             FROM academico.ingreso_examen ie
             JOIN academico.examen e ON e.id_examen = ie.id_examen
+            JOIN academico.materia m ON m.id_materia = e.id_materia
             JOIN seguridad.usuario u ON u.id_usuario = ie.id_estudiante
             WHERE 1=1
             """);
 
         List<Object> params = new ArrayList<>();
+
+        agregarFiltroDocente(sql, params);
 
         if (idExamen != null && idExamen <= 0) {
             throw new ResponseStatusException(
@@ -424,7 +408,7 @@ public class IngresoExamenServicio {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identificador invalido");
         }
 
-        List<IngresoRegistradoDetalleRespuesta> registros = jdbc.query("""
+        StringBuilder sql = new StringBuilder("""
             SELECT 
                 ie.id_ingreso,
                 ie.id_examen,
@@ -441,9 +425,15 @@ public class IngresoExamenServicio {
                 ie.motivo_reincorporacion
             FROM academico.ingreso_examen ie
             JOIN academico.examen e ON e.id_examen = ie.id_examen
+            JOIN academico.materia m ON m.id_materia = e.id_materia
             JOIN seguridad.usuario u ON u.id_usuario = ie.id_estudiante
             WHERE ie.id_ingreso = ?
-            """,
+            """);
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(idIngreso);
+        agregarFiltroDocente(sql, parametros);
+
+        List<IngresoRegistradoDetalleRespuesta> registros = jdbc.query(sql.toString(),
             (rs, i) -> new IngresoRegistradoDetalleRespuesta(
                 rs.getLong("id_ingreso"),
                 rs.getLong("id_examen"),
@@ -459,7 +449,7 @@ public class IngresoExamenServicio {
                 rs.getString("motivo_suspension"),
                 rs.getString("motivo_reincorporacion")
             ),
-            idIngreso
+            parametros.toArray()
         );
 
         if (registros.isEmpty()) {
@@ -467,6 +457,13 @@ public class IngresoExamenServicio {
         }
 
         return registros.get(0);
+    }
+
+    private void agregarFiltroDocente(StringBuilder sql, List<Object> parametros) {
+        if (accesoExamenDocente.esDocenteAutenticado()) {
+            sql.append(" AND m.id_docente = ?");
+            parametros.add(accesoExamenDocente.obtenerAutenticado());
+        }
     }
 
     @Transactional

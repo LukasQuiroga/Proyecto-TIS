@@ -121,6 +121,20 @@ function AccesoReportes({ children }) {
   return children;
 }
 
+function AccesoConsultasIngreso({ children }) {
+  const { usuario } = useAuth();
+  const rolActual = usuario?.nombreRol?.trim().toUpperCase();
+  const puedeConsultar =
+    rolActual === "DOCENTE" ||
+    (usuario?.permisos?.includes("GENERAR_REPORTES") ?? false);
+
+  if (!puedeConsultar) {
+    return <AccesoDenegado />;
+  }
+
+  return children;
+}
+
 function RedirigirInicioSesion() {
   const { usuario, token } = useAuth();
 
@@ -151,11 +165,18 @@ function AccesoControlIngreso({ children }) {
 
   const esRolPersonalizado = !rolesPredefinidos.includes(rolActual);
 
+  const esAuxiliarIngreso =
+    usuario.permisos?.includes("CONTROL_INGRESO_AUXILIAR") ?? false;
+
   const rolPermitido =
     ["DOCENTE", "PERSONAL DE INGRESO"].includes(rolActual) ||
+    (rolActual === "ESTUDIANTE" && esAuxiliarIngreso) ||
     esRolPersonalizado;
 
-  const tienePermiso = usuario.permisos?.includes("CONTROL_INGRESO") ?? false;
+  const tienePermiso =
+    (usuario.permisos?.includes("CONTROL_INGRESO") ??
+      false) ||
+    esAuxiliarIngreso;
 
   if (!rolPermitido || !tienePermiso) {
     return <AccesoDenegado />;
@@ -257,7 +278,7 @@ function App() {
             <Route
               path="/usuarios"
               element={
-                <ProtectedPermission permiso="GESTIONAR_USUARIOS">
+                <ProtectedPermission permiso="CONSULTAR_USUARIOS">
                   <Usuarios />
                 </ProtectedPermission>
               }
@@ -266,7 +287,7 @@ function App() {
             <Route
               path="/usuarios/:id"
               element={
-                <ProtectedPermission permiso="GESTIONAR_USUARIOS">
+                <ProtectedPermission permiso="CONSULTAR_USUARIOS">
                   <VerUsuario />
                 </ProtectedPermission>
               }
@@ -275,7 +296,7 @@ function App() {
             <Route
               path="/usuarios/:id/editar"
               element={
-                <ProtectedPermission permiso="GESTIONAR_USUARIOS">
+                <ProtectedPermission permiso="EDITAR_USUARIOS">
                   <EditarUsuario />
                 </ProtectedPermission>
               }
@@ -453,18 +474,18 @@ function App() {
             <Route
               path="/ingreso/ingresos-registrados"
               element={
-                <AccesoReportes>
+                <AccesoConsultasIngreso>
                   <IngresosRegistrados />
-                </AccesoReportes>
+                </AccesoConsultasIngreso>
               }
             />
 
             <Route
               path="/ingreso/estudiantes-pendientes"
               element={
-                <AccesoReportes>
+                <AccesoConsultasIngreso>
                   <EstudiantesPendientes />
-                </AccesoReportes>
+                </AccesoConsultasIngreso>
               }
             />
 

@@ -5,18 +5,21 @@ import com.lacomarcasoft.dto.response.CarreraRespuesta;
 import com.lacomarcasoft.dto.response.LoginRespuesta;
 import com.lacomarcasoft.dto.response.UsuarioRespuesta;
 import com.lacomarcasoft.modelo.Usuario;
+import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.UsuarioRepositorio;
 import com.lacomarcasoft.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class AuthService {
 
     private final UsuarioRepositorio usuarioRepositorio;
+    private final ExamenRepositorio examenRepositorio;
     private final JwtService jwtService;
     private final TokenSesionService tokenSesionService;
     private final PasswordEncoder passwordEncoder;
@@ -24,12 +27,14 @@ public class AuthService {
 
     public AuthService(
             UsuarioRepositorio usuarioRepositorio,
+            ExamenRepositorio examenRepositorio,
             JwtService jwtService,
             TokenSesionService tokenSesionService,
             PasswordEncoder passwordEncoder,
             PlazoFotoPerfilServicio plazoFotoPerfilServicio
     ) {
         this.usuarioRepositorio = usuarioRepositorio;
+        this.examenRepositorio = examenRepositorio;
         this.jwtService = jwtService;
         this.tokenSesionService = tokenSesionService;
         this.passwordEncoder = passwordEncoder;
@@ -119,14 +124,7 @@ public class AuthService {
                 usuario.getRol().getNombreRol(),
                 usuario.getActivo(),
                 usuario.getFechaCreacion(),
-                usuario.getRol()
-                    .getPermisos()
-                    .stream()
-                    .map(
-                        permiso->
-                            permiso.getNombrePermiso()
-                    )
-                    .toList(),
+                obtenerPermisos(usuario),
                 List.of()
             );
 
@@ -152,10 +150,23 @@ public class AuthService {
                                 "Usuario no encontrado"
                         )
                 );
-        return usuario.getRol()
-                .getPermisos()
-                .stream()
-                .map(permiso -> permiso.getNombrePermiso())
-                .toList();
+        return obtenerPermisos(usuario);
+    }
+
+    private List<String> obtenerPermisos(Usuario usuario) {
+        List<String> permisos = new ArrayList<>(
+                usuario.getRol()
+                        .getPermisos()
+                        .stream()
+                        .map(permiso -> permiso.getNombrePermiso())
+                        .toList()
+        );
+
+        if (examenRepositorio.existeAuxiliar(usuario.getIdUsuario())
+                && !permisos.contains("CONTROL_INGRESO_AUXILIAR")) {
+            permisos.add("CONTROL_INGRESO_AUXILIAR");
+        }
+
+        return permisos;
     }
 }

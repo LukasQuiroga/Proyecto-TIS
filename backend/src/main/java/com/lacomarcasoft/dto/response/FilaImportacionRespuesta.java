@@ -6,8 +6,6 @@ public record FilaImportacionRespuesta(
 
         int fila,
 
-        String documento,
-
         String nombres,
 
         String apellidos,

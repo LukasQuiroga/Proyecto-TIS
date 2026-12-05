@@ -35,6 +35,10 @@ class IdentificacionCodigoControladorTest {
 
         when(acceso.obtenerDocenteAutenticado())
                 .thenReturn(1L);
+        when(acceso.obtenerResponsableControlIngreso())
+                .thenReturn(1L);
+        when(acceso.esDocenteAutenticado())
+                .thenReturn(true);
     }
 
     private IdentificacionCodigoControlador
@@ -195,7 +199,7 @@ class IdentificacionCodigoControladorTest {
 
     @Test
     void debeRechazarAccesoNoAutorizado() {
-        when(acceso.obtenerDocenteAutenticado())
+        when(acceso.obtenerResponsableControlIngreso())
                 .thenThrow(new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "Sin permisos"

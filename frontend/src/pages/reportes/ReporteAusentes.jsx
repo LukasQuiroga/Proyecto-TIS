@@ -10,6 +10,8 @@ import {
   FiUsers
 } from 'react-icons/fi'
 import {
+  descargarReporteAusentesExcel,
+  descargarReporteAusentesPdf,
   generarReporteAusentes,
   listarExamenesParaReporte
 } from '../../services/reporteAsistenciaService'
@@ -63,6 +65,20 @@ function descargarCsv(reporte) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function descargarArchivo(blob, nombreArchivo) {
+  const url = URL.createObjectURL(blob)
+  const enlace = document.createElement('a')
+
+  enlace.href = url
+  enlace.download = nombreArchivo
+
+  document.body.appendChild(enlace)
+  enlace.click()
+  enlace.remove()
+
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export default function ReporteAusentes() {
   const [examenes, setExamenes] = useState([])
   const [busqueda, setBusqueda] = useState('')
@@ -70,6 +86,8 @@ export default function ReporteAusentes() {
   const [filtros, setFiltros] = useState({ buscar: '', fecha: '', numero: 0 })
   const [cargandoExamenes, setCargandoExamenes] = useState(true)
   const [generandoId, setGenerandoId] = useState(null)
+  const [descargandoExcel, setDescargandoExcel] = useState(false)
+  const [descargandoPdf, setDescargandoPdf] = useState(false)
   const [reporte, setReporte] = useState(null)
   const [paso, setPaso] = useState('seleccion')
   const [busquedaAusente, setBusquedaAusente] = useState('')
@@ -143,6 +161,54 @@ export default function ReporteAusentes() {
       )
     } finally {
       setGenerandoId(null)
+    }
+  }
+
+  const descargarExcel = async () => {
+    if (!reporte?.idReporte || descargandoExcel) return
+
+    setDescargandoExcel(true)
+    setError('')
+
+    try {
+      const blob = await descargarReporteAusentesExcel(reporte.idReporte)
+
+      descargarArchivo(
+        blob,
+        `reporte-ausentes-${reporte.idReporte}.xlsx`
+      )
+    } catch (err) {
+      setError(
+        err.response?.data?.mensaje ||
+          err.response?.data?.message ||
+          'No se pudo exportar el reporte a Excel.'
+      )
+    } finally {
+      setDescargandoExcel(false)
+    }
+  }
+
+  const descargarPdf = async () => {
+    if (!reporte?.idReporte || descargandoPdf) return
+
+    setDescargandoPdf(true)
+    setError('')
+
+    try {
+      const blob = await descargarReporteAusentesPdf(reporte.idReporte)
+
+      descargarArchivo(
+        blob,
+        `reporte-ausentes-${reporte.idReporte}.pdf`
+      )
+    } catch (err) {
+      setError(
+        err.response?.data?.mensaje ||
+          err.response?.data?.message ||
+          'No se pudo exportar el reporte a PDF.'
+      )
+    } finally {
+      setDescargandoPdf(false)
     }
   }
 
@@ -285,9 +351,36 @@ export default function ReporteAusentes() {
               <h2>Reporte de ausentes</h2>
               <p>Estudiantes asociados al examen que no registraron su ingreso.</p>
             </div>
-            <button className="ra-boton-primario" onClick={() => descargarCsv(reporte)}>
-              <FiDownload /> Descargar CSV
-            </button>
+            <div className="ra-acciones-exportacion">
+              <button
+                type="button"
+                className="ra-boton-excel"
+                onClick={descargarExcel}
+                disabled={descargandoExcel || !reporte.idReporte}
+              >
+                <FiDownload />
+                {descargandoExcel ? 'Exportando...' : 'Exportar Excel'}
+              </button>
+
+              <button
+                type="button"
+                className="ra-boton-pdf"
+                onClick={descargarPdf}
+                disabled={descargandoPdf || !reporte.idReporte}
+              >
+                <FiFileText />
+                {descargandoPdf ? 'Exportando...' : 'Exportar PDF'}
+              </button>
+
+              <button
+                type="button"
+                className="ra-boton-csv"
+                onClick={() => descargarCsv(reporte)}
+              >
+                <FiDownload />
+                Descargar CSV
+              </button>
+            </div>
           </div>
           <div className="ra-resumen ra-resumen-ausentes">
             <div>

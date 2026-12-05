@@ -16,7 +16,6 @@ import {
     FiDownload,
     FiSearch,
     FiDatabase,
-    FiLock,
     FiUsers,
     FiCheckCircle,
     FiXCircle,
@@ -64,7 +63,6 @@ const CARRERAS = [
 
 const OBSERVACIONES_INVALIDAS = [
     "Código inválido",
-    "Documento inválido",
     "Correo electrónico inválido",
     "Rol no válido"
 ];
@@ -74,7 +72,6 @@ const FILAS_INVALIDAS = [4, 17, 33, 52, 88];
 const ROL_POR_INDEX = (i) => {
     if (i % 91 === 0) return "Administrador";
     if (i % 37 === 0) return "Docente";
-    if (i % 53 === 0) return "Personal de ingreso";
     return "Estudiante";
 };
 
@@ -89,7 +86,7 @@ const normalizarRol = (rol) =>
     normalizar(rol).replace(/\s/g, "");
 
 const usaCorreoInstitucional = (rol) =>
-    ["estudiante", "personaldeingreso"].includes(
+    ["estudiante"].includes(
         normalizarRol(rol)
     );
 
@@ -147,8 +144,6 @@ function generarUsuariosDemo(){
 
         filas.push({
             fila: i,
-            documento:
-                String(5000000 + indice * 211),
             nombres: nombre,
             apellidos:
                 apellido1 + " " + apellido2,
@@ -179,7 +174,6 @@ function generarUsuariosDemo(){
 
 const DATOS_EJEMPLO = [
     {
-        documento: "10000123",
         nombres: "María",
         apellidos: "Quispe Mamani",
         correo: "",
@@ -189,7 +183,6 @@ const DATOS_EJEMPLO = [
         carreras: "Ingeniería de Sistemas"
     },
     {
-        documento: "10000456",
         nombres: "Jorge",
         apellidos: "Flores Rojas",
         correo: "",
@@ -202,14 +195,13 @@ const DATOS_EJEMPLO = [
 
 
 const COLUMNAS_ARCHIVO = [
-    "Documento de identidad",
     "Nombres",
     "Apellidos",
-    "Correo electrónico (opcional para estudiantes y auxiliares)",
+    "Correo electrónico (opcional para estudiantes)",
     "Rol (Estudiante por defecto)",
     "Estado",
-    "Código universitario (estudiantes y auxiliares)",
-    "Carreras (estudiantes y auxiliares)"
+    "Código universitario (estudiantes)",
+    "Carreras (Estudiantes)"
 ];
 
 
@@ -238,20 +230,6 @@ const PASOS = [
 
 
 const COLUMNAS_CSV = [
-    {
-        campo: "documento",
-        etiquetas: [
-            "documento",
-            "documento de identidad",
-            "documento identidad",
-            "documento de identidad del usuario",
-            "carnet",
-            "carnet de identidad",
-            "ci",
-            "nro de documento",
-            "numero de documento"
-        ]
-    },
     {
         campo: "nombres",
         etiquetas: [
@@ -318,7 +296,6 @@ const COLUMNAS_CSV = [
 
 
 const COLUMNAS_REQUERIDAS = [
-    "documento",
     "nombres",
     "apellidos"
 ];
@@ -468,6 +445,37 @@ const detectarDelimitador = (texto) => {
 
 const indicesDesdeEncabezado = (celdas) => {
 
+    const encabezadosCI = [
+        "documento",
+        "documento de identidad",
+        "documento identidad",
+        "documento de identidad del usuario",
+        "carnet",
+        "carnet de identidad",
+        "ci",
+        "nro de documento",
+        "numero de documento"
+    ];
+
+    const contieneCI = (celdas || []).some(celda => {
+
+        const encabezado = normalizar(celda)
+            .replace(/\s+/g, " ")
+            .trim();
+
+        return encabezadosCI.includes(encabezado);
+
+    });
+
+    if(contieneCI){
+
+        throw errorArchivo(
+            "El archivo contiene una columna no permitida. " +
+            "Utilice el formato de la plantilla CSV."
+        );
+
+    }
+
     const mapa = {};
 
     (celdas || []).forEach(
@@ -538,29 +546,11 @@ const indicesPosicionales = () => {
 };
 
 
-const validarFilaLocal = (fila, esAdministrador) => {
+const validarFilaLocal = (fila) => {
 
     const errores = [
         ...(fila.erroresLocales || [])
     ];
-
-    const documento =
-        (fila.documento || "").trim();
-
-    if(!documento){
-
-        errores.push(
-            "El documento de identidad es obligatorio"
-        );
-
-    }
-    else if(!/^\d+$/.test(documento)){
-
-        errores.push(
-            "Documento inválido"
-        );
-
-    }
 
     if(!(fila.nombres || "").trim()){
 
@@ -579,12 +569,7 @@ const validarFilaLocal = (fila, esAdministrador) => {
     }
 
     const rol = (fila.rol || "").trim() || "Estudiante";
-    const rolNormalizado = normalizarRol(rol);
     const codigoSis = (fila.codigoSis || "").trim();
-
-    if (["personaldeingreso"].includes(rolNormalizado) && !esAdministrador) {
-        errores.push("Solo un administrador puede asignar el rol auxiliar");
-    }
 
     if (usaCorreoInstitucional(rol)) {
         if (!codigoSis) {
@@ -617,8 +602,7 @@ const validarFilaLocal = (fila, esAdministrador) => {
 
 const combinarValidaciones = (
     filasRespuesta,
-    filasEnviadas,
-    esAdministrador
+    filasEnviadas
 ) => {
 
     const erroresPorFila =
@@ -626,7 +610,7 @@ const combinarValidaciones = (
             filasEnviadas.map(
                 fila => [
                     fila.fila,
-                    validarFilaLocal(fila, esAdministrador)
+                    validarFilaLocal(fila)
                 ]
             )
         );
@@ -837,8 +821,6 @@ function convertirFilas(registros){
 
                 fila: registro.linea,
 
-                documento: valor("documento"),
-
                 nombres: valor("nombres"),
 
                 apellidos: valor("apellidos"),
@@ -884,7 +866,6 @@ function ImportarUsuarios(){
     const navigate = useNavigate();
 
     const { usuario } = useAuth();
-    const esAdministrador = normalizarRol(usuario?.nombreRol) === "administrador";
 
     const inputArchivo = useRef(null);
 
@@ -949,7 +930,6 @@ function ImportarUsuarios(){
             return filas.filter(
                 fila =>
                     [
-                        fila.documento,
                         fila.nombres,
                         fila.apellidos,
                         fila.correo,
@@ -973,14 +953,12 @@ function ImportarUsuarios(){
     const descargarPlantilla = () => {
 
         const cabecera =
-           "Documento,Nombres,Apellidos," +
-           "Correo,Rol,Estado," +
-           "Código universitario,Carreras";
+            "Nombres;Apellidos;Correo;Rol;Estado;" +
+            "Código universitario;Carreras";
 
         const contenido = DATOS_EJEMPLO.map(
             fila => [
 
-                fila.documento,
                 fila.nombres,
                 fila.apellidos,
                 fila.correo,
@@ -992,11 +970,11 @@ function ImportarUsuarios(){
             ].map(
                 valor =>
                     `"${valor}"`
-            ).join(",")
+            ).join(";")
         ).join("\n");
 
         const blob = new Blob(
-            [ cabecera + "\n" + contenido ],
+            ["\uFEFF", cabecera, "\r\n", contenido],
             { type: "text/csv;charset=utf-8" }
         );
 
@@ -1023,6 +1001,15 @@ function ImportarUsuarios(){
             return;
 
         }
+
+            setArchivo(null);
+            setFilasCsv([]);
+            setFilas([]);
+            setPasoActivo(1);
+            setImportado(false);
+            setMostrarExito(false);
+            setError("");
+            setMensaje("");
 
         if(
             !archivoSeleccionado.name
@@ -1073,8 +1060,7 @@ function ImportarUsuarios(){
             const filasCombinadas =
                 combinarValidaciones(
                     respuesta.data.filas,
-                    filasParseadas,
-                    esAdministrador
+                    filasParseadas
                 );
 
             setArchivo(archivoSeleccionado);
@@ -1139,7 +1125,7 @@ function ImportarUsuarios(){
         const filasImportables =
                 filasCsv.filter(
                     fila =>
-                        validarFilaLocal(fila, esAdministrador).length === 0
+                        validarFilaLocal(fila).length === 0
                 );
 
 
@@ -1461,12 +1447,13 @@ function ImportarUsuarios(){
 
                     <div className="import-formato-aviso">
 
-                        La plantilla utiliza las siguientes columnas.
-                        Para estudiantes y auxiliares, el correo se genera
+                        La plantilla utiliza las columnas indicadas a continuación.
+                        Para estudiantes, el correo institucional se genera
                         automáticamente a partir del código universitario.
                         Si el rol está vacío, se asigna Estudiante.
                         Para docentes y otros roles, ingrese el correo manualmente.
-                        Solo un administrador puede asignar auxiliares.
+                        La columna Estado se rellena automáticamente, por lo que
+                        puede estar vacía.
 
                     </div>
 
@@ -1491,7 +1478,6 @@ function ImportarUsuarios(){
                         <thead>
 
                             <tr>
-                                <th>Documento</th>
                                 <th>Nombres</th>
                                 <th>Apellidos</th>
                                 <th>Correo electrónico</th>
@@ -1509,7 +1495,6 @@ function ImportarUsuarios(){
                                 DATOS_EJEMPLO.map(
                                     (fila, i) => (
                                         <tr key={i}>
-                                            <td>{fila.documento}</td>
                                             <td>{fila.nombres}</td>
                                             <td>{fila.apellidos}</td>
                                             <td>{fila.correo || "Automático"}</td>
@@ -1600,7 +1585,6 @@ function ImportarUsuarios(){
 
                             <tr>
                                 <th>N°</th>
-                                <th>Documento</th>
                                 <th>Nombres</th>
                                 <th>Apellidos</th>
                                 <th>Correo electrónico</th>
@@ -1629,7 +1613,6 @@ function ImportarUsuarios(){
                                         >
 
                                             <td>{fila.fila}</td>
-                                            <td>{fila.documento}</td>
                                             <td>{fila.nombres}</td>
                                             <td>{fila.apellidos}</td>
                                             <td>{fila.correo}</td>
@@ -1729,19 +1712,6 @@ function ImportarUsuarios(){
                             <option>No</option>
 
                         </select>
-
-                    </div>
-
-
-                    <div className="import-aviso">
-
-                        <FiLock />
-
-                        <span>
-                            Se generará una contraseña temporal para cada
-                            usuario, la cual deberá ser cambiada en su
-                            primer inicio de sesión.
-                        </span>
 
                     </div>
 

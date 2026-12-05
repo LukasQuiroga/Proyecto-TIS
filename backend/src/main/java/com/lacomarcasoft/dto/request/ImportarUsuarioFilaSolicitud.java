@@ -4,8 +4,6 @@ public record ImportarUsuarioFilaSolicitud(
 
         int fila,
 
-        String documento,
-
         String nombres,
 
         String apellidos,
