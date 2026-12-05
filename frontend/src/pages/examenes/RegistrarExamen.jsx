@@ -142,6 +142,7 @@ function RegistrarExamen() {
   const [recargaHorarios, setRecargaHorarios] = useState(0);
   const [horarioAbierto, setHorarioAbierto] = useState(false);
   const horarioContenedorRef = useRef(null);
+  const [consultaHorarios, setConsultaHorarios] = useState(null);
 
   useEffect(() => {
     let activo = true;
@@ -253,7 +254,11 @@ function RegistrarExamen() {
   }, [id, modoEdicion]);
 
   useEffect(() => {
-    if (!datos.fechaExamen || (modoEdicion && cargandoExamen)) {
+    if (
+      !datos.fechaExamen ||
+      !datos.idMateria ||
+      (modoEdicion && cargandoExamen)
+    ) {
       return undefined;
     }
 
@@ -267,7 +272,8 @@ function RegistrarExamen() {
       try {
         const respuesta = await obtenerHorariosDisponibles(
           datos.fechaExamen,
-          modoEdicion ? id : null,
+          Number(datos.idMateria),
+          modoEdicion ? Number(id) : null,
         );
 
         if (!activo) {
@@ -282,6 +288,10 @@ function RegistrarExamen() {
           : [];
 
         setHorariosDisponibles(horarios);
+        setConsultaHorarios({
+          fecha: datos.fechaExamen,
+          idMateria: datos.idMateria,
+        });
       } catch (error) {
         if (!activo) {
           return;
@@ -306,9 +316,10 @@ function RegistrarExamen() {
     };
   }, [
     datos.fechaExamen,
-    id,
+    datos.idMateria,
     modoEdicion,
     cargandoExamen,
+    id,
     recargaHorarios,
   ]);
 
@@ -431,10 +442,13 @@ function RegistrarExamen() {
         }
       : null;
 
-  const opcionesHorarios = datos.fechaExamen
-    ? [...horariosDisponibles]
-    : [];
-
+  const opcionesHorarios =
+    datos.fechaExamen &&
+    datos.idMateria &&
+    consultaHorarios?.fecha === datos.fechaExamen &&
+    consultaHorarios?.idMateria === datos.idMateria
+      ? [...horariosDisponibles]
+      : [];
   if (
     horarioOriginalEnFecha &&
     !opcionesHorarios.some(

@@ -12,13 +12,17 @@ import {
 } from 'react-icons/fi'
 import {
   descargarReporteAsistencia,
+  descargarReporteAsistenciaExcel,
+  descargarReporteAsistenciaPdf,
+  descargarReporteAusentesExcel,
+  descargarReporteAusentesPdf,
   generarReporteAsistencia,
   listarExamenesParaReporte,
   listarHistorialAusentes,
   listarHistorialReportes,
   obtenerReporteAusentes,
-  obtenerReporteAsistencia
-} from '../../services/reporteAsistenciaService'
+  obtenerReporteAsistencia,
+} from "../../services/reporteAsistenciaService";
 import {
   descargarReporteHorarios,
   descargarReporteHorariosExcel,
@@ -504,83 +508,110 @@ export default function ReportesAsistencia() {
   }
 
   const descargarExcel = async () => {
-    if (!reporte || descargandoExcel) return
-    if (
-      tipoReporteVisualizado !== 'ACCESOS_INCORRECTOS' &&
-      tipoReporteVisualizado !== 'HORARIOS_INGRESO'
-    ) {
-      return
-    }
-    setDescargandoExcel(true)
-    setError('')
-    try {
-      let blob
-      let nombreArchivo
+    if (!reporte || descargandoExcel) return;
 
-      if (tipoReporteVisualizado === 'ACCESOS_INCORRECTOS') {
-        blob = await descargarReporteAccesosIncorrectosExcel(
-          reporte.idReporte
-        )
-        nombreArchivo =
-          `reporte-accesos-incorrectos-${reporte.idReporte}.xlsx`
-      } else {
-        blob = await descargarReporteHorariosExcel(reporte.idReporte)
-        nombreArchivo = `reporte-horarios-${reporte.idReporte}.xlsx`
+    if (!reporte.idReporte) {
+      setError("No se pudo identificar el reporte para descargarlo.");
+      return;
+    }
+
+    setDescargandoExcel(true);
+    setError("");
+
+    try {
+      let blob;
+      let nombreArchivo;
+
+      switch (tipoReporteVisualizado) {
+        case "ASISTENCIA":
+          blob = await descargarReporteAsistenciaExcel(reporte.idReporte);
+          nombreArchivo = `reporte-asistencia-${reporte.idReporte}.xlsx`;
+          break;
+
+        case "AUSENTES":
+          blob = await descargarReporteAusentesExcel(reporte.idReporte);
+          nombreArchivo = `reporte-ausentes-${reporte.idReporte}.xlsx`;
+          break;
+
+        case "HORARIOS_INGRESO":
+          blob = await descargarReporteHorariosExcel(reporte.idReporte);
+          nombreArchivo = `reporte-horarios-${reporte.idReporte}.xlsx`;
+          break;
+
+        case "ACCESOS_INCORRECTOS":
+          blob = await descargarReporteAccesosIncorrectosExcel(reporte.idReporte);
+          nombreArchivo = `reporte-accesos-incorrectos-${reporte.idReporte}.xlsx`;
+          break;
+
+        default:
+          throw new Error("Tipo de reporte no válido");
       }
 
-      descargarBlob(blob, nombreArchivo)
+      descargarBlob(blob, nombreArchivo);
     } catch (err) {
       setError(
         err.response?.data?.mensaje ||
           err.response?.data?.message ||
           err.message ||
-          'No se pudo exportar el reporte a Excel.'
-      )
+          "No se pudo exportar el reporte a Excel.",
+      );
     } finally {
-      setDescargandoExcel(false)
+      setDescargandoExcel(false);
     }
-  }
+  };
 
   const descargarPdf = async () => {
-    if (!reporte || descargandoPdf) return
+    if (!reporte || descargandoPdf) return;
 
-    if (
-      tipoReporteVisualizado !== 'HORARIOS_INGRESO' &&
-      tipoReporteVisualizado !== 'ACCESOS_INCORRECTOS'
-    ) {
-      return
+    if (!reporte.idReporte) {
+      setError("No se pudo identificar el reporte para descargarlo.");
+      return;
     }
 
-    setDescargandoPdf(true)
-    setError('')
+    setDescargandoPdf(true);
+    setError("");
 
     try {
-      let blob
-      let nombreArchivo
+      let blob;
+      let nombreArchivo;
 
-      if (tipoReporteVisualizado === 'HORARIOS_INGRESO') {
-        blob = await descargarReporteHorariosPdf(reporte.idReporte)
-        nombreArchivo = `reporte-horarios-${reporte.idReporte}.pdf`
-      } else {
-        blob = await descargarReporteAccesosIncorrectosPdf(
-          reporte.idReporte
-        )
-        nombreArchivo =
-          `reporte-accesos-incorrectos-${reporte.idReporte}.pdf`
+      switch (tipoReporteVisualizado) {
+        case "ASISTENCIA":
+          blob = await descargarReporteAsistenciaPdf(reporte.idReporte);
+          nombreArchivo = `reporte-asistencia-${reporte.idReporte}.pdf`;
+          break;
+
+        case "AUSENTES":
+          blob = await descargarReporteAusentesPdf(reporte.idReporte);
+          nombreArchivo = `reporte-ausentes-${reporte.idReporte}.pdf`;
+          break;
+
+        case "HORARIOS_INGRESO":
+          blob = await descargarReporteHorariosPdf(reporte.idReporte);
+          nombreArchivo = `reporte-horarios-${reporte.idReporte}.pdf`;
+          break;
+
+        case "ACCESOS_INCORRECTOS":
+          blob = await descargarReporteAccesosIncorrectosPdf(reporte.idReporte);
+          nombreArchivo = `reporte-accesos-incorrectos-${reporte.idReporte}.pdf`;
+          break;
+
+        default:
+          throw new Error("Tipo de reporte no válido");
       }
 
-      descargarBlob(blob, nombreArchivo)
+      descargarBlob(blob, nombreArchivo);
     } catch (err) {
       setError(
         err.response?.data?.mensaje ||
           err.response?.data?.message ||
           err.message ||
-          'No se pudo exportar el reporte a PDF.'
-      )
+          "No se pudo exportar el reporte a PDF.",
+      );
     } finally {
-      setDescargandoPdf(false)
+      setDescargandoPdf(false);
     }
-  }
+  };
 
   const estudiantesVisibles = useMemo(() => {
     if (!reporte) return []
@@ -1037,10 +1068,37 @@ export default function ReportesAsistencia() {
                 {reporte.nombreGenerador}. La asistencia refleja los registros actuales del examen.
               </p>
             </div>
-            <button className="ra-boton-secundario" onClick={descargar} disabled={descargando}>
-              <FiDownload />
-              {descargando ? 'Descargando...' : 'Descargar CSV'}
-            </button>
+            <div className="ra-acciones-exportacion">
+              <button
+                type="button"
+                className="ra-boton-excel"
+                onClick={descargarExcel}
+                disabled={descargandoExcel}
+              >
+                <FiDownload />
+                {descargandoExcel ? "Exportando..." : "Exportar Excel"}
+              </button>
+
+              <button
+                type="button"
+                className="ra-boton-pdf"
+                onClick={descargarPdf}
+                disabled={descargandoPdf}
+              >
+                <FiFileText />
+                {descargandoPdf ? "Exportando..." : "Exportar PDF"}
+              </button>
+
+              <button
+                type="button"
+                className="ra-boton-csv"
+                onClick={descargar}
+                disabled={descargando}
+              >
+                <FiDownload />
+                {descargando ? "Descargando..." : "Descargar CSV"}
+              </button>
+            </div>
           </div>
           <div className="ra-resumen">
             <div>
@@ -1177,9 +1235,37 @@ export default function ReportesAsistencia() {
               <h2>Reporte de ausentes</h2>
               <p>Estudiantes asociados al examen que no registraron su ingreso.</p>
             </div>
-            <button className="ra-boton-secundario" onClick={descargar} disabled={descargando}>
-              <FiDownload /> {descargando ? 'Descargando...' : 'Descargar CSV'}
-            </button>
+            <div className="ra-acciones-exportacion">
+              <button
+                type="button"
+                className="ra-boton-excel"
+                onClick={descargarExcel}
+                disabled={descargandoExcel || !reporte?.idReporte}
+              >
+                <FiDownload />
+                {descargandoExcel ? 'Exportando...' : 'Exportar Excel'}
+              </button>
+
+              <button
+                type="button"
+                className="ra-boton-pdf"
+                onClick={descargarPdf}
+                disabled={descargandoPdf || !reporte?.idReporte}
+              >
+                <FiFileText />
+                {descargandoPdf ? 'Exportando...' : 'Exportar PDF'}
+              </button>
+
+              <button
+                type="button"
+                className="ra-boton-csv"
+                onClick={descargar}
+                disabled={descargando}
+              >
+                <FiDownload />
+                {descargando ? 'Descargando...' : 'Descargar CSV'}
+              </button>
+            </div>
           </div>
           <div className="ra-resumen ra-resumen-ausentes">
             <div><span>Examen</span><strong>{reporte.nombreExamen}</strong></div>
