@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/useAuth";
 import { obtenerUsuariosPaginado } from "../../services/usuarioService";
 import "./Usuarios.css";
 
@@ -33,6 +34,9 @@ const FILTROS_VACIOS = {
 
 function Usuarios() {
   const navigate = useNavigate();
+  const { usuario: sesionUsuario } = useAuth();
+  const puedeEditarUsuarios =
+    sesionUsuario?.permisos?.includes("EDITAR_USUARIOS") ?? false;
   const [usuarios, setUsuarios] = useState([]);
   const [filtros, setFiltros] = useState(FILTROS_VACIOS);
   const [filtrosAplicados, setFiltrosAplicados] = useState(FILTROS_VACIOS);
@@ -100,7 +104,7 @@ function Usuarios() {
       <header className="usuarios-encabezado">
         <div>
           <h1>Usuarios</h1>
-          <p>Gestiona los usuarios del sistema. Registra, consulta y actualiza su información.</p>
+          <p>Consulta usuarios y actualiza su información según tus permisos.</p>
         </div>
       </header>
 
@@ -157,7 +161,9 @@ function Usuarios() {
                 <td><span className={usuario.activo ? "usuarios-estado activo" : "usuarios-estado inactivo"}>{usuario.activo ? "Activo" : "Inactivo"}</span></td>
                 <td>
                   <button className="usuarios-boton-ver" onClick={() => navigate(`/usuarios/${usuario.idUsuario}`)}><IconoVer /> Ver</button>
-                  <button className="usuarios-boton-editar" onClick={() => navigate(`/usuarios/${usuario.idUsuario}/editar`)}><IconoEditar /> Editar</button>
+                  {puedeEditarUsuarios && (
+                    <button className="usuarios-boton-editar" onClick={() => navigate(`/usuarios/${usuario.idUsuario}/editar`)}><IconoEditar /> Editar</button>
+                  )}
                 </td>
               </tr>
             ))}
