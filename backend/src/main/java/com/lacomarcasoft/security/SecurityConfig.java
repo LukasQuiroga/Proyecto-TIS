@@ -131,7 +131,9 @@ public class SecurityConfig {
                     "/api/ingresos/examenes/pendientes",
                     "/api/ingresos/examenes/pendientes/*/estudiantes/*"
                 )
-                .hasAuthority("GENERAR_REPORTES")
+                .access(new WebExpressionAuthorizationManager(
+                    "hasAuthority('GENERAR_REPORTES') or hasRole('DOCENTE')"
+                ))
 
                 .requestMatchers(
                       HttpMethod.GET,
@@ -139,7 +141,9 @@ public class SecurityConfig {
                       "/api/ingresos/examenes/registrados/resumen/listado",
                       "/api/ingresos/examenes/registrados"
                 )
-                .hasAuthority("GENERAR_REPORTES")
+                .access(new WebExpressionAuthorizationManager(
+                    "hasAuthority('GENERAR_REPORTES') or hasRole('DOCENTE')"
+                ))
 
 
                 .requestMatchers(
@@ -148,7 +152,7 @@ public class SecurityConfig {
                 )
                 .access(new WebExpressionAuthorizationManager(
                     "hasAuthority('GENERAR_REPORTES') " +
-                    "or (hasRole('DOCENTE') and hasAuthority('CONTROL_INGRESO'))"
+                    "or hasRole('DOCENTE')"
                 ))
 
                 .requestMatchers(

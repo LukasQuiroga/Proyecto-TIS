@@ -55,7 +55,10 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
   const esRolPersonalizado =
     Boolean(rolActual) && !rolesPredefinidos.includes(rolActual);
 
-  const puedeConsultarIngresos = tienePermiso("GENERAR_REPORTES");
+  // Estas dos consultas también están disponibles para docentes, sin darles
+  // acceso al resto de reportes.
+  const puedeConsultarIngresos =
+    rolActual === "DOCENTE" || tienePermiso("GENERAR_REPORTES");
   const esAuxiliarIngreso = tienePermiso("CONTROL_INGRESO_AUXILIAR");
   const puedeIdentificarDocumento =
     (["DOCENTE", "AUXILIAR", "PERSONAL DE INGRESO"].includes(rolActual) ||
