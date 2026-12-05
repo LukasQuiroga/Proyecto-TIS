@@ -143,6 +143,9 @@ function EditarUsuario() {
     });
   };
 
+  const esRolDocente =
+    nombreRolNormalizado === "docente";
+
   const hayCambios = () => {
 
     if(!usuarioOriginal || !usuario){
@@ -183,6 +186,7 @@ function EditarUsuario() {
 
 
     const materiasModificadas =
+        esRolDocente &&
         JSON.stringify(materiasActuales) !==
         JSON.stringify(materiasIniciales);
 
@@ -280,9 +284,12 @@ function EditarUsuario() {
         codigoSis: usuario.codigoSis?.trim() || null,
         activo: usuario.activo,
         idRol: Number(usuario.idRol),
-        idsMaterias: materiasSeleccionadas,
         idsCarreras: carrerasSeleccionadas,
       };
+
+      if (esRolDocente) {
+        datosModificar.idsMaterias = materiasSeleccionadas;
+      }
 
       await modificarUsuario(id, datosModificar);
 
@@ -506,6 +513,7 @@ function EditarUsuario() {
               </p>
             </div>
 
+            {esRolDocente && (
             <div className="editar-materias">
               <div className="editar-materias-titulo">Materias y grupos</div>
 
@@ -542,6 +550,7 @@ function EditarUsuario() {
                 Seleccione las materias que desea asignar al usuario.
               </p>
             </div>
+            )}
           </section>
 
           <div className="editar-acciones">
