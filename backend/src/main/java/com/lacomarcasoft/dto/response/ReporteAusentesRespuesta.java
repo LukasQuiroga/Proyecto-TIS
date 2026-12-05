@@ -14,5 +14,6 @@ public record ReporteAusentesRespuesta(
         int totalAusentes,
         int totalAsistentes,
         int totalPadron,
-        List<ReporteAsistenciaDetalleRespuesta> estudiantesAusentes
+        List<ReporteAsistenciaDetalleRespuesta> estudiantesAusentes,
+        Long idReporte
 ) {}

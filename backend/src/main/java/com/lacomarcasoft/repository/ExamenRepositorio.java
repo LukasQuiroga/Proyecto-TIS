@@ -138,14 +138,18 @@ public interface ExamenRepositorio extends JpaRepository<Examen, Long> {
     @Query("""
         SELECT e
         FROM Examen e
+        JOIN e.materia m
+        JOIN m.asignatura a
         WHERE e.fechaExamen = :fecha
+        AND a.semestre = :semestre
         AND e.horaInicio IS NOT NULL
         AND e.horaFin IS NOT NULL
         AND (:idExamen IS NULL OR e.idExamen <> :idExamen)
         ORDER BY e.horaInicio ASC
         """)
-    List<Examen> listarHorariosPorFecha(
+    List<Examen> listarHorariosPorFechaYSemestre(
             @Param("fecha") LocalDate fecha,
+            @Param("semestre") Short semestre,
             @Param("idExamen") Long idExamen
     );
 

@@ -6,8 +6,8 @@ export const obtenerExamenes = (params = {}) => {
   return api.get(API, { params })
 }
 
-export const obtenerHorariosDisponibles = (fecha, idExamen = null) => {
-  const params = { fecha }
+export const obtenerHorariosDisponibles = (fecha, idMateria, idExamen = null) => {
+  const params = { fecha, idMateria }
 
   if (idExamen !== null) {
     params.idExamen = idExamen

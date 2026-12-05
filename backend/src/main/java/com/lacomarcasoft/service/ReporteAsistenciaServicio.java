@@ -37,6 +37,8 @@ public class ReporteAsistenciaServicio {
     private static final String TIPO_ACCION = "GENERAR_REPORTE_ASISTENCIA";
     private static final String TIPO_ACCION_AUSENTES = "GENERAR_REPORTE_AUSENTES";
     private static final Pattern SNAPSHOT_AUSENTES = Pattern.compile("snapshot=([A-Za-z0-9_-]+)");
+    private static final Pattern SNAPSHOT_ASISTENCIA =
+        Pattern.compile("(?:^|;)snapshot=([A-Za-z0-9_-]+)(?:;|$)");
     private static final DateTimeFormatter FORMATO_FECHA_HORA =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss XXX");
 
@@ -151,9 +153,18 @@ public class ReporteAsistenciaServicio {
         int asistentes = padron.size() - ausentes.size();
 
         return new ReporteAusentesRespuesta(
-                examen.idExamen(), examen.codigoExamen(), examen.nombreExamen(),
-                examen.asignatura(), examen.fechaExamen(), examen.horaInicio(),
-                ausentes.size(), asistentes, padron.size(), ausentes);
+            examen.idExamen(),
+            examen.codigoExamen(),
+            examen.nombreExamen(),
+            examen.asignatura(),
+            examen.fechaExamen(),
+            examen.horaInicio(),
+            ausentes.size(),
+            asistentes,
+            padron.size(),
+            ausentes,
+            null
+        );
     }
 
     @Transactional
@@ -176,12 +187,26 @@ public class ReporteAsistenciaServicio {
                 + ";ausentes=" + reporte.totalAusentes()
                 + ";padron=" + reporte.totalPadron()
                 + ";snapshot=" + snapshot;
-        jdbc.update("""
+        Long idRegistro = jdbc.queryForObject("""
                 INSERT INTO seguridad.log_actividad
                     (id_usuario, tipo_accion, descripcion, ip_origen, fecha, exitosa)
                 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, TRUE)
-                """, idGenerador, TIPO_ACCION_AUSENTES, descripcion, ipOrigen);
-        return reporte;
+                RETURNING id_log
+                """, Long.class, idGenerador, TIPO_ACCION_AUSENTES, descripcion, ipOrigen);
+
+        return new ReporteAusentesRespuesta(
+                reporte.idExamen(),
+                reporte.codigoExamen(),
+                reporte.nombreExamen(),
+                reporte.asignatura(),
+                reporte.fechaExamen(),
+                reporte.horaInicio(),
+                reporte.totalAusentes(),
+                reporte.totalAsistentes(),
+                reporte.totalPadron(),
+                reporte.estudiantesAusentes(),
+                idRegistro
+        );
     }
 
     @Transactional(readOnly = true)
@@ -236,29 +261,77 @@ public class ReporteAsistenciaServicio {
         }
         try {
             byte[] snapshot = Base64.getUrlDecoder().decode(matcher.group(1));
-            return decodificarReporteAusentes(snapshot);
+
+            ReporteAusentesRespuesta reporte = decodificarReporteAusentes(snapshot);
+
+            return new ReporteAusentesRespuesta(
+                    reporte.idExamen(),
+                    reporte.codigoExamen(),
+                    reporte.nombreExamen(),
+                    reporte.asignatura(),
+                    reporte.fechaExamen(),
+                    reporte.horaInicio(),
+                    reporte.totalAusentes(),
+                    reporte.totalAsistentes(),
+                    reporte.totalPadron(),
+                    reporte.estudiantesAusentes(),
+                    idReporte
+            );
         } catch (IOException | IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "No se pudo leer el reporte guardado", ex);
         }
     }
 
+    
     @Transactional
     public ReporteAsistenciaRespuesta generar(Long idExamen, Long idGenerador, String ipOrigen) {
         if (idExamen == null || idExamen <= 0 || idGenerador == null || idGenerador <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Examen o usuario inválido");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Examen o usuario inválido");
         }
 
         ReporteAsistenciaExamenRespuesta examen = buscarExamen(idExamen);
         List<ReporteAsistenciaDetalleRespuesta> estudiantes = consultarPadron(idExamen);
+
         int asistentes = (int) estudiantes.stream()
                 .filter(estudiante -> "ASISTIO".equals(estudiante.estadoAsistencia()))
                 .count();
+
         int ausentes = estudiantes.size() - asistentes;
+
+        ReporteAsistenciaRespuesta datos = new ReporteAsistenciaRespuesta(
+                null,
+                idExamen,
+                examen.nombreExamen(),
+                examen.asignatura(),
+                examen.fechaExamen(),
+                examen.horaInicio(),
+                null,
+                null,
+                estudiantes.size(),
+                asistentes,
+                ausentes,
+                estudiantes
+        );
+
+        final String snapshot;
+
+        try {
+            snapshot = codificarReporteAsistencia(datos);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "No se pudo conservar el reporte de asistencia",
+                    ex
+            );
+        }
+
         String descripcion = "idExamen=" + idExamen
                 + ";asistentes=" + asistentes
                 + ";ausentes=" + ausentes
-                + ";Reporte de asistencia: " + examen.nombreExamen();
+                + ";padron=" + estudiantes.size()
+                + ";snapshot=" + snapshot;
 
         Long idRegistro = jdbc.queryForObject("""
                 INSERT INTO seguridad.log_actividad
@@ -277,7 +350,7 @@ public class ReporteAsistenciaServicio {
         }
 
         List<GeneracionReporte> registros = jdbc.query("""
-                SELECT l.id_log, l.fecha, l.id_usuario,
+                SELECT l.id_log, l.fecha, l.id_usuario, l.descripcion,
                        COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido)), ''), 'Administrador') AS nombre_generador,
                        substring(l.descripcion FROM 'idExamen=([0-9]+)') AS id_examen
                 FROM seguridad.log_actividad l
@@ -286,13 +359,45 @@ public class ReporteAsistenciaServicio {
                 """, (rs, fila) -> new GeneracionReporte(
                 rs.getLong("id_log"), rs.getObject("fecha", OffsetDateTime.class),
                 rs.getObject("id_usuario", Long.class), rs.getString("nombre_generador"),
-                rs.getString("id_examen") == null ? null : Long.valueOf(rs.getString("id_examen"))
+                rs.getString("id_examen") == null
+                        ? null : Long.valueOf(rs.getString("id_examen")),
+                rs.getString("descripcion")
         ), idReporte, TIPO_ACCION);
 
         if (registros.isEmpty() || registros.get(0).idExamen() == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reporte de asistencia no encontrado");
         }
         GeneracionReporte generacion = registros.get(0);
+        Matcher matcher = SNAPSHOT_ASISTENCIA.matcher(generacion.descripcion());
+
+        if (matcher.find()) {
+            try {
+                byte[] bytes = Base64.getUrlDecoder().decode(matcher.group(1));
+                ReporteAsistenciaRespuesta guardado = decodificarReporteAsistencia(bytes);
+
+                return new ReporteAsistenciaRespuesta(
+                        generacion.idLog(),
+                        guardado.idExamen(),
+                        guardado.nombreExamen(),
+                        guardado.asignatura(),
+                        guardado.fechaExamen(),
+                        guardado.horaInicio(),
+                        generacion.fechaGeneracion(),
+                        generacion.nombreGenerador(),
+                        guardado.totalPadron(),
+                        guardado.totalAsistentes(),
+                        guardado.totalAusentes(),
+                        guardado.estudiantes()
+                );
+            } catch (IOException | IllegalArgumentException ex) {
+                throw new ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        "No se pudo leer el reporte de asistencia guardado",
+                        ex
+                );
+            }
+        }
+
         ReporteAsistenciaExamenRespuesta examen = buscarExamen(generacion.idExamen());
         List<ReporteAsistenciaDetalleRespuesta> estudiantes = consultarPadron(generacion.idExamen());
         int asistentes = (int) estudiantes.stream()
@@ -446,6 +551,123 @@ public class ReporteAsistenciaServicio {
         }, idExamen, idExamen);
     }
 
+
+private static String codificarReporteAsistencia(
+        ReporteAsistenciaRespuesta reporte) throws IOException {
+
+    try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+         DataOutputStream salida = new DataOutputStream(bytes)) {
+
+        salida.writeInt(1);
+
+        escribirLong(salida, reporte.idExamen());
+        escribirTexto(salida, reporte.nombreExamen());
+        escribirTexto(salida, reporte.asignatura());
+        escribirTexto(salida, reporte.fechaExamen() == null
+                ? null : reporte.fechaExamen().toString());
+        escribirTexto(salida, reporte.horaInicio() == null
+                ? null : reporte.horaInicio().toString());
+
+        salida.writeInt(reporte.totalPadron());
+        salida.writeInt(reporte.totalAsistentes());
+        salida.writeInt(reporte.totalAusentes());
+        salida.writeInt(reporte.estudiantes().size());
+
+        for (ReporteAsistenciaDetalleRespuesta estudiante : reporte.estudiantes()) {
+            escribirLong(salida, estudiante.idEstudiante());
+            escribirTexto(salida, estudiante.codigoEstudiante());
+            escribirTexto(salida, estudiante.nombreCompleto());
+            escribirTexto(salida, estudiante.estadoAsistencia());
+            escribirTexto(salida, estudiante.fechaHoraIngreso() == null
+                    ? null : estudiante.fechaHoraIngreso().toString());
+        }
+
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(bytes.toByteArray());
+    }
+}
+
+    private static ReporteAsistenciaRespuesta decodificarReporteAsistencia(
+            byte[] snapshot) throws IOException {
+
+        try (DataInputStream entrada = new DataInputStream(
+                new ByteArrayInputStream(snapshot))) {
+
+            if (entrada.readInt() != 1) {
+                throw new IOException("Versión de reporte guardado no reconocida");
+            }
+
+            Long idExamen = leerLong(entrada);
+            String nombreExamen = leerTexto(entrada);
+            String asignatura = leerTexto(entrada);
+            String fechaExamen = leerTexto(entrada);
+            String horaInicio = leerTexto(entrada);
+
+            int totalPadron = entrada.readInt();
+            int totalAsistentes = entrada.readInt();
+            int totalAusentes = entrada.readInt();
+            int cantidad = entrada.readInt();
+
+            if (cantidad < 0 || cantidad > 250_000) {
+                throw new IOException("Cantidad de estudiantes inválida");
+            }
+
+            if (totalPadron != cantidad
+                    || totalAsistentes < 0
+                    || totalAusentes < 0
+                    || totalAsistentes + totalAusentes != cantidad) {
+                throw new IOException("Totales inválidos en el reporte guardado");
+            }
+
+            List<ReporteAsistenciaDetalleRespuesta> estudiantes =
+                    new java.util.ArrayList<>(cantidad);
+
+            for (int i = 0; i < cantidad; i++) {
+                Long idEstudiante = leerLong(entrada);
+                String codigo = leerTexto(entrada);
+                String nombre = leerTexto(entrada);
+                String estado = leerTexto(entrada);
+                String fechaIngreso = leerTexto(entrada);
+
+                estudiantes.add(new ReporteAsistenciaDetalleRespuesta(
+                        idEstudiante,
+                        codigo,
+                        nombre,
+                        estado,
+                        fechaIngreso == null
+                                ? null : OffsetDateTime.parse(fechaIngreso)
+                ));
+            }
+
+            if (entrada.available() != 0) {
+                throw new IOException(
+                        "El reporte guardado contiene datos adicionales");
+            }
+
+            return new ReporteAsistenciaRespuesta(
+                    null,
+                    idExamen,
+                    nombreExamen,
+                    asignatura,
+                    fechaExamen == null ? null : LocalDate.parse(fechaExamen),
+                    horaInicio == null ? null : LocalTime.parse(horaInicio),
+                    null,
+                    null,
+                    totalPadron,
+                    totalAsistentes,
+                    totalAusentes,
+                    estudiantes
+            );
+
+        } catch (RuntimeException ex) {
+            throw new IOException(
+                    "No se pudo interpretar el reporte de asistencia guardado",
+                    ex
+            );
+        }
+    }
+
     private static String codificarReporteAusentes(ReporteAusentesRespuesta reporte) throws IOException {
         try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
              DataOutputStream salida = new DataOutputStream(bytes)) {
@@ -506,10 +728,18 @@ public class ReporteAsistenciaServicio {
                 throw new IOException("El reporte guardado contiene datos adicionales");
             }
             return new ReporteAusentesRespuesta(
-                    idExamen, codigoExamen, nombreExamen, asignatura,
+                    idExamen,
+                    codigoExamen,
+                    nombreExamen,
+                    asignatura,
                     fechaExamen == null ? null : LocalDate.parse(fechaExamen),
                     horaInicio == null ? null : LocalTime.parse(horaInicio),
-                    totalAusentes, totalAsistentes, totalPadron, ausentes);
+                    totalAusentes,
+                    totalAsistentes,
+                    totalPadron,
+                    ausentes,
+                    null
+            );
         } catch (RuntimeException ex) {
             throw new IOException("No se pudo interpretar el reporte guardado", ex);
         }
@@ -565,6 +795,7 @@ public class ReporteAsistenciaServicio {
             OffsetDateTime fechaGeneracion,
             Long idGenerador,
             String nombreGenerador,
-            Long idExamen
+            Long idExamen,
+            String descripcion
     ) {}
 }
