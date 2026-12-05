@@ -1446,39 +1446,47 @@ public class UsuarioServicio {
         Usuario usuarioGuardado =
                 usuarioRepositorio.save(usuario);
 
-        if(datos.idsMaterias() != null
-                && !datos.idsMaterias().isEmpty()){
+        String nombreRolDestino = usuarioGuardado.getRol() == null
+                ? ""
+                : String.valueOf(usuarioGuardado.getRol().getNombreRol()).trim();
 
-            List<Long> idsMaterias =
-                    datos.idsMaterias()
-                            .stream()
-                            .distinct()
-                            .toList();
+        if("DOCENTE".equalsIgnoreCase(nombreRolDestino)){
 
-            List<Materia> materias =
-                    materiaRepositorio.findAllById(
-                            idsMaterias
+            if(datos.idsMaterias() != null
+                    && !datos.idsMaterias().isEmpty()){
+
+                List<Long> idsMaterias =
+                        datos.idsMaterias()
+                                .stream()
+                                .distinct()
+                                .toList();
+
+                List<Materia> materias =
+                        materiaRepositorio.findAllById(
+                                idsMaterias
+                        );
+
+                if(materias.size() != idsMaterias.size()){
+
+                    throw new RuntimeException(
+                            "Una o m�s materias seleccionadas no existen"
                     );
 
-            if(materias.size() != idsMaterias.size()){
+                }
 
-                throw new RuntimeException(
-                        "Una o más materias seleccionadas no existen"
+                for(Materia materia : materias){
+
+                    materia.setDocente(
+                            usuarioGuardado
+                    );
+
+                }
+
+                materiaRepositorio.saveAll(
+                        materias
                 );
 
             }
-
-            for(Materia materia : materias){
-
-                materia.setDocente(
-                        usuarioGuardado
-                );
-
-            }
-
-            materiaRepositorio.saveAll(
-                    materias
-            );
 
         }
 
