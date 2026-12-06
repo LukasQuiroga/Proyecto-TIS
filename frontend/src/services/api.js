@@ -224,7 +224,12 @@ export default api;
 
 if (typeof window !== "undefined") {
   const sincronizarPendientes = () => void sincronizarCola(api);
+  const sincronizarAlVolver = () => {
+    if (document.visibilityState === "visible") sincronizarPendientes();
+  };
   window.addEventListener("online", sincronizarPendientes);
+  window.addEventListener("focus", sincronizarAlVolver);
+  document.addEventListener("visibilitychange", sincronizarAlVolver);
   window.addEventListener("exampass:session-ready", sincronizarPendientes);
   window.addEventListener("load", sincronizarPendientes, { once: true });
   if (document.readyState === "complete") sincronizarPendientes();

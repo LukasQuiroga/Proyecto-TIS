@@ -164,7 +164,7 @@ public class IngresoExamenServicio {
         accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
 
         validarExistencia(idExamen, idEstudiante);
-        validarExamenVigente(idExamen);
+        validarExamenVigente(idExamen, fechaHoraDispositivo);
 
         if (!usuarios.existsById(idResponsable)) {
             throw new ResponseStatusException(
@@ -197,13 +197,6 @@ public class IngresoExamenServicio {
 
         int insertados;
         if (fechaHoraDispositivo != null) {
-            if (fechaHoraDispositivo.isAfter(OffsetDateTime.now().plusMinutes(5))) {
-                throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "La fecha del ingreso no puede estar en el futuro"
-                );
-            }
-
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
                     (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso, metodo_registro)
@@ -211,12 +204,18 @@ public class IngresoExamenServicio {
                 FROM academico.examen e
                 WHERE e.id_examen = ?
                 AND e.estado = 'ACTIVO'
-                AND (e.fecha_examen + e.hora_fin) >
-                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                AND e.fecha_examen IS NOT NULL
+                AND e.hora_inicio IS NOT NULL
+                AND e.hora_fin IS NOT NULL
+                AND (e.fecha_examen + e.hora_inicio) <=
+                    (CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'America/La_Paz')
+                AND (e.fecha_examen + e.hora_fin) >=
+                    (CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'America/La_Paz')
                 ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
                 DO NOTHING
                 """, idExamen, idEstudiante, idResponsable,
-                    fechaHoraDispositivo, metodoRegistro, idExamen);
+                    fechaHoraDispositivo, metodoRegistro, idExamen,
+                    fechaHoraDispositivo, fechaHoraDispositivo);
         } else {
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
@@ -234,7 +233,7 @@ public class IngresoExamenServicio {
         }
 
         if (insertados == 0) {
-            validarExamenVigente(idExamen);
+            validarExamenVigente(idExamen, fechaHoraDispositivo);
             intentos.registrar(idExamen, idEstudiante, idResponsable,
                 String.valueOf(idEstudiante), "SISTEMA", "Ingreso duplicado", null);
             throw new ResponseStatusException(
@@ -264,6 +263,46 @@ public class IngresoExamenServicio {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "El examen no está activo o su horario ya finalizó"
+            );
+        }
+    }
+
+    private void validarExamenVigente(
+            Long idExamen,
+            OffsetDateTime fechaHoraDispositivo) {
+        if (fechaHoraDispositivo == null) {
+            validarExamenVigente(idExamen);
+            return;
+        }
+
+        if (fechaHoraDispositivo.isAfter(OffsetDateTime.now().plusMinutes(5))) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La fecha del ingreso no puede estar en el futuro"
+            );
+        }
+
+        Boolean dentroDelHorario = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM academico.examen
+                    WHERE id_examen = ?
+                    AND estado = 'ACTIVO'
+                    AND fecha_examen IS NOT NULL
+                    AND hora_inicio IS NOT NULL
+                    AND hora_fin IS NOT NULL
+                    AND (fecha_examen + hora_inicio) <=
+                        (CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'America/La_Paz')
+                    AND (fecha_examen + hora_fin) >=
+                        (CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'America/La_Paz')
+                )
+                """, Boolean.class, idExamen,
+                fechaHoraDispositivo, fechaHoraDispositivo);
+
+        if (!Boolean.TRUE.equals(dentroDelHorario)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "La hora del ingreso no está dentro del horario del examen activo"
             );
         }
     }

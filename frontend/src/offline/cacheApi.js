@@ -269,6 +269,21 @@ export async function obtenerRespuestaGet(config) {
     const bd = await abrirBd();
     if (!bd) return null;
 
+    const ruta = new URL(
+      (config.url || "").replace(/^\/+/, ""),
+      new URL(config.baseURL || "/", window.location.origin),
+    ).pathname;
+    if (ruta.endsWith("/usuarios/paginado")) {
+      const listadoCompleto = await obtenerListadoUsuariosOffline(
+        bd,
+        idUsuario,
+        ruta,
+        config.params || {},
+        config,
+      );
+      if (listadoCompleto) return listadoCompleto;
+    }
+
     return await new Promise((resolve, reject) => {
       const transaccion = bd.transaction(ALMACEN, "readonly");
       const solicitud = transaccion
@@ -297,6 +312,148 @@ export async function obtenerRespuestaGet(config) {
     });
   } catch (error) {
     console.warn("No se pudo leer la consulta guardada offline:", error);
+    return null;
+  }
+}
+
+async function obtenerListadoUsuariosOffline(
+  bd,
+  idUsuario,
+  ruta,
+  params,
+  config,
+) {
+  try {
+    const prefijo = `${idUsuario}|GET|${ruta}?`;
+    const registros = await new Promise((resolve, reject) => {
+      const solicitud = bd
+        .transaction(ALMACEN, "readonly")
+        .objectStore(ALMACEN)
+        .getAll();
+      solicitud.onsuccess = () => resolve(solicitud.result);
+      solicitud.onerror = () => reject(solicitud.error);
+    });
+    const paginas = registros
+      .filter(
+        (registro) =>
+          registro.idUsuario === String(idUsuario) &&
+          registro.clave.startsWith(prefijo),
+      )
+      .map((registro) => {
+        const consulta = new URLSearchParams(
+          registro.clave.slice(prefijo.length),
+        );
+        const tieneFiltros = [...consulta.keys()].some(
+          (nombre) => !["page", "size"].includes(nombre),
+        );
+        return {
+          consulta,
+          tieneFiltros,
+          data: registro.data,
+          actualizado: registro.actualizado,
+        };
+      })
+      .filter(
+        (pagina) => !pagina.tieneFiltros && Array.isArray(pagina.data?.content),
+      );
+
+    if (!paginas.length) return null;
+    const tamanios = [
+      ...new Set(
+        paginas.map((pagina) => Number(pagina.consulta.get("size")) || 10),
+      ),
+    ].sort((a, b) => (a === 10 ? -1 : b === 10 ? 1 : a - b));
+    let tamanioBase;
+    let paginasPorNumero;
+    let primera;
+    let totalPaginasBase;
+    for (const tamanio of tamanios) {
+      const candidatas = new Map(
+        paginas
+          .filter((pagina) => Number(pagina.consulta.get("size")) === tamanio)
+          .map((pagina) => [
+            Number(pagina.consulta.get("page")) || 0,
+            pagina.data,
+          ]),
+      );
+      const primeraCandidata = candidatas.get(0);
+      const totalCandidatas = Number(primeraCandidata?.totalPages) || 1;
+      if (
+        primeraCandidata &&
+        candidatas.size >= totalCandidatas &&
+        Array.from({ length: totalCandidatas }, (_, index) =>
+          candidatas.has(index),
+        ).every(Boolean)
+      ) {
+        tamanioBase = tamanio;
+        paginasPorNumero = candidatas;
+        primera = primeraCandidata;
+        totalPaginasBase = totalCandidatas;
+        break;
+      }
+    }
+    if (!primera) return null;
+
+    const todos = Array.from(
+      { length: totalPaginasBase },
+      (_, numero) => paginasPorNumero.get(numero)?.content || [],
+    ).flat();
+    const buscar = (valor) =>
+      String(valor ?? "")
+        .trim()
+        .toLocaleLowerCase();
+    const filtros = Object.fromEntries(
+      Object.entries(params).map(([nombre, valor]) => [nombre, buscar(valor)]),
+    );
+    const filtrados = todos.filter((usuario) => {
+      const campos = {
+        nombre: usuario.nombre,
+        apellido: usuario.apellido,
+        ci: usuario.carnetIdentidad,
+        correo: usuario.correo,
+        rol: usuario.nombreRol,
+      };
+      if (
+        Object.entries(campos).some(
+          ([campo, valor]) =>
+            filtros[campo] && !buscar(valor).includes(filtros[campo]),
+        )
+      )
+        return false;
+      if (filtros.estado) {
+        const activo = Boolean(usuario.activo);
+        if ((filtros.estado === "activo") !== activo) return false;
+      }
+      return true;
+    });
+    const pagina = Math.max(0, Number(params.page) || 0);
+    const size = Math.max(1, Number(params.size) || tamanioBase);
+    const content = filtrados.slice(pagina * size, (pagina + 1) * size);
+    return {
+      data: {
+        ...primera,
+        content,
+        totalElements: filtrados.length,
+        totalPages: Math.ceil(filtrados.length / size),
+        number: pagina,
+        size,
+        numberOfElements: content.length,
+        first: pagina === 0,
+        last: pagina >= Math.ceil(filtrados.length / size) - 1,
+        empty: content.length === 0,
+      },
+      status: 200,
+      statusText: "Listado local offline",
+      headers: {},
+      config,
+      request: null,
+      desdeCacheOffline: true,
+      cacheActualizada: Math.min(
+        ...paginas.map((registro) => registro.actualizado || Date.now()),
+      ),
+    };
+  } catch (error) {
+    console.warn("No se pudo construir el listado local de usuarios:", error);
     return null;
   }
 }

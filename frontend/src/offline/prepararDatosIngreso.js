@@ -51,6 +51,13 @@ function consultasInicialesOffline(usuario, permisos) {
   }
   if (permisos.includes("GESTIONAR_ROLES")) {
     consultas.push({ url: "/roles" }, { url: "/permisos" });
+  } else if (permisos.includes("REGISTRAR_USUARIOS")) {
+    consultas.push(
+      { url: "/roles" },
+      { url: "/usuarios/materias" },
+      { url: "/facultades" },
+      { url: "/carreras" },
+    );
   }
   if (permisos.includes("GESTIONAR_MATERIAS")) {
     consultas.push(
@@ -58,6 +65,16 @@ function consultasInicialesOffline(usuario, permisos) {
       { url: "/facultades" },
       { url: "/carreras" },
       { url: "/usuarios/materias" },
+    );
+  }
+  if (permisos.includes("GESTIONAR_EXAMENES")) {
+    consultas.push(
+      { url: "/examenes" },
+      { url: "/examenes/estudiantes" },
+      { url: "/usuarios/materias" },
+      { url: "/facultades" },
+      { url: "/carreras" },
+      { url: "/asignaturas" },
     );
   }
   if (permisos.includes("GESTIONAR_HABILITACIONES")) {
@@ -98,6 +115,23 @@ function consultasInicialesOffline(usuario, permisos) {
   return consultas;
 }
 
+function idDeExamen(examen) {
+  return examen?.idExamen ?? examen?.id ?? null;
+}
+
+function idDeUsuario(usuario) {
+  return usuario?.idEstudiante ?? usuario?.idUsuario ?? usuario?.id ?? null;
+}
+
+function idDeReporte(reporte) {
+  return reporte?.idReporte ?? reporte?.id ?? null;
+}
+
+function elementosDe(data) {
+  if (Array.isArray(data)) return data;
+  return data?.content || data?.items || data?.resultados || [];
+}
+
 export function leerEstadoPreparacionIngreso() {
   try {
     return JSON.parse(sessionStorage.getItem(CLAVE_ESTADO) || "null");
@@ -108,6 +142,12 @@ export function leerEstadoPreparacionIngreso() {
 
 export function prepararDatosOfflineUsuario(usuario, permisos = []) {
   const idUsuario = usuario?.idUsuario ?? usuario;
+  const nombreRol =
+    usuario?.nombreRol ??
+    usuario?.rol?.nombreRol ??
+    usuario?.rol?.nombre ??
+    (typeof usuario?.rol === "string" ? usuario.rol : "");
+  const rol = String(nombreRol).trim().toUpperCase();
   const clave = String(idUsuario);
   if (!navigator.onLine || !idUsuario) return Promise.resolve(null);
   if (preparacionesActivas.has(clave)) return preparacionesActivas.get(clave);
@@ -130,12 +170,14 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
       permisos.includes("CONTROL_INGRESO") ||
       permisos.includes("CONTROL_INGRESO_AUXILIAR");
     let examenesParaReporte = [];
+    let examenes = [];
+    const datosIniciales = new Map();
 
     try {
       try {
         await navigator.storage?.persist?.();
       } catch {
-        // El navegador puede denegar almacenamiento persistente; IndexedDB sigue disponible.
+        // El navegador puede denegar el almacenamiento persistente; IndexedDB sigue disponible.
       }
 
       await ejecutarConLimite(
@@ -150,6 +192,7 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
               consulta.url,
               consulta.params,
             );
+            datosIniciales.set(consulta.url, datos);
             if (
               consulta.url === "/reportes/asistencia/examenes" &&
               Array.isArray(datos)
@@ -166,6 +209,87 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
           }
         },
       );
+
+      const prepararDetalles = async (items, crearUrl, etiqueta) => {
+        const tareas = elementosDe(items)
+          .map((item) => crearUrl(item))
+          .filter(Boolean);
+        await ejecutarConLimite(tareas, 3, async (url) => {
+          try {
+            await obtenerYConfirmarCache(url);
+          } catch (error) {
+            fallidos += 1;
+            console.warn(`No se pudo preparar ${etiqueta}:`, url, error);
+          }
+        });
+      };
+
+      if (permisos.includes("GENERAR_REPORTES")) {
+        const historiales = [
+          [
+            "/reportes/asistencia/historial",
+            (item) => `/reportes/asistencia/${idDeReporte(item)}`,
+          ],
+          [
+            "/reportes/asistencia/ausentes/historial",
+            (item) => `/reportes/asistencia/ausentes/${idDeReporte(item)}`,
+          ],
+          [
+            "/reportes/accesos-incorrectos/historial",
+            (item) => `/reportes/accesos-incorrectos/${idDeReporte(item)}`,
+          ],
+          [
+            "/reportes/horarios/historial",
+            (item) => `/reportes/horarios/${idDeReporte(item)}`,
+          ],
+        ];
+        for (const [url, crearUrl] of historiales) {
+          await prepararDetalles(
+            datosIniciales.get(url),
+            (item) => (idDeReporte(item) == null ? null : crearUrl(item)),
+            "el detalle de un reporte",
+          );
+        }
+      }
+
+      if (permisos.includes("VER_AUDITORIA")) {
+        await prepararDetalles(
+          datosIniciales.get("/logs"),
+          (item) => {
+            const idLog = item.idLog ?? item.id ?? item.idAuditoria;
+            return idLog == null ? null : `/logs/${idLog}`;
+          },
+          "un detalle de auditoría",
+        );
+      }
+
+      if (permisos.includes("CONSULTAR_USUARIOS")) {
+        const primeraPagina = datosIniciales.get("/usuarios/paginado");
+        const totalPaginas = Number(primeraPagina?.totalPages) || 0;
+        const limitePaginas = Math.min(totalPaginas, 500);
+        if (totalPaginas > limitePaginas) fallidos += 1;
+        await ejecutarConLimite(
+          Array.from(
+            { length: Math.max(0, limitePaginas - 1) },
+            (_, indice) => ({
+              url: "/usuarios/paginado",
+              params: { page: indice + 1, size: 10 },
+            }),
+          ),
+          3,
+          async (consulta) => {
+            try {
+              await obtenerYConfirmarCache(consulta.url, consulta.params);
+            } catch (error) {
+              fallidos += 1;
+              console.warn(
+                "No se pudo preparar una página del listado de usuarios:",
+                error,
+              );
+            }
+          },
+        );
+      }
 
       if (permisos.includes("GENERAR_REPORTES")) {
         const consultasAusentes = examenesParaReporte
@@ -189,12 +313,39 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
 
       if (permisos.includes("GESTIONAR_EXAMENES")) {
         try {
-          const listaGestion = await obtenerYConfirmarCache("/examenes");
+          const listaGestion =
+            datosIniciales.get("/examenes") ||
+            (await obtenerYConfirmarCache("/examenes"));
+          datosIniciales.set("/examenes", listaGestion);
           const examenesGestion = Array.isArray(listaGestion)
             ? listaGestion
             : [];
+          const materias = datosIniciales.get("/asignaturas");
+          const tareasMaterias = (Array.isArray(materias) ? materias : [])
+            .map(
+              (materia) =>
+                materia.idAsignatura ?? materia.idMateria ?? materia.id,
+            )
+            .filter((id) => id != null)
+            .flatMap((id) => [
+              `/asignaturas/${id}`,
+              `/asignaturas/${id}/grupos`,
+              `/examenes/materias/${id}/plan-de-estudios`,
+            ]);
+          await ejecutarConLimite(tareasMaterias, 4, async (url) => {
+            try {
+              await obtenerYConfirmarCache(url);
+            } catch (error) {
+              fallidos += 1;
+              console.warn(
+                "No se pudo preparar un catálogo académico:",
+                url,
+                error,
+              );
+            }
+          });
           await ejecutarConLimite(examenesGestion, 4, async (examen) => {
-            const idExamen = examen.idExamen ?? examen.id;
+            const idExamen = idDeExamen(examen);
             if (idExamen == null) return;
             try {
               await obtenerYConfirmarCache(`/examenes/${idExamen}`);
@@ -216,6 +367,118 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
         }
       }
 
+      if (permisos.includes("GESTIONAR_HABILITACIONES") || rol === "DOCENTE") {
+        const idsExamenes = new Set(
+          examenes
+            .map(idDeExamen)
+            .filter((id) => id != null)
+            .map(String),
+        );
+        const examenesGestion = datosIniciales.get("/examenes");
+        if (Array.isArray(examenesGestion)) {
+          examenesGestion.forEach((examen) => {
+            const id = idDeExamen(examen);
+            if (id != null) idsExamenes.add(String(id));
+          });
+        }
+
+        const tareas = [];
+        for (const idExamen of idsExamenes) {
+          if (permisos.includes("GESTIONAR_HABILITACIONES")) {
+            tareas.push(`/habilitaciones/examenes/${idExamen}`);
+          }
+          if (rol === "DOCENTE") {
+            tareas.push(
+              `/expulsiones/examenes/${idExamen}/estudiantes`,
+              `/expulsiones/examenes/${idExamen}/historial`,
+            );
+          }
+        }
+        await ejecutarConLimite([...new Set(tareas)], 4, async (url) => {
+          try {
+            const datos = await obtenerYConfirmarCache(url);
+            if (
+              url.includes("/habilitaciones/examenes/") &&
+              Array.isArray(datos)
+            ) {
+              const coincidencia = url.match(
+                /\/habilitaciones\/examenes\/(\d+)/,
+              );
+              const idExamen = coincidencia?.[1];
+              if (idExamen) {
+                await ejecutarConLimite(datos, 4, async (estudiante) => {
+                  const idEstudiante = idDeUsuario(estudiante);
+                  if (idEstudiante == null) return;
+                  await Promise.allSettled([
+                    obtenerYConfirmarCache(
+                      `/habilitaciones/examenes/${idExamen}/estudiantes/${idEstudiante}`,
+                    ),
+                    obtenerYConfirmarCache(
+                      `/habilitaciones/examenes/${idExamen}/estudiantes/${idEstudiante}/historial`,
+                    ),
+                  ]);
+                });
+              }
+            }
+          } catch (error) {
+            fallidos += 1;
+            console.warn(
+              "No se pudo preparar la vista de habilitaciones/expulsiones:",
+              url,
+              error,
+            );
+          }
+        });
+      }
+
+      if (rol === "ESTUDIANTE") {
+        try {
+          const materias = await obtenerYConfirmarCache(
+            "/inscripciones-qr/materias/estudiante",
+          );
+          datosIniciales.set("/inscripciones-qr/materias/estudiante", materias);
+        } catch (error) {
+          fallidos += 1;
+          console.warn(
+            "No se pudieron preparar las materias del estudiante:",
+            error,
+          );
+        }
+      }
+
+      if (rol === "ADMINISTRADOR") {
+        try {
+          const situaciones = await obtenerYConfirmarCache(
+            "/situaciones-excepcionales",
+          );
+          const lista = Array.isArray(situaciones)
+            ? situaciones
+            : situaciones?.content || situaciones?.items || [];
+          const tareasSituaciones = lista
+            .map((situacion) => situacion.idSituacion ?? situacion.id)
+            .filter((id) => id != null)
+            .map((id) => `/situaciones-excepcionales/${id}`);
+          await ejecutarConLimite(tareasSituaciones, 3, async (url) => {
+            try {
+              await obtenerYConfirmarCache(url);
+            } catch (error) {
+              fallidos += 1;
+              console.warn(
+                "No se pudo preparar el detalle de una situación:",
+                url,
+                error,
+              );
+            }
+          });
+        } catch (error) {
+          fallidos += 1;
+          console.warn(
+            "No se pudo preparar el historial de situaciones:",
+            error,
+          );
+        }
+      }
+
       if (!puedeUsarIngreso) {
         const resultado = {
           idUsuario: clave,
@@ -230,12 +493,14 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
         return resultado;
       }
 
-      const [examenesDisponibles, listaExamenes] = await Promise.all([
-        obtenerYConfirmarCache("/ingresos/examenes/disponibles"),
-        obtenerYConfirmarCache(
-          "/ingresos/examenes/identificar-documento/examenes",
-        ),
-      ]);
+      const [examenesDisponibles, listaExamenes] = puedeUsarIngreso
+        ? await Promise.all([
+            obtenerYConfirmarCache("/ingresos/examenes/disponibles"),
+            obtenerYConfirmarCache(
+              "/ingresos/examenes/identificar-documento/examenes",
+            ),
+          ])
+        : [[], []];
       const examenesPorId = new Map();
       [
         ...(Array.isArray(examenesDisponibles) ? examenesDisponibles : []),
@@ -245,7 +510,7 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
           examenesPorId.set(String(examen.idExamen), examen);
         }
       });
-      const examenes = [...examenesPorId.values()];
+      examenes = [...examenesPorId.values()];
       const listas = new Array(examenes.length);
       await ejecutarConLimite(examenes, 4, async (examen, indice) => {
         try {
@@ -341,6 +606,9 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
       }
 
       if (permisos.includes("GENERAR_REPORTES")) {
+        const examenesParaConsulta = examenes.length
+          ? examenes
+          : examenesParaReporte;
         const consultasReportes = [
           { url: "/ingresos/examenes/registrados" },
           { url: "/ingresos/examenes/registrados/resumen" },
@@ -354,8 +622,9 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
             url: "/ingresos/examenes/registrados/resumen/listado",
             params: { tipo: "RECHAZADOS" },
           },
-          ...examenes.flatMap((examen) => {
-            const idExamen = Number(examen.idExamen);
+          ...examenesParaConsulta.flatMap((examen) => {
+            const idExamen = Number(idDeExamen(examen));
+            if (!Number.isSafeInteger(idExamen) || idExamen <= 0) return [];
             return [
               {
                 url: "/ingresos/examenes/registrados",
@@ -404,9 +673,11 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
         }
       }
 
-      const pares = listas.flatMap(({ examen, estudiantes }) =>
-        estudiantes.map((estudiante) => ({ examen, estudiante })),
-      );
+      const pares = puedeUsarIngreso
+        ? listas.flatMap(({ examen, estudiantes }) =>
+            estudiantes.map((estudiante) => ({ examen, estudiante })),
+          )
+        : [];
       const estudiantesUnicos = new Map();
       pares.forEach(({ estudiante }) => {
         const codigo = String(estudiante.codigoUniversitario || "").trim();
@@ -431,7 +702,7 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
       actualizar();
 
       await ejecutarConLimite(
-        Array.from(estudiantesUnicos.values()),
+        puedeUsarIngreso ? Array.from(estudiantesUnicos.values()) : [],
         4,
         async (estudiante) => {
           try {
