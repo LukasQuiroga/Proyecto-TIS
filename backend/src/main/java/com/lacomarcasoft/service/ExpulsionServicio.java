@@ -14,6 +14,9 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.lacomarcasoft.dto.response.HistorialExpulsionRespuesta;
+import com.lacomarcasoft.modelo.Examen;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -74,6 +77,45 @@ public class ExpulsionServicio {
 
         validarPropiedadDocente(idExamen, idResponsable);
 
+        Examen examen = examenes.getReferenceById(idExamen);
+
+        if (examen.getFechaExamen() == null
+                || examen.getHoraInicio() == null
+                || examen.getHoraFin() == null) {
+
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El examen no tiene un horario configurado"
+            );
+        }
+
+        LocalDateTime inicioExamen = LocalDateTime.of(
+                examen.getFechaExamen(),
+                examen.getHoraInicio()
+        );
+
+        LocalDateTime finExamen = LocalDateTime.of(
+                examen.getFechaExamen(),
+                examen.getHoraFin()
+        );
+
+        LocalDateTime fechaHoraExpulsion =
+                solicitud.fechaHoraExpulsion()
+                        .atZoneSameInstant(
+                                ZoneId.of("America/La_Paz")
+                        )
+                        .toLocalDateTime();
+
+        if (!finExamen.isAfter(inicioExamen)
+                || fechaHoraExpulsion.isBefore(inicioExamen)
+                || fechaHoraExpulsion.isAfter(finExamen)) {
+
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La fecha y hora de expulsión deben estar dentro del horario del examen"
+            );
+        }
+
         if (!usuarios.existsById(idEstudiante)) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
@@ -105,7 +147,7 @@ public class ExpulsionServicio {
 
         Expulsion expulsion = new Expulsion();
 
-        expulsion.setExamen(examenes.getReferenceById(idExamen));
+        expulsion.setExamen(examen);
         expulsion.setEstudiante(usuarios.getReferenceById(idEstudiante));
         expulsion.setResponsable(usuarios.getReferenceById(idResponsable));
         expulsion.setFechaHoraExpulsion(solicitud.fechaHoraExpulsion());
