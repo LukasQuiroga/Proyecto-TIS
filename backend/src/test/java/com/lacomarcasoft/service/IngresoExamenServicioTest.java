@@ -136,6 +136,12 @@ class IngresoExamenServicioTest {
         when(usuarios.existsById(2L)).thenReturn(true);
         when(usuarios.existsById(3L)).thenReturn(true);
 
+        when(jdbc.queryForObject(
+            anyString(),
+            eq(Boolean.class),
+            eq(1L)
+        )).thenReturn(true);
+
         when(correspondencia.comprobar(1L, 2L)).thenReturn(
             new CorrespondenciaExamenRespuesta(
                 1L, 2L, true, true, "Correspondencia confirmada"
@@ -153,7 +159,8 @@ class IngresoExamenServicioTest {
             eq(1L),
             eq(2L),
             eq(3L),
-            eq(metodo)
+            eq(metodo),
+            eq(1L)
         )).thenReturn(1);
 
         servicio.registrar(1L, 2L, 3L, null, metodo);
@@ -165,11 +172,14 @@ class IngresoExamenServicioTest {
             eq(1L),
             eq(2L),
             eq(3L),
-            eq(metodo)
+            eq(metodo),
+            eq(1L)
         );
 
         assertTrue(sql.getValue().contains("metodo_registro"));
-        assertTrue(sql.getValue().contains("VALUES (?, ?, ?, ?)"));
+        assertTrue(sql.getValue().contains("SELECT ?, ?, ?, ?"));
+        assertTrue(sql.getValue().contains("e.estado = 'ACTIVO'"));
+        assertTrue(sql.getValue().contains("e.hora_fin"));
     }
 
     @Test
@@ -202,6 +212,12 @@ class IngresoExamenServicioTest {
         when(usuarios.existsById(2L)).thenReturn(true);
         when(usuarios.existsById(3L)).thenReturn(true);
 
+        when(jdbc.queryForObject(
+            anyString(),
+            eq(Boolean.class),
+            eq(1L)
+        )).thenReturn(true);
+
         when(correspondencia.comprobar(1L, 2L)).thenReturn(
             new CorrespondenciaExamenRespuesta(
                 1L, 2L, true, true, "Correspondencia confirmada"
@@ -220,7 +236,8 @@ class IngresoExamenServicioTest {
             eq(2L),
             eq(3L),
             eq(fechaDispositivo),
-            eq("QR")
+            eq("QR"),
+            eq(1L)
         )).thenReturn(1);
 
         servicio.registrar(1L, 2L, 3L, fechaDispositivo, "QR");
@@ -233,10 +250,41 @@ class IngresoExamenServicioTest {
             eq(2L),
             eq(3L),
             eq(fechaDispositivo),
-            eq("QR")
+            eq("QR"),
+            eq(1L)
         );
 
         assertTrue(sql.getValue().contains("fecha_hora_ingreso, metodo_registro"));
-        assertTrue(sql.getValue().contains("VALUES (?, ?, ?, ?, ?)"));
+        assertTrue(sql.getValue().contains("SELECT ?, ?, ?, ?, ?"));
+        assertTrue(sql.getValue().contains("e.estado = 'ACTIVO'"));
+        assertTrue(sql.getValue().contains("e.hora_fin"));
+    }
+
+    @Test
+    void debeRechazarIngresoCuandoExamenFinalizo() {
+        when(examenes.existsById(1L)).thenReturn(true);
+        when(usuarios.existsById(2L)).thenReturn(true);
+
+        when(jdbc.queryForObject(
+            anyString(),
+            eq(Boolean.class),
+            eq(1L)
+        )).thenReturn(false);
+
+        ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.registrar(1L, 2L, 3L, null, "QR")
+        );
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(
+            "El examen no está activo o su horario ya finalizó",
+            error.getReason()
+        );
+
+        verify(jdbc, never()).update(
+            anyString(),
+            ArgumentMatchers.<Object>any()
+        );
     }
 }
