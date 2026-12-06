@@ -87,6 +87,40 @@ function formatearHora(valor) {
   });
 }
 
+function descripcionLegibleAuditoria(registro) {
+  const accionesReporte = {
+    GENERAR_REPORTE_ASISTENCIA: "asistencia",
+    GENERAR_REPORTE_AUSENTES: "ausentes",
+  };
+  const tipoReporte = accionesReporte[registro?.tipoAccion];
+  const descripcion = String(registro?.descripcion || "");
+
+  if (!tipoReporte) {
+    return descripcion || "Sin descripción disponible.";
+  }
+
+  const obtenerCampo = (nombre) => {
+    const coincidencia = descripcion.match(
+      new RegExp(`(?:^|;)${nombre}=([^;]*)`)
+    );
+    return coincidencia?.[1];
+  };
+
+  const idExamen = obtenerCampo("idExamen");
+  const asistentes = obtenerCampo("asistentes");
+  const ausentes = obtenerCampo("ausentes");
+  const padron = obtenerCampo("padron");
+  const referenciaExamen = idExamen ? ` del examen ${idExamen}` : "";
+
+  if ([asistentes, ausentes, padron].every((valor) => valor !== undefined)) {
+    return `Reporte de ${tipoReporte} generado${referenciaExamen}: ` +
+      `${asistentes} asistentes, ${ausentes} ausentes de ${padron} ` +
+      "estudiantes en el padrón.";
+  }
+
+  return `Se generó el reporte de ${tipoReporte}${referenciaExamen}.`;
+}
+
 
 function Auditoria() {
   const [busqueda, setBusqueda] = useState("");
@@ -628,7 +662,7 @@ function Auditoria() {
                                 </td>
 
                                 <td className="auditoria-descripcion">
-                                  {log.descripcion}
+                                  {descripcionLegibleAuditoria(log)}
                                 </td>
 
                                 <td className="auditoria-ip">
@@ -885,7 +919,7 @@ function Auditoria() {
                           <span>Descripción de la operación</span>
 
                           <p>
-                            {detalle.descripcion}
+                            {descripcionLegibleAuditoria(detalle)}
                           </p>
                         </div>
 

@@ -6,6 +6,9 @@ const ALMACEN_QR = "codigos-qr-offline";
 const MAX_RESPUESTAS_CACHEADAS = 10_000;
 const MAX_BYTES_RESPUESTA = 10_000_000;
 const MAX_BYTES_CACHE = 250_000_000;
+const LIMPIAR_CADA_ESCRITURAS = 20;
+let escriturasDesdeLimpieza = LIMPIAR_CADA_ESCRITURAS;
+let bytesDesdeLimpieza = 0;
 let aperturaBd;
 
 function idUsuarioActual() {
@@ -135,6 +138,15 @@ export async function guardarRespuestaGet(response) {
     });
     const transaccion = bd.transaction(ALMACEN, "readwrite");
     const almacen = transaccion.objectStore(ALMACEN);
+    escriturasDesdeLimpieza += 1;
+    bytesDesdeLimpieza += bytes;
+    const revisarLimites =
+      escriturasDesdeLimpieza >= LIMPIAR_CADA_ESCRITURAS ||
+      bytesDesdeLimpieza >= MAX_BYTES_RESPUESTA;
+    if (revisarLimites) {
+      escriturasDesdeLimpieza = 0;
+      bytesDesdeLimpieza = 0;
+    }
     transaccion.oncomplete = resolveGuardado;
     transaccion.onerror = () => rejectGuardado(transaccion.error);
     transaccion.onabort = () => rejectGuardado(transaccion.error);
@@ -146,33 +158,35 @@ export async function guardarRespuestaGet(response) {
       actualizado: Date.now(),
       bytes,
     });
-    const todas = almacen.getAll();
-    todas.onsuccess = () => {
-      const registros = todas.result.sort(
-        (a, b) => a.actualizado - b.actualizado,
-      );
-      let totalBytes = registros.reduce((total, registro) => {
-        const bytesRegistro = registro.bytes ?? bytesRespuesta(registro.data);
-        return total + bytesRegistro;
-      }, 0);
+    if (revisarLimites) {
+      const todas = almacen.getAll();
+      todas.onsuccess = () => {
+        const registros = todas.result.sort(
+          (a, b) => a.actualizado - b.actualizado,
+        );
+        let totalBytes = registros.reduce((total, registro) => {
+          const bytesRegistro = registro.bytes ?? bytesRespuesta(registro.data);
+          return total + bytesRegistro;
+        }, 0);
 
-      while (
-        registros.length > MAX_RESPUESTAS_CACHEADAS ||
-        totalBytes > MAX_BYTES_CACHE
-      ) {
-        const antiguo = registros.shift();
-        if (!antiguo) break;
-        totalBytes -= antiguo.bytes ?? bytesRespuesta(antiguo.data);
-        almacen.delete(antiguo.clave);
-      }
-    };
-    todas.onerror = () => {
-      try {
-        transaccion.abort();
-      } catch {
-        rejectGuardado(todas.error);
-      }
-    };
+        while (
+          registros.length > MAX_RESPUESTAS_CACHEADAS ||
+          totalBytes > MAX_BYTES_CACHE
+        ) {
+          const antiguo = registros.shift();
+          if (!antiguo) break;
+          totalBytes -= antiguo.bytes ?? bytesRespuesta(antiguo.data);
+          almacen.delete(antiguo.clave);
+        }
+      };
+      todas.onerror = () => {
+        try {
+          transaccion.abort();
+        } catch {
+          rejectGuardado(todas.error);
+        }
+      };
+    }
     await guardado;
     return true;
   } catch (error) {
@@ -283,6 +297,51 @@ export async function obtenerRespuestaGet(config) {
     });
   } catch (error) {
     console.warn("No se pudo leer la consulta guardada offline:", error);
+    return null;
+  }
+}
+
+export async function buscarEstudianteIdentificadoOffline(tipo, valor) {
+  const idUsuario = idUsuarioActual();
+  const campo =
+    tipo === "documento" ? "documentoIdentidad" : "codigoUniversitario";
+  const buscado = String(valor ?? "")
+    .trim()
+    .toLocaleLowerCase();
+  if (!idUsuario || !buscado) return null;
+
+  try {
+    const bd = await abrirBd();
+    if (!bd) return null;
+
+    return await new Promise((resolve, reject) => {
+      const solicitud = bd
+        .transaction(ALMACEN, "readonly")
+        .objectStore(ALMACEN)
+        .getAll();
+      solicitud.onsuccess = () => {
+        const prefijo = `${idUsuario}|GET|`;
+        const perfiles = solicitud.result
+          .filter(
+            (registro) =>
+              registro.idUsuario === String(idUsuario) &&
+              registro.clave.startsWith(prefijo) &&
+              registro.clave.includes("/ingresos/examenes/identificar-codigo?"),
+          )
+          .map((registro) => registro.data)
+          .filter((perfil) => perfil && typeof perfil === "object");
+        const coincidencias = perfiles.filter(
+          (perfil) =>
+            String(perfil[campo] ?? "")
+              .trim()
+              .toLocaleLowerCase() === buscado,
+        );
+        resolve(coincidencias.length === 1 ? coincidencias[0] : null);
+      };
+      solicitud.onerror = () => reject(solicitud.error);
+    });
+  } catch (error) {
+    console.warn("No se pudo buscar en el padrón local:", error);
     return null;
   }
 }

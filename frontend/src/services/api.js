@@ -7,6 +7,7 @@ import {
 import { encolarOperacion, sincronizarCola } from "../offline/outbox.js";
 
 const CLAVE_SESION = "exampass_sesion";
+const CLAVE_SESION_RECORDADA = "exampass_sesion_recordada";
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
 });
@@ -46,6 +47,11 @@ function normalizarErrorHtml(error) {
 
 function limpiarSesionLocal() {
   void limpiarCacheOffline();
+  try {
+    localStorage.removeItem(CLAVE_SESION_RECORDADA);
+  } catch {
+    // La expiración de la sesión no debe depender del almacenamiento local.
+  }
   sessionStorage.removeItem("usuario");
   sessionStorage.removeItem("token");
   sessionStorage.removeItem("ultimaActividad");

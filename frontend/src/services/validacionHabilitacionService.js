@@ -1,6 +1,7 @@
 import api from "./api";
 import {
   buscarCodigoQrOffline,
+  buscarEstudianteIdentificadoOffline,
   obtenerRespuestaGet,
 } from "../offline/cacheApi.js";
 
@@ -442,6 +443,10 @@ async function buscarEstudianteEnPadronOffline(tipo, valor) {
   const buscado = String(valor || "")
     .trim()
     .toLocaleLowerCase();
+
+  const perfilLocal = await buscarEstudianteIdentificadoOffline(tipo, buscado);
+  if (perfilLocal) return perfilLocal;
+
   const examenes = await obtenerExamenesIdentificacionDocumento();
   const listas = await Promise.all(
     examenes.map((examen) => obtenerEstudiantesIngreso(examen.idExamen)),
