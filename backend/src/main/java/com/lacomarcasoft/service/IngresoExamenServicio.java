@@ -164,7 +164,7 @@ public class IngresoExamenServicio {
         accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
 
         validarExistencia(idExamen, idEstudiante);
-        validarExamenVigente(idExamen, fechaHoraDispositivo);
+        boolean examenVigenteAhora = validarExamenVigente(idExamen, fechaHoraDispositivo);
 
         if (!usuarios.existsById(idResponsable)) {
             throw new ResponseStatusException(
@@ -196,7 +196,7 @@ public class IngresoExamenServicio {
         }
 
         int insertados;
-        if (fechaHoraDispositivo != null) {
+        if (fechaHoraDispositivo != null && !examenVigenteAhora) {
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
                     (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso, metodo_registro)
@@ -216,6 +216,20 @@ public class IngresoExamenServicio {
                 """, idExamen, idEstudiante, idResponsable,
                     fechaHoraDispositivo, metodoRegistro, idExamen,
                     fechaHoraDispositivo, fechaHoraDispositivo);
+        } else if (fechaHoraDispositivo != null) {
+            insertados = jdbc.update("""
+                INSERT INTO academico.ingreso_examen
+                    (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso, metodo_registro)
+                SELECT ?, ?, ?, ?, ?
+                FROM academico.examen e
+                WHERE e.id_examen = ?
+                AND e.estado = 'ACTIVO'
+                AND (e.fecha_examen + e.hora_fin) >
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
+                DO NOTHING
+                """, idExamen, idEstudiante, idResponsable,
+                    fechaHoraDispositivo, metodoRegistro, idExamen);
         } else {
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
@@ -267,12 +281,12 @@ public class IngresoExamenServicio {
         }
     }
 
-    private void validarExamenVigente(
+    private boolean validarExamenVigente(
             Long idExamen,
             OffsetDateTime fechaHoraDispositivo) {
         if (fechaHoraDispositivo == null) {
             validarExamenVigente(idExamen);
-            return;
+            return true;
         }
 
         if (fechaHoraDispositivo.isAfter(OffsetDateTime.now().plusMinutes(5))) {
@@ -280,6 +294,15 @@ public class IngresoExamenServicio {
                 HttpStatus.BAD_REQUEST,
                 "La fecha del ingreso no puede estar en el futuro"
             );
+        }
+
+        try {
+            validarExamenVigente(idExamen);
+            return true;
+        } catch (ResponseStatusException error) {
+            if (error.getStatusCode().value() != HttpStatus.CONFLICT.value()) {
+                throw error;
+            }
         }
 
         Boolean dentroDelHorario = jdbc.queryForObject("""
@@ -305,6 +328,7 @@ public class IngresoExamenServicio {
                 "La hora del ingreso no está dentro del horario del examen activo"
             );
         }
+        return false;
     }
 
     private void validarIds(
