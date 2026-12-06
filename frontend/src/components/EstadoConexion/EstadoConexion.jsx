@@ -39,6 +39,7 @@ export default function EstadoConexion() {
   }, [])
 
   const totalCola = cola.pendientes + cola.revision + cola.rechazadas
+  const primeraOperacion = cola.operaciones[0]
   if (totalCola === 0) return null
 
   return (
@@ -67,8 +68,12 @@ export default function EstadoConexion() {
                     <button
                       type="button"
                       onClick={() => void reintentarOperacion(operacion.id, api)}
-                      disabled={!enLinea}
-                      title="Reintentar cambio"
+                      disabled={!enLinea || primeraOperacion?.id !== operacion.id}
+                      title={
+                        primeraOperacion?.id === operacion.id
+                          ? 'Reintentar cambio'
+                          : 'Resuelve primero las operaciones anteriores'
+                      }
                     >
                       <FiRefreshCw aria-hidden="true" /> Reintentar
                     </button>
@@ -89,6 +94,12 @@ export default function EstadoConexion() {
             <small>
               Reintentar un cambio con resultado incierto puede duplicarlo si el servidor ya lo
               procesó.
+            </small>
+          )}
+          {(cola.revision > 0 || cola.rechazadas > 0) && cola.pendientes > 0 && (
+            <small>
+              La sincronización conserva el orden. Las operaciones pendientes esperan a que
+              resuelvas la primera operación con problemas.
             </small>
           )}
         </div>

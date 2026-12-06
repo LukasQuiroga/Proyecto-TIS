@@ -20,25 +20,6 @@ function normalizarTexto(valor) {
     .trim();
 }
 
-function fechaActual() {
-  const ahora = new Date();
-
-  return [
-    ahora.getFullYear(),
-    String(ahora.getMonth() + 1).padStart(2, "0"),
-    String(ahora.getDate()).padStart(2, "0"),
-  ].join("-");
-}
-
-function horaActual() {
-  const ahora = new Date();
-
-  return [
-    String(ahora.getHours()).padStart(2, "0"),
-    String(ahora.getMinutes()).padStart(2, "0"),
-  ].join(":");
-}
-
 function formatearFechaHora(valor) {
   if (!valor) {
     return "—";
@@ -259,8 +240,8 @@ function Expulsiones() {
     }
 
     setEstudianteSeleccionado(estudiante);
-    setFechaExpulsion(fechaActual());
-    setHoraExpulsion(horaActual());
+    setFechaExpulsion(examenSeleccionado?.fechaExamen ?? "");
+    setHoraExpulsion("");
     setMotivo("");
     setObservaciones("");
     setErrorRegistro("");
@@ -286,10 +267,40 @@ function Expulsiones() {
       return;
     }
 
-    const fechaHora = new Date(`${fechaExpulsion}T${horaExpulsion}`);
-
-    if (Number.isNaN(fechaHora.getTime()) || !motivo.trim()) {
+    if (!fechaExpulsion || !horaExpulsion || !motivo.trim()) {
       setErrorRegistro("Completa la fecha, hora y motivo de la expulsión.");
+      return;
+    }
+
+    const fechaExamen = examenSeleccionado?.fechaExamen;
+    const horaInicio = examenSeleccionado?.horaInicio?.slice(0, 5);
+    const horaFin = examenSeleccionado?.horaFin?.slice(0, 5);
+
+    if (!fechaExamen || !horaInicio || !horaFin || horaInicio >= horaFin) {
+      setErrorRegistro(
+        "El examen no tiene una fecha y un horario válidos configurados."
+      );
+      return;
+    }
+
+    if (
+      fechaExpulsion !== fechaExamen ||
+      horaExpulsion < horaInicio ||
+      horaExpulsion > horaFin
+    ) {
+      setErrorRegistro(
+        `La expulsión debe registrarse el ${fechaExamen}, ` +
+        `entre las ${horaInicio} y las ${horaFin}.`
+      );
+      return;
+    }
+
+    const fechaHora = new Date(
+      `${fechaExpulsion}T${horaExpulsion}:00-04:00`
+    );
+
+    if (Number.isNaN(fechaHora.getTime())) {
+      setErrorRegistro("La fecha y hora de expulsión no son válidas.");
       return;
     }
 
@@ -457,7 +468,9 @@ function Expulsiones() {
                 <strong>Fecha:</strong> {examenSeleccionado.fechaExamen || "—"}
               </span>
               <span>
-                <strong>Hora:</strong> {examenSeleccionado.horaInicio || "—"}
+                <strong>Horario:</strong>{" "}
+                {examenSeleccionado.horaInicio || "—"} a{" "}
+                {examenSeleccionado.horaFin || "—"}
               </span>
             </div>
           </section>
@@ -648,6 +661,8 @@ function Expulsiones() {
                         <input
                           type="date"
                           value={fechaExpulsion}
+                          min={examenSeleccionado?.fechaExamen}
+                          max={examenSeleccionado?.fechaExamen}
                           onChange={(evento) =>
                             setFechaExpulsion(evento.target.value)
                           }
@@ -660,6 +675,8 @@ function Expulsiones() {
                         <input
                           type="time"
                           value={horaExpulsion}
+                          min={examenSeleccionado?.horaInicio?.slice(0, 5)}
+                          max={examenSeleccionado?.horaFin?.slice(0, 5)}
                           onChange={(evento) =>
                             setHoraExpulsion(evento.target.value)
                           }

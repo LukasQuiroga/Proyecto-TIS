@@ -17,6 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,6 +31,7 @@ class ExpulsionServicioTest {
     private UsuarioRepositorio usuarios;
     private ConsultaExamenEstudianteRepositorio inscripciones;
     private ExpulsionServicio servicio;
+    private Examen examenConHorario;
 
     @BeforeEach
     void preparar() {
@@ -43,6 +46,24 @@ class ExpulsionServicioTest {
             usuarios,
             inscripciones
         );
+
+        examenConHorario = new Examen();
+
+        examenConHorario.setFechaExamen(
+            LocalDate.of(2026, 11, 19)
+        );
+
+        examenConHorario.setHoraInicio(
+            LocalTime.of(9, 0)
+        );
+
+        examenConHorario.setHoraFin(
+            LocalTime.of(10, 0)
+        );
+
+        when(examenes.getReferenceById(12L))
+            .thenReturn(examenConHorario);
+
     }
 
     private RegistrarExpulsionSolicitud solicitudValida() {
@@ -67,11 +88,10 @@ class ExpulsionServicioTest {
     void registraExpulsionValida() {
         prepararDatosValidos();
 
-        Examen examen = mock(Examen.class);
+        Examen examen = examenConHorario;
         Usuario estudiante = mock(Usuario.class);
         Usuario responsable = mock(Usuario.class);
 
-        when(examenes.getReferenceById(12L)).thenReturn(examen);
         when(usuarios.getReferenceById(45L)).thenReturn(estudiante);
         when(usuarios.getReferenceById(7L)).thenReturn(responsable);
 
@@ -239,6 +259,113 @@ class ExpulsionServicioTest {
 
         assertEquals(
             HttpStatus.CONFLICT,
+            error.getStatusCode()
+        );
+
+        verify(expulsiones, never()).save(any());
+    }
+
+    private void verificarExpulsionFueraDeHorario(String fechaHora) {
+        prepararDatosValidos();
+
+        RegistrarExpulsionSolicitud solicitud =
+            new RegistrarExpulsionSolicitud(
+                12L,
+                45L,
+                OffsetDateTime.parse(fechaHora),
+                "Uso de material no autorizado",
+                null
+            );
+
+        ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.registrar(solicitud, 7L)
+        );
+
+        assertEquals(
+            HttpStatus.BAD_REQUEST,
+            error.getStatusCode()
+        );
+
+        assertTrue(
+            error.getReason().contains(
+                "dentro del horario del examen"
+            )
+        );
+
+        verify(expulsiones, never()).save(any());
+    }
+
+    @Test
+    void rechazaExpulsionAntesDelExamen() {
+        verificarExpulsionFueraDeHorario(
+            "2026-11-19T08:30:00-04:00"
+        );
+    }
+
+    @Test
+    void rechazaExpulsionDespuesDelExamen() {
+        verificarExpulsionFueraDeHorario(
+            "2026-11-19T10:30:00-04:00"
+        );
+    }
+
+    @Test
+    void rechazaExpulsionEnOtraFecha() {
+        verificarExpulsionFueraDeHorario(
+            "2026-11-20T09:35:00-04:00"
+        );
+    }
+
+@Test
+void permiteExpulsionEnHoraDeInicio() {
+    prepararDatosValidos();
+
+    RegistrarExpulsionSolicitud solicitud =
+        new RegistrarExpulsionSolicitud(
+            12L,
+            45L,
+            OffsetDateTime.parse("2026-11-19T09:00:00-04:00"),
+            "Uso de material no autorizado",
+            null
+        );
+
+    servicio.registrar(solicitud, 7L);
+
+    verify(expulsiones).save(any(Expulsion.class));
+}
+
+    @Test
+    void permiteExpulsionEnHoraDeFinalizacion() {
+        prepararDatosValidos();
+
+        RegistrarExpulsionSolicitud solicitud =
+            new RegistrarExpulsionSolicitud(
+                12L,
+                45L,
+                OffsetDateTime.parse("2026-11-19T10:00:00-04:00"),
+                "Uso de material no autorizado",
+                null
+            );
+
+        servicio.registrar(solicitud, 7L);
+
+        verify(expulsiones).save(any(Expulsion.class));
+    }
+
+    @Test
+    void rechazaExamenSinHorarioCompleto() {
+        prepararDatosValidos();
+
+        examenConHorario.setHoraFin(null);
+
+        ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.registrar(solicitudValida(), 7L)
+        );
+
+        assertEquals(
+            HttpStatus.BAD_REQUEST,
             error.getStatusCode()
         );
 

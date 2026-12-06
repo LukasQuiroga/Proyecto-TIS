@@ -64,6 +64,17 @@ public interface ExamenRepositorio extends JpaRepository<Examen, Long> {
     );
 
     @Query("""
+        SELECT COUNT(e) > 0
+        FROM Examen e
+        WHERE e.idExamen = :idExamen
+          AND e.materia.docente.idUsuario = :idDocente
+        """)
+    boolean perteneceADocente(
+            @Param("idExamen") Long idExamen,
+            @Param("idDocente") Long idDocente
+    );
+
+    @Query("""
         SELECT e
         FROM Examen e
         JOIN FETCH e.materia m

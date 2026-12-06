@@ -24,6 +24,12 @@ import java.util.List;
 @Service
 public class IngresoExamenServicio {
 
+    private enum VentanaIngreso {
+        ACTIVO,
+        PROGRAMADO,
+        HISTORICO
+    }
+
     private final JdbcTemplate jdbc;
     private final ExamenRepositorio examenes;
     private final UsuarioRepositorio usuarios;
@@ -164,6 +170,8 @@ public class IngresoExamenServicio {
         accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
 
         validarExistencia(idExamen, idEstudiante);
+        VentanaIngreso ventanaIngreso =
+            validarExamenVigente(idExamen, fechaHoraDispositivo);
 
         if (!usuarios.existsById(idResponsable)) {
             throw new ResponseStatusException(
@@ -195,32 +203,79 @@ public class IngresoExamenServicio {
         }
 
         int insertados;
-        if (fechaHoraDispositivo != null) {
-            if (fechaHoraDispositivo.isAfter(OffsetDateTime.now().plusMinutes(5))) {
-                throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "La fecha del ingreso no puede estar en el futuro"
-                );
-            }
-
+        if (fechaHoraDispositivo != null
+                && ventanaIngreso == VentanaIngreso.HISTORICO) {
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
                     (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso, metodo_registro)
-                VALUES (?, ?, ?, ?, ?)
+                SELECT ?, ?, ?, ?, ?
+                FROM academico.examen e
+                WHERE e.id_examen = ?
+                AND e.estado IN ('ACTIVO', 'PROGRAMADO')
+                AND e.fecha_examen IS NOT NULL
+                AND e.hora_inicio IS NOT NULL
+                AND e.hora_fin IS NOT NULL
+                AND (e.fecha_examen + e.hora_inicio) <=
+                    (CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'America/La_Paz')
+                AND (e.fecha_examen + e.hora_fin) >=
+                    (CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'America/La_Paz')
                 ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
                 DO NOTHING
-                """, idExamen, idEstudiante, idResponsable, fechaHoraDispositivo, metodoRegistro);
+                """, idExamen, idEstudiante, idResponsable,
+                    fechaHoraDispositivo, metodoRegistro, idExamen,
+                    fechaHoraDispositivo, fechaHoraDispositivo);
+        } else if (ventanaIngreso == VentanaIngreso.PROGRAMADO) {
+            insertados = jdbc.update("""
+                INSERT INTO academico.ingreso_examen
+                    (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso, metodo_registro)
+                SELECT ?, ?, ?, ?, ?
+                FROM academico.examen e
+                WHERE e.id_examen = ?
+                AND e.estado = 'PROGRAMADO'
+                AND e.fecha_examen IS NOT NULL
+                AND e.hora_inicio IS NOT NULL
+                AND e.hora_fin IS NOT NULL
+                AND (e.fecha_examen + e.hora_inicio) <=
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                AND (e.fecha_examen + e.hora_fin) >=
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
+                DO NOTHING
+                """, idExamen, idEstudiante, idResponsable,
+                    fechaHoraDispositivo == null ? OffsetDateTime.now() : fechaHoraDispositivo,
+                    metodoRegistro, idExamen);
+        } else if (fechaHoraDispositivo != null) {
+            insertados = jdbc.update("""
+                INSERT INTO academico.ingreso_examen
+                    (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso, metodo_registro)
+                SELECT ?, ?, ?, ?, ?
+                FROM academico.examen e
+                WHERE e.id_examen = ?
+                AND e.estado = 'ACTIVO'
+                AND (e.fecha_examen + e.hora_fin) >
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
+                DO NOTHING
+                """, idExamen, idEstudiante, idResponsable,
+                    fechaHoraDispositivo, metodoRegistro, idExamen);
         } else {
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
                     (id_examen, id_estudiante, id_responsable, metodo_registro)
-                VALUES (?, ?, ?, ?)
+                SELECT ?, ?, ?, ?
+                FROM academico.examen e
+                WHERE e.id_examen = ?
+                AND e.estado = 'ACTIVO'
+                AND (e.fecha_examen + e.hora_fin) >
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
                 ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
                 DO NOTHING
-                """, idExamen, idEstudiante, idResponsable, metodoRegistro);
+                """, idExamen, idEstudiante, idResponsable,
+                    metodoRegistro, idExamen);
         }
 
         if (insertados == 0) {
+            validarExamenVigente(idExamen, fechaHoraDispositivo);
             intentos.registrar(idExamen, idEstudiante, idResponsable,
                 String.valueOf(idEstudiante), "SISTEMA", "Ingreso duplicado", null);
             throw new ResponseStatusException(
@@ -230,6 +285,111 @@ public class IngresoExamenServicio {
         }
 
         return buscar(idExamen, idEstudiante);
+    }
+
+    private void validarExamenVigente(Long idExamen) {
+        Boolean vigente = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM academico.examen
+                    WHERE id_examen = ?
+                    AND estado = 'ACTIVO'
+                    AND fecha_examen IS NOT NULL
+                    AND hora_fin IS NOT NULL
+                    AND (fecha_examen + hora_fin) >
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                )
+                """, Boolean.class, idExamen);
+
+        if (!Boolean.TRUE.equals(vigente)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "El examen no está activo o su horario ya finalizó"
+            );
+        }
+    }
+
+    private VentanaIngreso validarExamenVigente(
+            Long idExamen,
+            OffsetDateTime fechaHoraDispositivo) {
+        if (fechaHoraDispositivo == null) {
+            try {
+                validarExamenVigente(idExamen);
+                return VentanaIngreso.ACTIVO;
+            } catch (ResponseStatusException error) {
+                if (error.getStatusCode().value() != HttpStatus.CONFLICT.value()) {
+                    throw error;
+                }
+                if (estaProgramadoEnCurso(idExamen)) {
+                    return VentanaIngreso.PROGRAMADO;
+                }
+                throw error;
+            }
+        }
+
+        if (fechaHoraDispositivo.isAfter(OffsetDateTime.now().plusMinutes(5))) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La fecha del ingreso no puede estar en el futuro"
+            );
+        }
+
+        try {
+            validarExamenVigente(idExamen);
+            return VentanaIngreso.ACTIVO;
+        } catch (ResponseStatusException error) {
+            if (error.getStatusCode().value() != HttpStatus.CONFLICT.value()) {
+                throw error;
+            }
+        }
+
+        if (estaProgramadoEnCurso(idExamen)) {
+            return VentanaIngreso.PROGRAMADO;
+        }
+
+        Boolean dentroDelHorario = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM academico.examen
+                    WHERE id_examen = ?
+                    AND estado IN ('ACTIVO', 'PROGRAMADO')
+                    AND fecha_examen IS NOT NULL
+                    AND hora_inicio IS NOT NULL
+                    AND hora_fin IS NOT NULL
+                    AND (fecha_examen + hora_inicio) <=
+                        (CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'America/La_Paz')
+                    AND (fecha_examen + hora_fin) >=
+                        (CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'America/La_Paz')
+                )
+                """, Boolean.class, idExamen,
+                fechaHoraDispositivo, fechaHoraDispositivo);
+
+        if (!Boolean.TRUE.equals(dentroDelHorario)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "El examen todavía no está habilitado para registrar ingresos"
+            );
+        }
+        return VentanaIngreso.HISTORICO;
+    }
+
+    private boolean estaProgramadoEnCurso(Long idExamen) {
+        Boolean programadoEnCurso = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM academico.examen
+                    WHERE id_examen = ?
+                    AND estado = 'PROGRAMADO'
+                    AND fecha_examen IS NOT NULL
+                    AND hora_inicio IS NOT NULL
+                    AND hora_fin IS NOT NULL
+                    AND (fecha_examen + hora_inicio) <=
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                    AND (fecha_examen + hora_fin) >=
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                )
+                """, Boolean.class, idExamen);
+        return Boolean.TRUE.equals(programadoEnCurso);
     }
 
     private void validarIds(

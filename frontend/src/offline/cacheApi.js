@@ -6,6 +6,9 @@ const ALMACEN_QR = "codigos-qr-offline";
 const MAX_RESPUESTAS_CACHEADAS = 10_000;
 const MAX_BYTES_RESPUESTA = 10_000_000;
 const MAX_BYTES_CACHE = 250_000_000;
+const LIMPIAR_CADA_ESCRITURAS = 20;
+let escriturasDesdeLimpieza = LIMPIAR_CADA_ESCRITURAS;
+let bytesDesdeLimpieza = 0;
 let aperturaBd;
 
 function idUsuarioActual() {
@@ -135,6 +138,15 @@ export async function guardarRespuestaGet(response) {
     });
     const transaccion = bd.transaction(ALMACEN, "readwrite");
     const almacen = transaccion.objectStore(ALMACEN);
+    escriturasDesdeLimpieza += 1;
+    bytesDesdeLimpieza += bytes;
+    const revisarLimites =
+      escriturasDesdeLimpieza >= LIMPIAR_CADA_ESCRITURAS ||
+      bytesDesdeLimpieza >= MAX_BYTES_RESPUESTA;
+    if (revisarLimites) {
+      escriturasDesdeLimpieza = 0;
+      bytesDesdeLimpieza = 0;
+    }
     transaccion.oncomplete = resolveGuardado;
     transaccion.onerror = () => rejectGuardado(transaccion.error);
     transaccion.onabort = () => rejectGuardado(transaccion.error);
@@ -146,33 +158,35 @@ export async function guardarRespuestaGet(response) {
       actualizado: Date.now(),
       bytes,
     });
-    const todas = almacen.getAll();
-    todas.onsuccess = () => {
-      const registros = todas.result.sort(
-        (a, b) => a.actualizado - b.actualizado,
-      );
-      let totalBytes = registros.reduce((total, registro) => {
-        const bytesRegistro = registro.bytes ?? bytesRespuesta(registro.data);
-        return total + bytesRegistro;
-      }, 0);
+    if (revisarLimites) {
+      const todas = almacen.getAll();
+      todas.onsuccess = () => {
+        const registros = todas.result.sort(
+          (a, b) => a.actualizado - b.actualizado,
+        );
+        let totalBytes = registros.reduce((total, registro) => {
+          const bytesRegistro = registro.bytes ?? bytesRespuesta(registro.data);
+          return total + bytesRegistro;
+        }, 0);
 
-      while (
-        registros.length > MAX_RESPUESTAS_CACHEADAS ||
-        totalBytes > MAX_BYTES_CACHE
-      ) {
-        const antiguo = registros.shift();
-        if (!antiguo) break;
-        totalBytes -= antiguo.bytes ?? bytesRespuesta(antiguo.data);
-        almacen.delete(antiguo.clave);
-      }
-    };
-    todas.onerror = () => {
-      try {
-        transaccion.abort();
-      } catch {
-        rejectGuardado(todas.error);
-      }
-    };
+        while (
+          registros.length > MAX_RESPUESTAS_CACHEADAS ||
+          totalBytes > MAX_BYTES_CACHE
+        ) {
+          const antiguo = registros.shift();
+          if (!antiguo) break;
+          totalBytes -= antiguo.bytes ?? bytesRespuesta(antiguo.data);
+          almacen.delete(antiguo.clave);
+        }
+      };
+      todas.onerror = () => {
+        try {
+          transaccion.abort();
+        } catch {
+          rejectGuardado(todas.error);
+        }
+      };
+    }
     await guardado;
     return true;
   } catch (error) {
@@ -255,6 +269,21 @@ export async function obtenerRespuestaGet(config) {
     const bd = await abrirBd();
     if (!bd) return null;
 
+    const ruta = new URL(
+      (config.url || "").replace(/^\/+/, ""),
+      new URL(config.baseURL || "/", window.location.origin),
+    ).pathname;
+    if (ruta.endsWith("/usuarios/paginado")) {
+      const listadoCompleto = await obtenerListadoUsuariosOffline(
+        bd,
+        idUsuario,
+        ruta,
+        config.params || {},
+        config,
+      );
+      if (listadoCompleto) return listadoCompleto;
+    }
+
     return await new Promise((resolve, reject) => {
       const transaccion = bd.transaction(ALMACEN, "readonly");
       const solicitud = transaccion
@@ -283,6 +312,193 @@ export async function obtenerRespuestaGet(config) {
     });
   } catch (error) {
     console.warn("No se pudo leer la consulta guardada offline:", error);
+    return null;
+  }
+}
+
+async function obtenerListadoUsuariosOffline(
+  bd,
+  idUsuario,
+  ruta,
+  params,
+  config,
+) {
+  try {
+    const prefijo = `${idUsuario}|GET|${ruta}?`;
+    const registros = await new Promise((resolve, reject) => {
+      const solicitud = bd
+        .transaction(ALMACEN, "readonly")
+        .objectStore(ALMACEN)
+        .getAll();
+      solicitud.onsuccess = () => resolve(solicitud.result);
+      solicitud.onerror = () => reject(solicitud.error);
+    });
+    const paginas = registros
+      .filter(
+        (registro) =>
+          registro.idUsuario === String(idUsuario) &&
+          registro.clave.startsWith(prefijo),
+      )
+      .map((registro) => {
+        const consulta = new URLSearchParams(
+          registro.clave.slice(prefijo.length),
+        );
+        const tieneFiltros = [...consulta.keys()].some(
+          (nombre) => !["page", "size"].includes(nombre),
+        );
+        return {
+          consulta,
+          tieneFiltros,
+          data: registro.data,
+          actualizado: registro.actualizado,
+        };
+      })
+      .filter(
+        (pagina) => !pagina.tieneFiltros && Array.isArray(pagina.data?.content),
+      );
+
+    if (!paginas.length) return null;
+    const tamanios = [
+      ...new Set(
+        paginas.map((pagina) => Number(pagina.consulta.get("size")) || 10),
+      ),
+    ].sort((a, b) => (a === 10 ? -1 : b === 10 ? 1 : a - b));
+    let tamanioBase;
+    let paginasPorNumero;
+    let primera;
+    let totalPaginasBase;
+    for (const tamanio of tamanios) {
+      const candidatas = new Map(
+        paginas
+          .filter((pagina) => Number(pagina.consulta.get("size")) === tamanio)
+          .map((pagina) => [
+            Number(pagina.consulta.get("page")) || 0,
+            pagina.data,
+          ]),
+      );
+      const primeraCandidata = candidatas.get(0);
+      const totalCandidatas = Number(primeraCandidata?.totalPages) || 1;
+      if (
+        primeraCandidata &&
+        candidatas.size >= totalCandidatas &&
+        Array.from({ length: totalCandidatas }, (_, index) =>
+          candidatas.has(index),
+        ).every(Boolean)
+      ) {
+        tamanioBase = tamanio;
+        paginasPorNumero = candidatas;
+        primera = primeraCandidata;
+        totalPaginasBase = totalCandidatas;
+        break;
+      }
+    }
+    if (!primera) return null;
+
+    const todos = Array.from(
+      { length: totalPaginasBase },
+      (_, numero) => paginasPorNumero.get(numero)?.content || [],
+    ).flat();
+    const buscar = (valor) =>
+      String(valor ?? "")
+        .trim()
+        .toLocaleLowerCase();
+    const filtros = Object.fromEntries(
+      Object.entries(params).map(([nombre, valor]) => [nombre, buscar(valor)]),
+    );
+    const filtrados = todos.filter((usuario) => {
+      const campos = {
+        nombre: usuario.nombre,
+        apellido: usuario.apellido,
+        ci: usuario.carnetIdentidad,
+        correo: usuario.correo,
+        rol: usuario.nombreRol,
+      };
+      if (
+        Object.entries(campos).some(
+          ([campo, valor]) =>
+            filtros[campo] && !buscar(valor).includes(filtros[campo]),
+        )
+      )
+        return false;
+      if (filtros.estado) {
+        const activo = Boolean(usuario.activo);
+        if ((filtros.estado === "activo") !== activo) return false;
+      }
+      return true;
+    });
+    const pagina = Math.max(0, Number(params.page) || 0);
+    const size = Math.max(1, Number(params.size) || tamanioBase);
+    const content = filtrados.slice(pagina * size, (pagina + 1) * size);
+    return {
+      data: {
+        ...primera,
+        content,
+        totalElements: filtrados.length,
+        totalPages: Math.ceil(filtrados.length / size),
+        number: pagina,
+        size,
+        numberOfElements: content.length,
+        first: pagina === 0,
+        last: pagina >= Math.ceil(filtrados.length / size) - 1,
+        empty: content.length === 0,
+      },
+      status: 200,
+      statusText: "Listado local offline",
+      headers: {},
+      config,
+      request: null,
+      desdeCacheOffline: true,
+      cacheActualizada: Math.min(
+        ...paginas.map((registro) => registro.actualizado || Date.now()),
+      ),
+    };
+  } catch (error) {
+    console.warn("No se pudo construir el listado local de usuarios:", error);
+    return null;
+  }
+}
+
+export async function buscarEstudianteIdentificadoOffline(tipo, valor) {
+  const idUsuario = idUsuarioActual();
+  const campo =
+    tipo === "documento" ? "documentoIdentidad" : "codigoUniversitario";
+  const buscado = String(valor ?? "")
+    .trim()
+    .toLocaleLowerCase();
+  if (!idUsuario || !buscado) return null;
+
+  try {
+    const bd = await abrirBd();
+    if (!bd) return null;
+
+    return await new Promise((resolve, reject) => {
+      const solicitud = bd
+        .transaction(ALMACEN, "readonly")
+        .objectStore(ALMACEN)
+        .getAll();
+      solicitud.onsuccess = () => {
+        const prefijo = `${idUsuario}|GET|`;
+        const perfiles = solicitud.result
+          .filter(
+            (registro) =>
+              registro.idUsuario === String(idUsuario) &&
+              registro.clave.startsWith(prefijo) &&
+              registro.clave.includes("/ingresos/examenes/identificar-codigo?"),
+          )
+          .map((registro) => registro.data)
+          .filter((perfil) => perfil && typeof perfil === "object");
+        const coincidencias = perfiles.filter(
+          (perfil) =>
+            String(perfil[campo] ?? "")
+              .trim()
+              .toLocaleLowerCase() === buscado,
+        );
+        resolve(coincidencias.length === 1 ? coincidencias[0] : null);
+      };
+      solicitud.onerror = () => reject(solicitud.error);
+    });
+  } catch (error) {
+    console.warn("No se pudo buscar en el padrón local:", error);
     return null;
   }
 }

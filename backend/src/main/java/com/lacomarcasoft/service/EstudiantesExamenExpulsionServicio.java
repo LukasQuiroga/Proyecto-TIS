@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 import java.util.Map;
@@ -54,6 +56,23 @@ public class EstudiantesExamenExpulsionServicio {
                 HttpStatus.NOT_FOUND,
                 "Examen no encontrado"
             );
+        }
+
+        Authentication authentication =
+            SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                    "ROLE_DOCENTE".equals(authority.getAuthority()))) {
+            Long idDocente = authentication.getDetails() instanceof Long id
+                ? id
+                : null;
+            if (idDocente == null
+                    || !examenes.perteneceADocente(idExamen, idDocente)) {
+                throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo puede consultar estudiantes de exámenes de sus materias"
+                );
+            }
         }
 
         List<Long> idsEstudiantes = jdbc.queryForList(

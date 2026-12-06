@@ -138,11 +138,11 @@ function RegistroUsuario(){
         .toLowerCase()
         .replace(/\s/g, "");
 
-    const rolEstudiante = roles.find(
-        rol => normalizarRol(rol.nombreRol) === "estudiante"
+    const rolAdministrador = roles.find(
+        rol => normalizarRol(rol.nombreRol) === "administrador"
     );
 
-    const idRolSeleccionado = formulario.idRol || rolEstudiante?.idRol || "";
+    const idRolSeleccionado = formulario.idRol || rolAdministrador?.idRol || "";
 
     const rolSeleccionado = roles.find(
         rol => String(rol.idRol) === String(idRolSeleccionado)
@@ -162,8 +162,20 @@ function RegistroUsuario(){
 
         obtenerRoles()
             .then(
-                respuesta =>
-                    setRoles(respuesta.data)
+                respuesta => {
+                    const rolesDisponibles = respuesta.data || [];
+                    setRoles(rolesDisponibles);
+
+                    const administrador = rolesDisponibles.find(
+                        rol => normalizarRol(rol.nombreRol) === "administrador"
+                    );
+                    if (administrador) {
+                        setFormulario(prev => prev.idRol
+                            ? prev
+                            : { ...prev, idRol: administrador.idRol }
+                        );
+                    }
+                }
             )
             .catch(
                 error => {

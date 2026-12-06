@@ -164,6 +164,7 @@ export async function encolarOperacion(config, opciones = {}) {
       ? null
       : leerHeader(config.headers, "Content-Type"),
     creada: Date.now(),
+    orden: Date.now(),
     estado: opciones.estado || "pendiente",
     intentos: 0,
     mensaje: opciones.mensaje || "",
@@ -176,6 +177,12 @@ export async function encolarOperacion(config, opciones = {}) {
     solicitud.onsuccess = () => {
       const delUsuario = solicitud.result.filter(
         (existente) => existente.idUsuario === String(idUsuario),
+      );
+      operacion.orden = Math.max(
+        operacion.creada,
+        ...delUsuario.map(
+          (existente) => (existente.orden ?? existente.creada) + 1,
+        ),
       );
       const bytesGuardados = delUsuario.reduce(
         (total, existente) => total + existente.cuerpo.bytes,
@@ -219,7 +226,7 @@ export async function obtenerEstadoCola() {
       solicitud.onsuccess = () => {
         const operaciones = solicitud.result
           .filter((operacion) => operacion.idUsuario === String(idUsuario))
-          .sort((a, b) => a.creada - b.creada);
+          .sort((a, b) => (a.orden ?? a.creada) - (b.orden ?? b.creada));
         resolve({
           pendientes: operaciones.filter((operacion) =>
             ["pendiente", "sincronizando"].includes(operacion.estado),
@@ -289,14 +296,11 @@ async function reclamarSiguiente(idUsuario) {
   let reclamada = null;
   const solicitud = almacen.getAll();
   solicitud.onsuccess = () => {
-    const siguiente = solicitud.result
-      .filter(
-        (operacion) =>
-          operacion.idUsuario === String(idUsuario) &&
-          operacion.estado === "pendiente",
-      )
-      .sort((a, b) => a.creada - b.creada)[0];
-    if (!siguiente) return;
+    const siguientes = solicitud.result
+      .filter((operacion) => operacion.idUsuario === String(idUsuario))
+      .sort((a, b) => (a.orden ?? a.creada) - (b.orden ?? b.creada));
+    const siguiente = siguientes[0];
+    if (!siguiente || siguiente.estado !== "pendiente") return;
     reclamada = {
       ...siguiente,
       estado: "sincronizando",
