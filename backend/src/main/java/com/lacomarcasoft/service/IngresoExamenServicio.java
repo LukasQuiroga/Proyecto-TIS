@@ -164,6 +164,7 @@ public class IngresoExamenServicio {
         accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
 
         validarExistencia(idExamen, idEstudiante);
+        validarExamenVigente(idExamen);
 
         if (!usuarios.existsById(idResponsable)) {
             throw new ResponseStatusException(
@@ -206,21 +207,34 @@ public class IngresoExamenServicio {
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
                     (id_examen, id_estudiante, id_responsable, fecha_hora_ingreso, metodo_registro)
-                VALUES (?, ?, ?, ?, ?)
+                SELECT ?, ?, ?, ?, ?
+                FROM academico.examen e
+                WHERE e.id_examen = ?
+                AND e.estado = 'ACTIVO'
+                AND (e.fecha_examen + e.hora_fin) >
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
                 ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
                 DO NOTHING
-                """, idExamen, idEstudiante, idResponsable, fechaHoraDispositivo, metodoRegistro);
+                """, idExamen, idEstudiante, idResponsable,
+                    fechaHoraDispositivo, metodoRegistro, idExamen);
         } else {
             insertados = jdbc.update("""
                 INSERT INTO academico.ingreso_examen
                     (id_examen, id_estudiante, id_responsable, metodo_registro)
-                VALUES (?, ?, ?, ?)
+                SELECT ?, ?, ?, ?
+                FROM academico.examen e
+                WHERE e.id_examen = ?
+                AND e.estado = 'ACTIVO'
+                AND (e.fecha_examen + e.hora_fin) >
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
                 ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante
                 DO NOTHING
-                """, idExamen, idEstudiante, idResponsable, metodoRegistro);
+                """, idExamen, idEstudiante, idResponsable,
+                    metodoRegistro, idExamen);
         }
 
         if (insertados == 0) {
+            validarExamenVigente(idExamen);
             intentos.registrar(idExamen, idEstudiante, idResponsable,
                 String.valueOf(idEstudiante), "SISTEMA", "Ingreso duplicado", null);
             throw new ResponseStatusException(
@@ -230,6 +244,28 @@ public class IngresoExamenServicio {
         }
 
         return buscar(idExamen, idEstudiante);
+    }
+
+    private void validarExamenVigente(Long idExamen) {
+        Boolean vigente = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM academico.examen
+                    WHERE id_examen = ?
+                    AND estado = 'ACTIVO'
+                    AND fecha_examen IS NOT NULL
+                    AND hora_fin IS NOT NULL
+                    AND (fecha_examen + hora_fin) >
+                        (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz')
+                )
+                """, Boolean.class, idExamen);
+
+        if (!Boolean.TRUE.equals(vigente)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "El examen no está activo o su horario ya finalizó"
+            );
+        }
     }
 
     private void validarIds(

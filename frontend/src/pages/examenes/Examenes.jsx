@@ -51,6 +51,18 @@ function Examenes() {
 
   const [examenDetalle, setExamenDetalle] = useState(null);
 
+  const examenDetalleActual = useMemo(() => {
+    if (!examenDetalle) return null;
+
+    return (
+      examenes.find(
+        (examen) =>
+          (examen.idExamen ?? examen.id) ===
+          (examenDetalle.idExamen ?? examenDetalle.id),
+      ) ?? examenDetalle
+    );
+  }, [examenes, examenDetalle]);
+
   const extraerLista = (datos) => {
     if (Array.isArray(datos)) {
       return datos;
@@ -62,11 +74,13 @@ function Examenes() {
 
     return [];
   };
-
+  
   useEffect(() => {
     let activo = true;
-
-    const cargar = async () => {
+    let consultando = false;
+    const cargar = async (inicial = false) => {
+      if (consultando) return;
+      consultando = true;
       try {
         const respuesta = await obtenerExamenes();
         const lista = extraerLista(respuesta.data);
@@ -78,21 +92,30 @@ function Examenes() {
       } catch (err) {
         console.error("Error cargando exámenes:", err);
 
-        if (activo) {
+        if (activo && inicial) {
           setExamenes([]);
           setError(obtenerMensajeErrorExamen(err));
         }
       } finally {
-        if (activo) {
+        consultando = false;
+
+        if (activo && inicial) {
           setCargando(false);
         }
       }
     };
 
-    cargar();
+    cargar(true);
+
+    const intervalo = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        cargar();
+      }
+    }, 60000);
 
     return () => {
       activo = false;
+      clearInterval(intervalo);
     };
   }, []);
 
@@ -387,9 +410,9 @@ function Examenes() {
         </footer>
       </section>
 
-      {examenDetalle && (
+      {examenDetalleActual && (
         <DetalleExamen
-          examen={examenDetalle}
+          examen={examenDetalleActual}
           onCerrar={() => setExamenDetalle(null)}
         />
       )}
