@@ -7,6 +7,7 @@ import {
 import { encolarOperacion, sincronizarCola } from "../offline/outbox.js";
 
 const CLAVE_SESION = "exampass_sesion";
+const CLAVE_SESION_RECORDADA = "exampass_sesion_recordada";
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
 });
@@ -46,6 +47,11 @@ function normalizarErrorHtml(error) {
 
 function limpiarSesionLocal() {
   void limpiarCacheOffline();
+  try {
+    localStorage.removeItem(CLAVE_SESION_RECORDADA);
+  } catch {
+    // La expiración de la sesión no debe depender del almacenamiento local.
+  }
   sessionStorage.removeItem("usuario");
   sessionStorage.removeItem("token");
   sessionStorage.removeItem("ultimaActividad");
@@ -218,7 +224,12 @@ export default api;
 
 if (typeof window !== "undefined") {
   const sincronizarPendientes = () => void sincronizarCola(api);
+  const sincronizarAlVolver = () => {
+    if (document.visibilityState === "visible") sincronizarPendientes();
+  };
   window.addEventListener("online", sincronizarPendientes);
+  window.addEventListener("focus", sincronizarAlVolver);
+  document.addEventListener("visibilitychange", sincronizarAlVolver);
   window.addEventListener("exampass:session-ready", sincronizarPendientes);
   window.addEventListener("load", sincronizarPendientes, { once: true });
   if (document.readyState === "complete") sincronizarPendientes();

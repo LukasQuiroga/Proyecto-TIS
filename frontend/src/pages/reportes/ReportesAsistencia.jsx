@@ -766,7 +766,12 @@ export default function ReportesAsistencia() {
             <select
               id="tipo-reporte"
               value={tipoReporte}
-              onChange={(event) => setTipoReporte(event.target.value)}
+              onChange={(event) => {
+                setTipoReporte(event.target.value)
+                setReporte(null)
+                setMensaje('')
+                setError('')
+              }}
               disabled={generandoId !== null}
             >
               <option value="ASISTENCIA">

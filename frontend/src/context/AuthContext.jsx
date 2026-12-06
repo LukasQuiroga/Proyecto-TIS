@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AuthContext } from './authContext'
 import { obtenerPermisosActuales } from '../services/authService'
 import { limpiarCacheOffline } from '../offline/cacheApi.js'
-import { prepararDatosIngresoDocente } from '../offline/prepararDatosIngreso.js'
+import { prepararDatosOfflineUsuario } from '../offline/prepararDatosIngreso.js'
 
 const CLAVE_SESION = 'exampass_sesion'
+const CLAVE_SESION_RECORDADA = 'exampass_sesion_recordada'
 const CLAVE_SALIDA = 'exampass_ultima_salida'
 
 function limpiarSesionPersistenteAnterior() {
@@ -28,6 +29,38 @@ function leerSesionDePestana() {
   return null
 }
 
+function sesionRecordadaVigente() {
+  try {
+    const datos = JSON.parse(
+      localStorage.getItem(CLAVE_SESION_RECORDADA) || 'null'
+    )
+    const partes = datos?.token?.split('.')
+    if (!datos?.usuario?.idUsuario || partes?.length !== 3) return null
+
+    const segmento = partes[1].replace(/-/g, '+').replace(/_/g, '/')
+    const relleno = '='.repeat((4 - segmento.length % 4) % 4)
+    const binario = atob(`${segmento}${relleno}`)
+    const bytes = Uint8Array.from(binario, (caracter) => caracter.charCodeAt(0))
+    const payload = JSON.parse(new TextDecoder().decode(bytes))
+    if (!payload.exp || payload.exp * 1000 <= Date.now()) {
+      try {
+        localStorage.removeItem(CLAVE_SESION_RECORDADA)
+      } catch {
+        // El navegador puede bloquear el almacenamiento.
+      }
+      return null
+    }
+    return { usuario: datos.usuario, token: datos.token }
+  } catch {
+    try {
+      localStorage.removeItem(CLAVE_SESION_RECORDADA)
+    } catch {
+      // El navegador puede bloquear el almacenamiento.
+    }
+    return null
+  }
+}
+
 function leerSesionInicial() {
   limpiarSesionPersistenteAnterior()
   const ultimaSalida = Number(sessionStorage.getItem(CLAVE_SALIDA))
@@ -42,6 +75,13 @@ function leerSesionInicial() {
 
   const sesionDePestana = leerSesionDePestana()
   if (sesionDePestana) return sesionDePestana
+  const sesionRecordada = sesionRecordadaVigente()
+  if (sesionRecordada) {
+    sessionStorage.setItem('usuario', JSON.stringify(sesionRecordada.usuario))
+    sessionStorage.setItem('token', sesionRecordada.token)
+    sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesionRecordada))
+    return sesionRecordada
+  }
 
   try {
     const token = sessionStorage.getItem('token')
@@ -69,11 +109,24 @@ export function AuthProvider({ children }) {
   const sesionRef = useRef(sesion)
   const { usuario, token } = sesion
 
-  const guardarSesionEnPestana = useCallback((nuevaSesion) => {
+  const guardarSesionEnPestana = useCallback((nuevaSesion, recordar = true) => {
     sessionStorage.setItem('usuario', JSON.stringify(nuevaSesion.usuario))
     sessionStorage.setItem('token', nuevaSesion.token)
     sessionStorage.setItem(CLAVE_SESION, JSON.stringify(nuevaSesion))
     sessionStorage.setItem('ultimaActividad', Date.now().toString())
+    if (recordar) {
+      try {
+        localStorage.setItem(CLAVE_SESION_RECORDADA, JSON.stringify(nuevaSesion))
+      } catch (error) {
+        console.warn('No se pudo conservar la sesión para abrir offline:', error)
+      }
+    } else {
+      try {
+        localStorage.removeItem(CLAVE_SESION_RECORDADA)
+      } catch {
+        // El navegador puede bloquear el almacenamiento.
+      }
+    }
     sesionRef.current = nuevaSesion
     setSesion(nuevaSesion)
     setCargando(false)
@@ -87,6 +140,11 @@ export function AuthProvider({ children }) {
     sessionStorage.removeItem('token')
     sessionStorage.removeItem('ultimaActividad')
     sessionStorage.removeItem(CLAVE_SESION)
+    try {
+      localStorage.removeItem(CLAVE_SESION_RECORDADA)
+    } catch {
+      // El cierre de sesión no debe depender del almacenamiento local.
+    }
     sesionRef.current = { usuario: null, token: null }
     setSesion(sesionRef.current)
     setCargando(false)
@@ -95,10 +153,9 @@ export function AuthProvider({ children }) {
   const iniciarSesion = useCallback(
     (datosUsuario, tokenJwt, recordar = false) => {
       const siguiente = { usuario: datosUsuario, token: tokenJwt }
-      guardarSesionEnPestana(siguiente)
+      guardarSesionEnPestana(siguiente, recordar)
       canalRef.current?.postMessage({ tipo: 'SESION_ACTUALIZADA', sesion: siguiente })
       setPermisosActualizados(false)
-      void recordar
     },
     [guardarSesionEnPestana]
   )
@@ -125,7 +182,7 @@ export function AuthProvider({ children }) {
         sesionRecibida?.usuario?.idUsuario &&
         (tipo === 'SESION_ACTUALIZADA' || !sesionRef.current.token)
       ) {
-        guardarSesionEnPestana(sesionRecibida)
+        guardarSesionEnPestana(sesionRecibida, true)
         setPermisosActualizados(false)
       } else if (tipo === 'CERRAR_SESION' && sesionRef.current.token) {
         limpiarSesionEnPestana()
@@ -174,6 +231,7 @@ export function AuthProvider({ children }) {
     let vigente = true
 
     async function verificarPermisos() {
+      if (!navigator.onLine) return
       try {
         const actuales = await obtenerPermisosActuales(usuario.idUsuario)
         if (!vigente) return
@@ -188,33 +246,29 @@ export function AuthProvider({ children }) {
 
     verificarPermisos()
     const intervalo = setInterval(verificarPermisos, 30000)
+    window.addEventListener('online', verificarPermisos)
     return () => {
       vigente = false
       clearInterval(intervalo)
+      window.removeEventListener('online', verificarPermisos)
     }
   }, [usuario, token])
 
   useEffect(() => {
-    if (
-      !usuario?.idUsuario ||
-      !token ||
-      usuario.nombreRol?.toUpperCase() !== 'DOCENTE'
-    ) {
+    const permisos = usuario?.permisos || []
+    if (!usuario?.idUsuario || !token) {
       return undefined
     }
 
     const preparar = () => {
       if (navigator.onLine) {
-        void prepararDatosIngresoDocente(
-          usuario.idUsuario,
-          usuario.permisos || [],
-        )
+        void prepararDatosOfflineUsuario(usuario, permisos)
       }
     }
     preparar()
     window.addEventListener('online', preparar)
     return () => window.removeEventListener('online', preparar)
-  }, [usuario?.idUsuario, usuario?.nombreRol, usuario?.permisos, token])
+  }, [usuario, token])
 
   return (
     <AuthContext.Provider
