@@ -404,7 +404,25 @@ function ResultadoHabilitacion({
         return;
       }
 
-      const duplicado = err.response?.status === 409;
+      const conflicto = err.response?.status === 409;
+      let registroExistente = null;
+
+      if (conflicto) {
+        try {
+          registroExistente = await consultarIngresoRegistrado(
+            Number(idExamen),
+            Number(idEstudiante)
+          );
+        } catch (errorConsulta) {
+          console.warn(
+            "No se pudo comprobar si el ingreso ya estaba registrado:",
+            errorConsulta
+          );
+        }
+      }
+
+      const duplicado =
+        conflicto && registroExistente?.ingresoRegistrado === true;
 
       setEstadoIngreso({
         clave: claveIngreso,
@@ -424,15 +442,9 @@ function ResultadoHabilitacion({
         setErrorRegistroIntento("");
 
         try {
-          const registro =
-            await consultarIngresoRegistrado(
-              Number(idExamen),
-              Number(idEstudiante)
-            );
-
-          const detalle = registro.idIngreso
+          const detalle = registroExistente.idIngreso
             ? await obtenerIngresoRegistrado(
-                registro.idIngreso
+                registroExistente.idIngreso
               )
             : null;
 
@@ -440,7 +452,7 @@ function ResultadoHabilitacion({
             actual?.clave === claveIngreso
               ? {
                   ...actual,
-                  datos: registro,
+                  datos: registroExistente,
                   detalle,
                 }
               : actual
