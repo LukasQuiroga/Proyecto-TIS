@@ -31,14 +31,12 @@ function leerSesionDePestana() {
 
 function sesionRecordadaVigente() {
   try {
-    const datos = JSON.parse(
-      localStorage.getItem(CLAVE_SESION_RECORDADA) || 'null'
-    )
+    const datos = JSON.parse(localStorage.getItem(CLAVE_SESION_RECORDADA) || 'null')
     const partes = datos?.token?.split('.')
     if (!datos?.usuario?.idUsuario || partes?.length !== 3) return null
 
     const segmento = partes[1].replace(/-/g, '+').replace(/_/g, '/')
-    const relleno = '='.repeat((4 - segmento.length % 4) % 4)
+    const relleno = '='.repeat((4 - (segmento.length % 4)) % 4)
     const binario = atob(`${segmento}${relleno}`)
     const bytes = Uint8Array.from(binario, (caracter) => caracter.charCodeAt(0))
     const payload = JSON.parse(new TextDecoder().decode(bytes))
@@ -189,8 +187,7 @@ export function AuthProvider({ children }) {
         setPermisosActualizados(false)
         const yaEstaEnInicioSesion =
           window.location.pathname === '/' &&
-          new URLSearchParams(window.location.search)
-            .has('iniciar-sesion')
+          new URLSearchParams(window.location.search).has('iniciar-sesion')
 
         if (!yaEstaEnInicioSesion) {
           window.location.replace('/?iniciar-sesion=1')
@@ -260,14 +257,35 @@ export function AuthProvider({ children }) {
       return undefined
     }
 
+    let idOcioso = null
+    let temporizador = null
     const preparar = () => {
-      if (navigator.onLine) {
-        void prepararDatosOfflineUsuario(usuario, permisos)
+      if (!navigator.onLine) return
+
+      const iniciar = () => {
+        idOcioso = null
+        temporizador = null
+        if (navigator.onLine) {
+          void prepararDatosOfflineUsuario(usuario, permisos)
+        }
+      }
+
+      if (typeof window.requestIdleCallback === 'function') {
+        idOcioso = window.requestIdleCallback(iniciar, { timeout: 4000 })
+      } else {
+        temporizador = window.setTimeout(iniciar, 1000)
       }
     }
     preparar()
     window.addEventListener('online', preparar)
-    return () => window.removeEventListener('online', preparar)
+
+    return () => {
+      window.removeEventListener('online', preparar)
+      if (idOcioso !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idOcioso)
+      }
+      if (temporizador !== null) window.clearTimeout(temporizador)
+    }
   }, [usuario, token])
 
   return (
