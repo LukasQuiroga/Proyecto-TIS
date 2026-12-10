@@ -128,7 +128,8 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   async (response) => {
-    await guardarRespuestaGet(response);
+    const guardado = guardarRespuestaGet(response);
+    if (!response.config.cacheEnSegundoPlano) await guardado;
     window.dispatchEvent(new Event("exampass:online-response"));
     return response;
   },

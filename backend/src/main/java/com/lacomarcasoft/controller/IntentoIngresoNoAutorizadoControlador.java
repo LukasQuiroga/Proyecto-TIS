@@ -13,16 +13,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/ingresos/examenes/intentos-no-autorizados")
@@ -38,14 +35,6 @@ public class IntentoIngresoNoAutorizadoControlador {
         this.servicio = servicio;
         this.intentoFoto = intentoFoto;
         this.auditoria = auditoria;
-    }
-
-    @GetMapping
-    public List<IntentoIngresoNoAutorizadoServicio.Intento> listar(
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) Long idExamen,
-            @RequestParam(required = false) String motivo) {
-        return servicio.listar(q, idExamen, motivo);
     }
 
     @GetMapping("/{idIntento}")

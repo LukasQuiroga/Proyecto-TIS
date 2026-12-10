@@ -1,0 +1,243 @@
+.historial-registros {
+  padding: 24px clamp(16px, 2vw, 36px);
+  color: #132c50;
+  background: #f7f9fc;
+  min-height: 100%;
+}
+.historial-registros h1 {
+  font-size: clamp(24px, 2vw, 32px);
+  margin: 0 0 20px;
+}
+.hr-tarjetas,
+.hr-filtros {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 18px;
+}
+.hr-tarjetas {
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+}
+.hr-tarjetas article,
+.hr-filtros,
+.hr-lista {
+  background: white;
+  border: 1px solid #d5e0ee;
+  border-radius: 8px;
+}
+.hr-tarjetas article {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hr-tarjetas strong,
+.hr-lista small {
+  display: block;
+}
+.hr-tarjetas strong {
+  font-size: 28px;
+  margin-top: 4px;
+}
+.hr-tarjetas article > svg {
+  color: #087c41;
+  background: #e8f7ec;
+  box-sizing: content-box;
+  padding: 10px;
+  border-radius: 10px;
+}
+.hr-tarjetas article:nth-child(2) > svg {
+  color: #bb2142;
+  background: #fff0f3;
+}
+.hr-tarjetas article:nth-child(3) > svg {
+  color: #6544b5;
+  background: #f2edff;
+}
+.hr-filtros {
+  padding: 16px;
+  grid-template-columns: auto minmax(170px, 1fr) minmax(170px, 1fr) auto;
+  align-items: end;
+}
+.hr-filtros fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.hr-filtros legend,
+.hr-filtros label,
+.hr-dialogo label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.hr-filtros label,
+.hr-dialogo label {
+  display: grid;
+  gap: 6px;
+}
+.hr-filtros legend {
+  margin-bottom: 6px;
+}
+.hr-filtros input,
+.hr-filtros select,
+.hr-dialogo textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid #bfcee1;
+  border-radius: 5px;
+  background: white;
+  color: #132c50;
+  padding: 9px;
+  font: inherit;
+  font-weight: 400;
+}
+.hr-segmentos {
+  display: flex;
+}
+.historial-registros button,
+.hr-dialogo button {
+  cursor: pointer;
+  font: inherit;
+  border: 1px solid #c3d3e7;
+  background: white;
+  color: #135db7;
+  border-radius: 5px;
+  padding: 7px 11px;
+}
+.historial-registros button:disabled,
+.hr-dialogo button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.hr-segmentos button {
+  border-radius: 0;
+  margin-right: -1px;
+  padding: 9px;
+}
+.hr-segmentos button:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.hr-segmentos button:last-child {
+  border-radius: 0 5px 5px 0;
+}
+.hr-segmentos [aria-pressed='true'],
+.historial-registros .hr-primario,
+.hr-dialogo .hr-primario {
+  background: #096be7;
+  color: white;
+  border-color: #096be7;
+}
+.hr-primario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.historial-registros .hr-enlace {
+  border: 0;
+  background: transparent;
+  margin-left: auto;
+  font-size: 13px;
+}
+.hr-scroll {
+  overflow-x: auto;
+}
+.hr-lista table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.hr-lista th,
+.hr-lista td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #e3eaf2;
+}
+.hr-lista th {
+  background: #ecf2f8;
+}
+.hr-lista small,
+.hr-dialogo dt {
+  color: #536984;
+  font-size: 12px;
+}
+.hr-asistencia,
+.hr-incidente {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-weight: 600;
+}
+.hr-asistencia {
+  background: #e7f6eb;
+  color: #126739;
+}
+.hr-incidente {
+  background: #fff0f1;
+  color: #aa2036;
+}
+.hr-lista footer,
+.hr-lista footer div,
+.hr-dialogo header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.hr-lista footer {
+  padding: 12px 16px;
+  position: static;
+  background: transparent;
+  color: inherit;
+}
+.hr-dialogo {
+  color: #132c50;
+  width: min(480px, 88vw);
+  max-height: 86vh;
+  overflow: auto;
+  border: 1px solid #cad7e6;
+  border-radius: 10px;
+  padding: 22px;
+}
+.hr-dialogo::backdrop {
+  background: #14264075;
+}
+.hr-dialogo h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.hr-dialogo dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.hr-dialogo dd {
+  margin: 3px 0;
+}
+.hr-dialogo img {
+  max-width: 100%;
+  max-height: 190px;
+  object-fit: contain;
+}
+.hr-dialogo textarea {
+  min-height: 85px;
+  margin-bottom: 10px;
+}
+@media (max-width: 1100px) {
+  .hr-filtros {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .hr-filtros,
+  .hr-tarjetas {
+    grid-template-columns: 1fr;
+  }
+  .historial-registros {
+    padding: 14px;
+  }
+  .hr-lista th,
+  .hr-lista td {
+    padding: 8px;
+  }
+}

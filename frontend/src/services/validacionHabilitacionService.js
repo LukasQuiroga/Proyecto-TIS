@@ -2,7 +2,6 @@ import api from "./api";
 import {
   buscarCodigoQrOffline,
   buscarEstudianteIdentificadoOffline,
-  obtenerRespuestaGet,
 } from "../offline/cacheApi.js";
 
 export async function obtenerExamenesIngreso() {
@@ -222,77 +221,6 @@ export async function registrarIngresoExamen(
   return data;
 }
 
-export async function listarIngresosRegistrados(filtros = {}) {
-  const { q, idExamen, fecha, metodoRegistro } = filtros;
-  const params = {};
-
-  if (q && q.trim() !== "") params.q = q.trim();
-
-  if (idExamen !== undefined && idExamen !== null && idExamen !== "")
-    params.idExamen = idExamen;
-
-  if (fecha) params.fecha = fecha;
-
-  if (metodoRegistro) params.metodoRegistro = metodoRegistro;
-
-  const url = "/ingresos/examenes/registrados";
-  if (!navigator.onLine) {
-    return obtenerIngresosRegistradosDesdeCache(url, params);
-  }
-
-  try {
-    const { data } = await api.get(url, { params });
-    return data;
-  } catch (error) {
-    const locales = await obtenerIngresosRegistradosDesdeCache(url, params);
-    if (locales) return locales;
-    throw error;
-  }
-}
-
-async function obtenerIngresosRegistradosDesdeCache(url, filtros) {
-  const paramsBase = filtros.idExamen ? { idExamen: filtros.idExamen } : {};
-  const respuesta = await obtenerRespuestaGet({
-    baseURL: api.defaults.baseURL,
-    url,
-    method: "get",
-    params: paramsBase,
-  });
-  if (!Array.isArray(respuesta?.data)) return null;
-
-  const normalizar = (valor) =>
-    String(valor ?? "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLocaleLowerCase();
-  const fechaLocal = (valor) => {
-    if (!valor) return "";
-    const fecha = new Date(valor);
-    if (Number.isNaN(fecha.getTime())) return "";
-    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
-    const dia = String(fecha.getDate()).padStart(2, "0");
-    return `${fecha.getFullYear()}-${mes}-${dia}`;
-  };
-  const busqueda = normalizar(filtros.q).trim();
-
-  return respuesta.data.filter((ingreso) => {
-    const coincideBusqueda =
-      !busqueda ||
-      [
-        ingreso.codigoUniversitario,
-        ingreso.nombreEstudiante,
-        ingreso.nombreExamen,
-        ingreso.ambiente,
-      ].some((campo) => normalizar(campo).includes(busqueda));
-    const coincideFecha =
-      !filtros.fecha || fechaLocal(ingreso.fechaHoraIngreso) === filtros.fecha;
-    const coincideMetodo =
-      !filtros.metodoRegistro ||
-      ingreso.metodoRegistro === filtros.metodoRegistro;
-    return coincideBusqueda && coincideFecha && coincideMetodo;
-  });
-}
-
 export async function registrarIngreso(idExamen, idEstudiante) {
   const { data } = await api.post(
     "/ingresos/examenes/" + idExamen + "/ingresos",
@@ -311,13 +239,6 @@ export async function actualizarIngresoRegistrado(idIngreso, payload) {
     "/ingresos/examenes/registrados/" + idIngreso,
     payload,
   );
-  return data;
-}
-
-export async function listarIntentosNoAutorizados(filtros = {}) {
-  const { data } = await api.get("/ingresos/examenes/intentos-no-autorizados", {
-    params: filtros,
-  });
   return data;
 }
 

@@ -244,18 +244,6 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
                     )}
                     {puedeConsultarIngresos && (
                       <NavLink
-                        to="/ingreso/ingresos-registrados"
-                        className={({ isActive }) =>
-                          `sidebar-subopcion ${
-                            isActive ? "sidebar-subopcion-activa" : ""
-                          }`
-                        }
-                      >
-                        Ingresos registrados
-                      </NavLink>
-                    )}
-                    {puedeConsultarIngresos && (
-                      <NavLink
                         to="/ingreso/estudiantes-pendientes"
                         className={({ isActive }) =>
                           `sidebar-subopcion ${
@@ -269,6 +257,12 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
                   </div>
                 )}
               </>
+            )}
+
+            {puedeConsultarIngresos && (
+              <Opcion to="/ingreso/historial" icono={<FiClipboard />}>
+                Historial de Registros
+              </Opcion>
             )}
 
             {rolActual === "DOCENTE" && (
@@ -289,14 +283,6 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
               </Opcion>
             )}
 
-            {rolActual === "DOCENTE" && tienePermiso("CONTROL_INGRESO") && (
-              <Opcion
-                to="/ingreso/intentos-no-autorizados"
-                icono={<FiAlertTriangle />}
-              >
-                Incidencias
-              </Opcion>
-            )}
 
             {usuario?.nombreRol === "ESTUDIANTE" && (
               <Opcion to="/inscripcion-qr/inscribir" icono={<FiMaximize />}>

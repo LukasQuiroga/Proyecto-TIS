@@ -47,7 +47,8 @@ class IngresoExamenServicioTest {
             accesoExamenDocente,
             mock(IntentoIngresoNoAutorizadoServicio.class),
             correspondencia,
-            mock(IntentoFotoServicio.class)
+            mock(IntentoFotoServicio.class),
+            mock(org.springframework.context.ApplicationEventPublisher.class)
         );
     }
 
