@@ -12,24 +12,28 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import com.lacomarcasoft.repository.ExamenRepositorio;
 
 @Service
 public class SituacionExcepcionalEvidenciaServicio {
 
     private final SituacionExcepcionalRepositorio repositorio;
     private final AlmacenamientoEvidenciaServicio almacenamiento;
+    private final ExamenRepositorio examenRepositorio;
 
     public SituacionExcepcionalEvidenciaServicio(
-            SituacionExcepcionalRepositorio repositorio,
-            AlmacenamientoEvidenciaServicio almacenamiento
-    ) {
+                SituacionExcepcionalRepositorio repositorio,
+                AlmacenamientoEvidenciaServicio almacenamiento,
+                ExamenRepositorio examenRepositorio
+        ) {
         this.repositorio = repositorio;
         this.almacenamiento = almacenamiento;
-    }
+        this.examenRepositorio = examenRepositorio;
+        }
 
     @Transactional
-    public void adjuntar(Long idSituacion, MultipartFile archivo) {
-        validarAdministrador();
+        public void adjuntar(Long idSituacion, MultipartFile archivo) {
+        Long idDocente = validarDocente();
         validarIdentificador(idSituacion);
 
         if (archivo == null || archivo.isEmpty()) {
@@ -45,6 +49,7 @@ public class SituacionExcepcionalEvidenciaServicio {
                         HttpStatus.NOT_FOUND,
                         "Situacion excepcional no encontrada"
                 ));
+                validarExamenDelDocente(situacion, idDocente);
 
         if (situacion.getEvidenciaReferencia() != null
                 && !situacion.getEvidenciaReferencia().isBlank()) {
@@ -89,10 +94,10 @@ public class SituacionExcepcionalEvidenciaServicio {
     }
 
     @Transactional(readOnly = true)
-    public AlmacenamientoEvidenciaServicio.Archivo descargar(
-            Long idSituacion
-    ) {
-        validarAdministrador();
+        public AlmacenamientoEvidenciaServicio.Archivo descargar(
+                Long idSituacion
+        ) {
+        Long idDocente = validarDocente();
         validarIdentificador(idSituacion);
 
         SituacionExcepcional situacion = repositorio
@@ -101,6 +106,7 @@ public class SituacionExcepcionalEvidenciaServicio {
                         HttpStatus.NOT_FOUND,
                         "Situacion excepcional no encontrada"
                 ));
+                validarExamenDelDocente(situacion, idDocente);
 
         String referencia = situacion.getEvidenciaReferencia();
 
@@ -123,33 +129,50 @@ public class SituacionExcepcionalEvidenciaServicio {
         }
     }
 
-    private void validarAdministrador() {
+    private Long validarDocente() {
         Authentication autenticacion = SecurityContextHolder
                 .getContext()
                 .getAuthentication();
 
         if (autenticacion == null
                 || !autenticacion.isAuthenticated()
-                || !(autenticacion.getDetails() instanceof Long)) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Debe iniciar sesion"
-            );
+                || !(autenticacion.getDetails() instanceof Long idDocente)) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Debe iniciar sesion"
+                );
         }
 
-        boolean administrador = autenticacion.getAuthorities()
+        boolean docente = autenticacion.getAuthorities()
                 .stream()
                 .anyMatch(autoridad ->
-                        "ROLE_ADMINISTRADOR".equals(
+                        "ROLE_DOCENTE".equals(
                                 autoridad.getAuthority()
                         )
                 );
 
-        if (!administrador) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "No tiene permisos para gestionar evidencias"
-            );
+        if (!docente) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No tiene permisos para gestionar evidencias"
+                );
         }
-    }
+
+        return idDocente;
+        }
+
+        private void validarExamenDelDocente(
+                SituacionExcepcional situacion,
+                Long idDocente
+        ) {
+        if (!examenRepositorio.perteneceADocente(
+                situacion.getExamen().getIdExamen(),
+                idDocente
+        )) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "El examen no pertenece al docente autenticado"
+                );
+        }
+        }
 }

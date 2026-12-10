@@ -181,7 +181,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/situaciones-excepcionales",
                     "/api/situaciones-excepcionales/**"
-                ).hasRole("ADMINISTRADOR")
+                ).hasRole("DOCENTE")
 
                 .requestMatchers("/api/logs/**")
                 .hasAuthority("VER_AUDITORIA")

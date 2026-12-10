@@ -20,28 +20,30 @@ public interface SituacionExcepcionalRepositorio
     List<SituacionExcepcional> findAllByOrderByFechaRegistroDesc();
 
     @EntityGraph(attributePaths = {
-            "examen",
-            "estudiante",
-            "registradoPor"
-    })
-    @Query("""
-            SELECT s
-            FROM SituacionExcepcional s
-            LEFT JOIN s.estudiante estudiante
-            WHERE (:idExamen IS NULL
-                    OR s.examen.idExamen = :idExamen)
-              AND (:idEstudiante IS NULL
-                    OR estudiante.idUsuario = :idEstudiante)
-              AND (:tipoSituacion IS NULL
-                    OR LOWER(s.tipoSituacion)
-                    LIKE LOWER(CONCAT('%', CAST(:tipoSituacion AS String), '%')))
-            ORDER BY s.fechaRegistro DESC, s.idSituacion DESC
-            """)
-    List<SituacionExcepcional> buscarHistorial(
-            @Param("idExamen") Long idExamen,
-            @Param("idEstudiante") Long idEstudiante,
-            @Param("tipoSituacion") String tipoSituacion
-    );
+                "examen",
+                "estudiante",
+                "registradoPor"
+        })
+        @Query("""
+                SELECT s
+                FROM SituacionExcepcional s
+                LEFT JOIN s.estudiante estudiante
+                WHERE s.examen.materia.docente.idUsuario = :idDocente
+                AND (:idExamen IS NULL
+                        OR s.examen.idExamen = :idExamen)
+                AND (:idEstudiante IS NULL
+                        OR estudiante.idUsuario = :idEstudiante)
+                AND (:tipoSituacion IS NULL
+                        OR LOWER(s.tipoSituacion)
+                        LIKE LOWER(CONCAT('%', CAST(:tipoSituacion AS String), '%')))
+                ORDER BY s.fechaRegistro DESC, s.idSituacion DESC
+                """)
+        List<SituacionExcepcional> buscarHistorial(
+                @Param("idDocente") Long idDocente,
+                @Param("idExamen") Long idExamen,
+                @Param("idEstudiante") Long idEstudiante,
+                @Param("tipoSituacion") String tipoSituacion
+        );
     @EntityGraph(attributePaths = {
             "examen",
             "estudiante",

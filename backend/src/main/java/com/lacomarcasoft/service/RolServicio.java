@@ -22,6 +22,18 @@ public class RolServicio {
     private final RolRepositorio rolRepositorio;
     private final PermisoRepositorio permisoRepositorio;
     private final UsuarioRepositorio usuarioRepositorio;
+    private static final Set<String> PERMISOS_DOCENTE = Set.of(
+                "GESTIONAR_EXAMENES",
+                "CONTROL_INGRESO",
+                "GENERAR_REPORTES",
+                "GESTIONAR_HABILITACIONES",
+                "GESTIONAR_MATERIAS",
+                "CONSULTAR_USUARIOS"
+        );
+
+        private static final Set<String> PERMISOS_PERSONAL_INGRESO = Set.of(
+                "CONTROL_INGRESO"
+        );
 
 
     public RolServicio(
@@ -161,6 +173,31 @@ public class RolServicio {
 
     }
 
+    private void validarPermisosPorRol(
+                String nombreRol,
+                List<Permiso> permisos
+        ) {
+        Set<String> permitidos = switch (nombreRol) {
+                case "DOCENTE" -> PERMISOS_DOCENTE;
+                case "ESTUDIANTE" -> Set.of();
+                case "PERSONAL DE INGRESO" -> PERMISOS_PERSONAL_INGRESO;
+                default -> null;
+        };
+
+        if (permitidos == null) {
+                return;
+        }
+
+        for (Permiso permiso : permisos) {
+                if (!permitidos.contains(permiso.getNombrePermiso())) {
+                throw new IllegalArgumentException(
+                        "El permiso " + permiso.getNombrePermiso()
+                                + " no está permitido para el rol " + nombreRol
+                );
+                }
+        }
+        }
+
         public Rol actualizarPermisos(
                 Long idRol,
                 List<Long> idsPermisos
@@ -200,6 +237,8 @@ public class RolServicio {
                         "Uno o más permisos no existen."
                 );
         }
+
+        validarPermisosPorRol(nombreRol, permisos);
 
         rol.setPermisos(permisos);
 
@@ -247,14 +286,32 @@ public class RolServicio {
                         LocalDateTime.now()
                 );
 
-                List<Permiso> permisos =
-                        permisoRepositorio.findAllById(
-                                solicitud.permisos()
+                if (solicitud.permisos().contains(null)) {
+                        throw new IllegalArgumentException(
+                                "Los identificadores de permisos no son válidos."
                         );
+                }
 
-                rol.setPermisos(
+                List<Long> idsUnicos = solicitud.permisos()
+                        .stream()
+                        .distinct()
+                        .toList();
+
+                List<Permiso> permisos =
+                        permisoRepositorio.findAllById(idsUnicos);
+
+                        if (permisos.size() != idsUnicos.size()) {
+                        throw new IllegalArgumentException(
+                                "Uno o más permisos no existen."
+                        );
+                }
+
+                validarPermisosPorRol(
+                        nombreNormalizado.toUpperCase(Locale.ROOT),
                         permisos
                 );
+
+                rol.setPermisos(permisos);
 
                 Rol guardado =
                         rolRepositorio.save(rol);

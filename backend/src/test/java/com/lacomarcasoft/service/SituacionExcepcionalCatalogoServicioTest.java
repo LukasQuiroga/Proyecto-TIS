@@ -16,6 +16,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import com.lacomarcasoft.modelo.Rol;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import java.util.Optional;
 
 class SituacionExcepcionalCatalogoServicioTest {
 
@@ -37,7 +43,37 @@ class SituacionExcepcionalCatalogoServicioTest {
                 usuarioRepositorio,
                 consultaRepositorio
         );
+
+        Usuario docente = mock(Usuario.class);
+        Rol rol = mock(Rol.class);
+
+        when(docente.getIdUsuario()).thenReturn(5L);
+        when(docente.getActivo()).thenReturn(true);
+        when(docente.getRol()).thenReturn(rol);
+        when(rol.getNombreRol()).thenReturn("DOCENTE");
+
+        when(usuarioRepositorio.findById(5L))
+                .thenReturn(Optional.of(docente));
+
+        var autenticacion = new UsernamePasswordAuthenticationToken(
+                "docente@test.com",
+                null,
+                List.of(new SimpleGrantedAuthority("ROLE_DOCENTE"))
+        );
+
+        autenticacion.setDetails(5L);
+
+        SecurityContextHolder.getContext()
+                .setAuthentication(autenticacion);
+
+        when(examenRepositorio.perteneceADocente(8L, 5L))
+                .thenReturn(true);
     }
+
+    @AfterEach
+        void limpiar() {
+        SecurityContextHolder.clearContext();
+        }
 
     @Test
     void listarExamenesOrdenadosPorNombre() {
@@ -49,7 +85,7 @@ class SituacionExcepcionalCatalogoServicioTest {
         examenDos.setIdExamen(9L);
         examenDos.setNombreExamen("Primer parcial");
 
-        when(examenRepositorio.findAll())
+        when(examenRepositorio.listarPorDocente(5L))
                 .thenReturn(List.of(examenUno, examenDos));
 
         var resultado = servicio.listarExamenes();
@@ -114,9 +150,9 @@ class SituacionExcepcionalCatalogoServicioTest {
                 error.getStatusCode()
         );
 
+        verify(usuarioRepositorio).findById(5L);
         verifyNoInteractions(
                 examenRepositorio,
-                usuarioRepositorio,
                 consultaRepositorio
         );
     }
@@ -136,9 +172,26 @@ class SituacionExcepcionalCatalogoServicioTest {
                 error.getStatusCode()
         );
 
-        verifyNoInteractions(
-                usuarioRepositorio,
-                consultaRepositorio
-        );
+        verify(usuarioRepositorio).findById(5L);
+        verifyNoInteractions(consultaRepositorio);
     }
+
+    @Test
+        void rechazaConsultaDeEstudiantesDeExamenAjeno() {
+        when(examenRepositorio.existsById(9L))
+                .thenReturn(true);
+
+        when(examenRepositorio.perteneceADocente(9L, 5L))
+                .thenReturn(false);
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> servicio.listarEstudiantes(9L)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verify(usuarioRepositorio, never()).findAll();
+        verifyNoInteractions(consultaRepositorio);
+        }
 }
