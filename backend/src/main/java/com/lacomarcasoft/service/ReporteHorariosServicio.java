@@ -32,11 +32,15 @@ public class ReporteHorariosServicio {
 
     private final JdbcTemplate jdbc;
     private final ReporteSnapshotServicio snapshotServicio;
+    private final ReporteAccesoServicio reporteAccesoServicio;
+
     public ReporteHorariosServicio(
             JdbcTemplate jdbc,
-            ReporteSnapshotServicio snapshotServicio) {
+            ReporteSnapshotServicio snapshotServicio,
+            ReporteAccesoServicio reporteAccesoServicio) {
         this.jdbc = jdbc;
         this.snapshotServicio = snapshotServicio;
+        this.reporteAccesoServicio = reporteAccesoServicio;
     }
 
     private static final ZoneId ZONA_BOLIVIA =
@@ -157,6 +161,7 @@ public class ReporteHorariosServicio {
         }
 
         GeneracionReporte generacion = consultarGeneracion(idReporte);
+        reporteAccesoServicio.validarAccesoExamen(generacion.idExamen());
 
         var snapshot = snapshotServicio.recuperar(
                 idReporte,
@@ -189,6 +194,7 @@ public class ReporteHorariosServicio {
     
     @Transactional(readOnly = true)
     public List<ReporteHorariosHistorialRespuesta> historial(String busqueda) {
+        Long idDocente = reporteAccesoServicio.obtenerIdDocenteSiCorresponde();
 
         String filtro = busqueda == null || busqueda.isBlank()
                 ? null
@@ -223,6 +229,7 @@ public class ReporteHorariosServicio {
                 LEFT JOIN academico.asignatura a
                     ON a.id_asignatura = m.id_asignatura
                 WHERE l.tipo_accion = ?
+                AND (CAST(? AS BIGINT) IS NULL OR m.id_docente = ?)
                 AND (
                     CAST(? AS VARCHAR) IS NULL
                     OR LOWER(COALESCE(e.nombre_examen, '')) LIKE ?
@@ -247,11 +254,13 @@ public class ReporteHorariosServicio {
                         rs.getInt("total_ingresos")
                 ),
                 TIPO_ACCION,
+                idDocente,
+                idDocente,
                 filtro,
                 filtro,
                 filtro,
                 filtro
-        );
+            );
     }
 
 
@@ -314,6 +323,7 @@ public class ReporteHorariosServicio {
 
     private ReporteAsistenciaExamenRespuesta buscarExamen(
             Long idExamen) {
+        reporteAccesoServicio.validarAccesoExamen(idExamen);
 
         List<ReporteAsistenciaExamenRespuesta> examenes =
                 jdbc.query("""

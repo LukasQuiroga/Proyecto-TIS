@@ -43,9 +43,13 @@ public class ReporteAsistenciaServicio {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss XXX");
 
     private final JdbcTemplate jdbc;
+    private final ReporteAccesoServicio reporteAccesoServicio;
 
-    public ReporteAsistenciaServicio(JdbcTemplate jdbc) {
+    public ReporteAsistenciaServicio(
+            JdbcTemplate jdbc,
+            ReporteAccesoServicio reporteAccesoServicio) {
         this.jdbc = jdbc;
+        this.reporteAccesoServicio = reporteAccesoServicio;
     }
 
     @Transactional(readOnly = true)
@@ -93,6 +97,13 @@ public class ReporteAsistenciaServicio {
 
         java.util.ArrayList<Object> parametros =
                 new java.util.ArrayList<>();
+
+        Long idDocente = reporteAccesoServicio.obtenerIdDocenteSiCorresponde();
+
+        if (idDocente != null) {
+            sql.append(" AND m.id_docente = ?");
+            parametros.add(idDocente);
+        }
 
         if (busqueda != null && !busqueda.isBlank()) {
             String termino = busqueda.trim().toLowerCase(java.util.Locale.ROOT);
@@ -211,6 +222,7 @@ public class ReporteAsistenciaServicio {
 
     @Transactional(readOnly = true)
     public List<ReporteAusentesHistorialRespuesta> historialAusentes(String busqueda) {
+        Long idDocente = reporteAccesoServicio.obtenerIdDocenteSiCorresponde();
         String filtro = busqueda == null || busqueda.isBlank()
                 ? null : "%" + busqueda.trim().toLowerCase() + "%";
         return jdbc.query("""
@@ -228,6 +240,7 @@ public class ReporteAsistenciaServicio {
                 LEFT JOIN academico.materia m ON m.id_materia = e.id_materia
                 LEFT JOIN academico.asignatura a ON a.id_asignatura = m.id_asignatura
                 WHERE l.tipo_accion = ?
+                  AND (CAST(? AS BIGINT) IS NULL OR m.id_docente = ?)
                   AND (CAST(? AS VARCHAR) IS NULL OR LOWER(COALESCE(e.nombre_examen, '')) LIKE ?
                        OR LOWER(COALESCE(a.nombre_asignatura, '')) LIKE ?
                        OR LOWER(COALESCE(u.nombre, '') || ' ' || COALESCE(u.apellido, '')) LIKE ?)
@@ -239,7 +252,7 @@ public class ReporteAsistenciaServicio {
                 fecha(rs.getDate("fecha_examen")), hora(rs.getTime("hora_inicio")),
                 rs.getObject("fecha", OffsetDateTime.class), rs.getString("nombre_generador"),
                 rs.getInt("total_ausentes"), rs.getInt("total_asistentes"), rs.getInt("total_padron")
-        ), TIPO_ACCION_AUSENTES, filtro, filtro, filtro, filtro);
+        ), TIPO_ACCION_AUSENTES, idDocente, idDocente, filtro, filtro, filtro, filtro);
     }
 
     @Transactional(readOnly = true)
@@ -263,7 +276,7 @@ public class ReporteAsistenciaServicio {
             byte[] snapshot = Base64.getUrlDecoder().decode(matcher.group(1));
 
             ReporteAusentesRespuesta reporte = decodificarReporteAusentes(snapshot);
-
+            reporteAccesoServicio.validarAccesoExamen(reporte.idExamen());
             return new ReporteAusentesRespuesta(
                     reporte.idExamen(),
                     reporte.codigoExamen(),
@@ -368,6 +381,7 @@ public class ReporteAsistenciaServicio {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reporte de asistencia no encontrado");
         }
         GeneracionReporte generacion = registros.get(0);
+        reporteAccesoServicio.validarAccesoExamen(generacion.idExamen());
         Matcher matcher = SNAPSHOT_ASISTENCIA.matcher(generacion.descripcion());
 
         if (matcher.find()) {
@@ -413,6 +427,7 @@ public class ReporteAsistenciaServicio {
 
     @Transactional(readOnly = true)
     public List<ReporteAsistenciaHistorialRespuesta> historial(String busqueda) {
+        Long idDocente = reporteAccesoServicio.obtenerIdDocenteSiCorresponde();
         String filtro = busqueda == null || busqueda.isBlank()
                 ? null : "%" + busqueda.trim().toLowerCase() + "%";
         return jdbc.query("""
@@ -429,6 +444,7 @@ public class ReporteAsistenciaServicio {
                 LEFT JOIN academico.materia m ON m.id_materia = e.id_materia
                 LEFT JOIN academico.asignatura a ON a.id_asignatura = m.id_asignatura
                 WHERE l.tipo_accion = ?
+                  AND (CAST(? AS BIGINT) IS NULL OR m.id_docente = ?)
                   AND (CAST(? AS VARCHAR) IS NULL OR LOWER(COALESCE(e.nombre_examen, '')) LIKE ?
                        OR LOWER(COALESCE(a.nombre_asignatura, '')) LIKE ?
                        OR LOWER(COALESCE(u.nombre, '') || ' ' || COALESCE(u.apellido, '')) LIKE ?)
@@ -440,7 +456,7 @@ public class ReporteAsistenciaServicio {
                 fecha(rs.getDate("fecha_examen")), hora(rs.getTime("hora_inicio")),
                 rs.getObject("fecha", OffsetDateTime.class), rs.getString("nombre_generador"),
                 rs.getInt("total_asistentes"), rs.getInt("total_ausentes")
-        ), TIPO_ACCION, filtro, filtro, filtro, filtro);
+        ), TIPO_ACCION, idDocente, idDocente, filtro, filtro, filtro, filtro);
     }
 
     @Transactional(readOnly = true)
@@ -473,6 +489,7 @@ public class ReporteAsistenciaServicio {
     }
 
     private ReporteAsistenciaExamenRespuesta buscarExamen(Long idExamen) {
+        reporteAccesoServicio.validarAccesoExamen(idExamen);
         List<ReporteAsistenciaExamenRespuesta> examenes = jdbc.query("""
                 SELECT e.id_examen, e.codigo, e.nombre_examen,
                        a.nombre_asignatura, e.fecha_examen, e.hora_inicio
