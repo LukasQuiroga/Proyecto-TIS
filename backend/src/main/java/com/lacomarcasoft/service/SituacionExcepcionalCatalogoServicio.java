@@ -6,6 +6,8 @@ import com.lacomarcasoft.repository.ConsultaExamenEstudianteRepositorio;
 import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.UsuarioRepositorio;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -46,8 +48,10 @@ public class SituacionExcepcionalCatalogoServicio {
     }
 
     @Transactional(readOnly = true)
-    public List<ExamenOpcion> listarExamenes() {
-        return examenRepositorio.findAll()
+        public List<ExamenOpcion> listarExamenes() {
+        Long idDocente = obtenerIdDocenteAutenticado();
+
+        return examenRepositorio.listarPorDocente(idDocente)
                 .stream()
                 .map(examen -> new ExamenOpcion(
                         examen.getIdExamen(),
@@ -58,10 +62,11 @@ public class SituacionExcepcionalCatalogoServicio {
                         String.CASE_INSENSITIVE_ORDER
                 ))
                 .toList();
-    }
+        }
 
     @Transactional(readOnly = true)
     public List<EstudianteOpcion> listarEstudiantes(Long idExamen) {
+        Long idDocente = obtenerIdDocenteAutenticado();
         if (idExamen == null || idExamen <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -74,6 +79,13 @@ public class SituacionExcepcionalCatalogoServicio {
                     HttpStatus.NOT_FOUND,
                     "Examen no encontrado"
             );
+        }
+
+        if (!examenRepositorio.perteneceADocente(idExamen, idDocente)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "El examen no pertenece al docente autenticado"
+                );
         }
 
         return usuarioRepositorio.findAll()
@@ -96,4 +108,37 @@ public class SituacionExcepcionalCatalogoServicio {
                 ))
                 .toList();
     }
+
+    private Long obtenerIdDocenteAutenticado() {
+        Authentication autenticacion = SecurityContextHolder
+                .getContext()
+                .getAuthentication();
+
+        if (autenticacion == null
+                || !autenticacion.isAuthenticated()
+                || !(autenticacion.getDetails() instanceof Long idDocente)) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Debe iniciar sesion"
+                );
+        }
+
+        Usuario docente = usuarioRepositorio.findById(idDocente)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Usuario autenticado no encontrado"
+                ));
+
+        if (!Boolean.TRUE.equals(docente.getActivo())
+                || docente.getRol() == null
+                || !"DOCENTE".equalsIgnoreCase(
+                        docente.getRol().getNombreRol())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No tiene permisos para consultar el catalogo"
+                );
+        }
+
+        return idDocente;
+        }
 }

@@ -175,24 +175,6 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
               </Opcion>
             )}
 
-            {rolActual === "ADMINISTRADOR" && (
-              <Opcion
-                to="/situaciones-excepcionales/registro"
-                icono={<FiAlertTriangle />}
-              >
-                Situaciones excepcionales
-              </Opcion>
-            )}
-
-            {rolActual === "ADMINISTRADOR" && (
-              <Opcion
-                to="/situaciones-excepcionales/historial"
-                icono={<FiClock />}
-              >
-                Historial de situaciones
-              </Opcion>
-            )}
-
             {rolActual === "DOCENTE" && (
               <Opcion to="/expulsiones" icono={<FiAlertTriangle />}>
                 Registrar expulsiones
@@ -287,6 +269,24 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
                   </div>
                 )}
               </>
+            )}
+
+            {rolActual === "DOCENTE" && (
+              <Opcion
+                to="/situaciones-excepcionales/registro"
+                icono={<FiAlertTriangle />}
+              >
+                Situaciones excepcionales
+              </Opcion>
+            )}
+
+            {rolActual === "DOCENTE" && (
+              <Opcion
+                to="/situaciones-excepcionales/historial"
+                icono={<FiClock />}
+              >
+                Historial de situaciones
+              </Opcion>
             )}
 
             {rolActual === "DOCENTE" && tienePermiso("CONTROL_INGRESO") && (

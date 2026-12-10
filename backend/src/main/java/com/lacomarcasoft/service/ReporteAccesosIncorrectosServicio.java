@@ -32,13 +32,16 @@ public class ReporteAccesosIncorrectosServicio {
 
     private final JdbcTemplate jdbc;
     private final ReporteSnapshotServicio snapshotServicio;
+    private final ReporteAccesoServicio reporteAccesoServicio;
 
     public ReporteAccesosIncorrectosServicio(
             JdbcTemplate jdbc,
-            ReporteSnapshotServicio snapshotServicio) {
+            ReporteSnapshotServicio snapshotServicio,
+            ReporteAccesoServicio reporteAccesoServicio) {
 
         this.jdbc = jdbc;
         this.snapshotServicio = snapshotServicio;
+        this.reporteAccesoServicio = reporteAccesoServicio;
     }
 
     
@@ -172,6 +175,7 @@ public class ReporteAccesosIncorrectosServicio {
         GeneracionReporte generacion =
                 consultarGeneracion(idReporte);
 
+        reporteAccesoServicio.validarAccesoExamen(generacion.idExamen());
         var snapshot = snapshotServicio.recuperar(
                 idReporte,
                 ReporteAccesosIncorrectosRespuesta.class
@@ -213,6 +217,7 @@ public class ReporteAccesosIncorrectosServicio {
     public List<ReporteAccesosIncorrectosHistorialRespuesta> historial(
             String busqueda) {
 
+        Long idDocente = reporteAccesoServicio.obtenerIdDocenteSiCorresponde();
         String filtro = busqueda == null || busqueda.isBlank()
                 ? null
                 : "%" + busqueda.trim().toLowerCase() + "%";
@@ -253,7 +258,8 @@ public class ReporteAccesosIncorrectosServicio {
                 LEFT JOIN academico.asignatura a
                     ON a.id_asignatura = m.id_asignatura
                 WHERE l.tipo_accion = ?
-                  AND (
+                    AND (CAST(? AS BIGINT) IS NULL OR m.id_docente = ?)
+                    AND (
                       CAST(? AS VARCHAR) IS NULL
                       OR LOWER(
                           COALESCE(e.nombre_examen, '')
@@ -282,6 +288,8 @@ public class ReporteAccesosIncorrectosServicio {
                         rs.getString("nombre_generador"),
                         rs.getInt("total_rechazados")),
                 TIPO_ACCION,
+                idDocente,
+                idDocente,
                 filtro,
                 filtro,
                 filtro,
@@ -360,6 +368,8 @@ public class ReporteAccesosIncorrectosServicio {
 
     private ReporteAsistenciaExamenRespuesta buscarExamen(
             Long idExamen) {
+
+        reporteAccesoServicio.validarAccesoExamen(idExamen);
 
         List<ReporteAsistenciaExamenRespuesta> examenes = jdbc.query("""
                 SELECT

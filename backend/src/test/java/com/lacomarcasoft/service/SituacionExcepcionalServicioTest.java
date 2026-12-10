@@ -44,6 +44,8 @@ class SituacionExcepcionalServicioTest {
         examenRepositorio = mock(ExamenRepositorio.class);
         usuarioRepositorio = mock(UsuarioRepositorio.class);
         consultaRepositorio = mock(ConsultaExamenEstudianteRepositorio.class);
+        when(examenRepositorio.perteneceADocente(8L, 5L))
+                .thenReturn(true);
 
         servicio = new SituacionExcepcionalServicio(
                 situacionRepositorio,
@@ -83,6 +85,7 @@ class SituacionExcepcionalServicioTest {
 
         when(usuarioRepositorio.findById(idUsuario))
                 .thenReturn(Optional.of(usuario));
+                when(usuario.getIdUsuario()).thenReturn(idUsuario);
     }
 
     private RegistrarSituacionExcepcionalSolicitud solicitudValida(
@@ -101,10 +104,11 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void registraSituacionValida() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
 
         Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
 
         when(examenRepositorio.findById(8L))
                 .thenReturn(Optional.of(examen));
@@ -154,9 +158,9 @@ class SituacionExcepcionalServicioTest {
     }
 
     @Test
-    void rechazaUsuarioNoAdministrador() {
-        Usuario docente = crearUsuario("DOCENTE");
-        autenticar(6L, docente, "DOCENTE");
+        void rechazaUsuarioNoDocente() {
+        Usuario administrador = crearUsuario("ADMINISTRADOR");
+        autenticar(6L, administrador, "ADMINISTRADOR");
 
         ResponseStatusException error = assertThrows(
                 ResponseStatusException.class,
@@ -166,15 +170,18 @@ class SituacionExcepcionalServicioTest {
         assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
 
         verifyNoInteractions(situacionRepositorio);
-    }
+        }
 
     @Test
     void rechazaDescripcionVacia() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
+
+        Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
 
         when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(mock(Examen.class)));
+                .thenReturn(Optional.of(examen));
 
         var solicitud = new RegistrarSituacionExcepcionalSolicitud(
                 8L,
@@ -197,11 +204,14 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void rechazaFechasFueraDelRangoPermitido() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
+
+        Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
 
         when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(mock(Examen.class)));
+                .thenReturn(Optional.of(examen));
 
         for (LocalDate fechaInvalida : List.of(
                 LocalDate.of(1800, 1, 1),
@@ -230,8 +240,8 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void rechazaExamenInexistente() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
 
         when(examenRepositorio.findById(99L))
                 .thenReturn(Optional.empty());
@@ -248,11 +258,14 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void rechazaEstudianteNoAsociado() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
+
+        Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
 
         when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(mock(Examen.class)));
+                .thenReturn(Optional.of(examen));
 
         Usuario estudiante = crearUsuario("ESTUDIANTE");
 
@@ -275,10 +288,11 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void registraSituacionConEstudianteAsociado() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
 
         Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
         Usuario estudiante = crearUsuario("ESTUDIANTE");
 
         when(examenRepositorio.findById(8L))
@@ -320,11 +334,14 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void rechazaUsuarioQueNoEsEstudiante() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
+
+        Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
 
         when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(mock(Examen.class)));
+                .thenReturn(Optional.of(examen));
 
         Usuario docente = crearUsuario("DOCENTE");
 
@@ -344,11 +361,14 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void rechazaTipoSituacionVacio() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
+
+        Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
 
         when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(mock(Examen.class)));
+                .thenReturn(Optional.of(examen));
 
         var solicitud = new RegistrarSituacionExcepcionalSolicitud(
                 8L,
@@ -371,11 +391,14 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void rechazaFechaOcurrenciaVacia() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
+
+        Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
 
         when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(mock(Examen.class)));
+                .thenReturn(Optional.of(examen));
 
         var solicitud = new RegistrarSituacionExcepcionalSolicitud(
                 8L,
@@ -398,11 +421,14 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void rechazaHoraOcurrenciaVacia() {
-        Usuario administrador = crearUsuario("ADMINISTRADOR");
-        autenticar(5L, administrador, "ADMINISTRADOR");
+        Usuario administrador = crearUsuario("DOCENTE");
+        autenticar(5L, administrador, "DOCENTE");
+
+        Examen examen = mock(Examen.class);
+        when(examen.getIdExamen()).thenReturn(8L);
 
         when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(mock(Examen.class)));
+                .thenReturn(Optional.of(examen));
 
         var solicitud = new RegistrarSituacionExcepcionalSolicitud(
                 8L,
@@ -425,6 +451,8 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void historialIncluyeSituacionesSinEstudiante() {
+        Usuario docenteAutenticado = crearUsuario("DOCENTE");
+        autenticar(5L, docenteAutenticado, "DOCENTE");
         Examen examen = new Examen();
         examen.setIdExamen(8L);
         examen.setNombreExamen("Primer parcial");
@@ -441,7 +469,7 @@ class SituacionExcepcionalServicioTest {
         situacion.setFechaOcurrencia(LocalDate.of(2026, 11, 19));
         situacion.setHoraOcurrencia(LocalTime.of(10, 30));
 
-        when(situacionRepositorio.buscarHistorial(null, null, null))
+        when(situacionRepositorio.buscarHistorial(5L, null, null, null))
                 .thenReturn(List.of(situacion));
 
         var resultado = servicio.listarHistorial(null, null, null);
@@ -459,12 +487,15 @@ class SituacionExcepcionalServicioTest {
         assertEquals("Carlos Lopez", resumen.registradoPor());
         assertFalse(resumen.tieneEvidencia());
 
-        verify(situacionRepositorio).buscarHistorial(null, null, null);
+        verify(situacionRepositorio).buscarHistorial(5L, null, null, null);
     }
 
     @Test
     void historialAplicaFiltrosCombinados() {
+        Usuario docenteAutenticado = crearUsuario("DOCENTE");
+        autenticar(5L, docenteAutenticado, "DOCENTE");
         when(situacionRepositorio.buscarHistorial(
+                5L,
                 8L,
                 12L,
                 "Interrupcion"
@@ -479,6 +510,7 @@ class SituacionExcepcionalServicioTest {
         assertTrue(resultado.isEmpty());
 
         verify(situacionRepositorio).buscarHistorial(
+                5L,
                 8L,
                 12L,
                 "Interrupcion"
@@ -487,6 +519,8 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void historialRechazaIdentificadorInvalido() {
+        Usuario docenteAutenticado = crearUsuario("DOCENTE");
+        autenticar(5L, docenteAutenticado, "DOCENTE");
         ResponseStatusException error = assertThrows(
                 ResponseStatusException.class,
                 () -> servicio.listarHistorial(0L, null, null)
@@ -499,6 +533,8 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void detalleDevuelveSituacionRegistrada() {
+        Usuario docenteAutenticado = crearUsuario("DOCENTE");
+        autenticar(5L, docenteAutenticado, "DOCENTE");
         Examen examen = new Examen();
         examen.setIdExamen(8L);
         examen.setNombreExamen("Primer parcial");
@@ -540,6 +576,8 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void detalleInexistenteDevuelve404() {
+        Usuario docenteAutenticado = crearUsuario("DOCENTE");
+        autenticar(5L, docenteAutenticado, "DOCENTE");
         when(situacionRepositorio.buscarDetalle(99L))
                 .thenReturn(Optional.empty());
 
@@ -555,6 +593,8 @@ class SituacionExcepcionalServicioTest {
 
     @Test
     void detalleRechazaIdentificadorInvalido() {
+        Usuario docenteAutenticado = crearUsuario("DOCENTE");
+        autenticar(5L, docenteAutenticado, "DOCENTE");
         ResponseStatusException error = assertThrows(
                 ResponseStatusException.class,
                 () -> servicio.obtenerDetalle(0L)
@@ -564,4 +604,54 @@ class SituacionExcepcionalServicioTest {
 
         verifyNoInteractions(situacionRepositorio);
     }
+
+    @Test
+        void rechazaRegistroEnExamenAjeno() {
+        Usuario docente = crearUsuario("DOCENTE");
+        autenticar(5L, docente, "DOCENTE");
+
+        Examen examen = new Examen();
+        examen.setIdExamen(9L);
+
+        when(examenRepositorio.findById(9L))
+                .thenReturn(Optional.of(examen));
+
+        when(examenRepositorio.perteneceADocente(9L, 5L))
+                .thenReturn(false);
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> servicio.registrar(solicitudValida(9L, null))
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verifyNoInteractions(situacionRepositorio);
+        }
+
+        @Test
+        void rechazaDetalleDeExamenAjeno() {
+        Usuario docente = crearUsuario("DOCENTE");
+        autenticar(5L, docente, "DOCENTE");
+
+        Examen examen = new Examen();
+        examen.setIdExamen(9L);
+
+        SituacionExcepcional situacion = new SituacionExcepcional();
+        situacion.setIdSituacion(15L);
+        situacion.setExamen(examen);
+
+        when(situacionRepositorio.buscarDetalle(15L))
+                .thenReturn(Optional.of(situacion));
+
+        when(examenRepositorio.perteneceADocente(9L, 5L))
+                .thenReturn(false);
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> servicio.obtenerDetalle(15L)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        }
 }

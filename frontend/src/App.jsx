@@ -95,14 +95,14 @@ function AccesoSoloEstudiante({ children }) {
   return children;
 }
 
-function AccesoSoloAdministrador({ children }) {
+function AccesoSoloDocenteSituaciones({ children }) {
   const { usuario } = useAuth();
 
   if (!usuario) {
     return <Navigate to="/?iniciar-sesion=1" replace />;
   }
 
-  if (usuario.nombreRol?.trim().toUpperCase() !== "ADMINISTRADOR") {
+  if (usuario.nombreRol?.trim().toUpperCase() !== "DOCENTE") {
     return <AccesoDenegado />;
   }
 
@@ -409,18 +409,18 @@ function App() {
             <Route
               path="/situaciones-excepcionales/registro"
               element={
-                <AccesoSoloAdministrador>
+                <AccesoSoloDocenteSituaciones>
                   <RegistrarSituacionExcepcional />
-                </AccesoSoloAdministrador>
+                </AccesoSoloDocenteSituaciones>
               }
             />
 
             <Route
               path="/situaciones-excepcionales/historial"
               element={
-                <AccesoSoloAdministrador>
+                <AccesoSoloDocenteSituaciones>
                   <HistorialSituacionesExcepcionales />
-                </AccesoSoloAdministrador>
+                </AccesoSoloDocenteSituaciones>
               }
             />
 
