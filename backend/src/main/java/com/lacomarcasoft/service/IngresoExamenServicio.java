@@ -31,6 +31,7 @@ public class IngresoExamenServicio {
     }
 
     private final JdbcTemplate jdbc;
+    private final org.springframework.context.ApplicationEventPublisher eventos;
     private final ExamenRepositorio examenes;
     private final UsuarioRepositorio usuarios;
     private final ValidacionHabilitacionIngresoServicio validacionHabilitacion;
@@ -47,8 +48,10 @@ public class IngresoExamenServicio {
             AccesoExamenDocenteServicio accesoExamenDocente,
             IntentoIngresoNoAutorizadoServicio intentos,
             ComprobacionCorrespondenciaServicio correspondencia,
-            IntentoFotoServicio intentoFoto) {
+            IntentoFotoServicio intentoFoto,
+            org.springframework.context.ApplicationEventPublisher eventos) {
         this.jdbc = jdbc;
+        this.eventos = eventos;
         this.examenes = examenes;
         this.usuarios = usuarios;
         this.validacionHabilitacion = validacionHabilitacion;
@@ -284,6 +287,7 @@ public class IngresoExamenServicio {
             );
         }
 
+        eventos.publishEvent(new AvisosHistorial.Cambio(idExamen));
         return buscar(idExamen, idEstudiante);
     }
 
@@ -678,7 +682,9 @@ public class IngresoExamenServicio {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Estado invalido");
         }
 
-        return obtenerRegistrado(idIngreso);
+        var detalle = obtenerRegistrado(idIngreso);
+        eventos.publishEvent(new AvisosHistorial.Cambio(detalle.idExamen()));
+        return detalle;
     }
 
     private OffsetDateTime obtenerHoraFinalizacionExamen(Long idIngreso) {

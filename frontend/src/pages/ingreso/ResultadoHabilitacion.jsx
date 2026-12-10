@@ -835,7 +835,7 @@ function ResultadoHabilitacion({
             </div>
             <span className="ingreso-existente-etiqueta ingreso-registro-confirmado-etiqueta">REGISTRADO</span>
           </div>
-          <button type="button" className="validacion-boton ingreso-existente-boton" onClick={() => navigate("/ingreso/ingresos-registrados", { state: { idIngreso: idIngresoExistente } })}>
+          <button type="button" className="validacion-boton ingreso-existente-boton" onClick={() => navigate("/ingreso/historial", { state: { idIngreso: idIngresoExistente, idExamen } })}>
             <FiFileText aria-hidden="true" />
             Ver asistencia registrada
             <span aria-hidden="true">→</span>
@@ -976,11 +976,12 @@ function ResultadoHabilitacion({
                   className="duplicado-modal-boton-principal"
                   onClick={() =>
                     navigate(
-                      "/ingreso/ingresos-registrados",
+                      "/ingreso/historial",
                       {
                         state: {
                           idIngreso:
                             idIngresoExistente,
+                          idExamen,
                         },
                       }
                     )

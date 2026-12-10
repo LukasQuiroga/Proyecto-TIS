@@ -35,10 +35,9 @@ import IdentificarDocumento from "./pages/ingreso/IdentificarDocumento.jsx";
 import ComprobarExamenCorrespondiente from "./pages/ingreso/ComprobarExamenCorrespondiente";
 import IdentificarCodigo from "./pages/ingreso/IdentificarCodigo.jsx";
 import IdentificarQr from "./pages/ingreso/IdentificarQr.jsx";
-import IngresosRegistrados from "./pages/ingreso/IngresosRegistrados.jsx";
+import HistorialRegistros from "./pages/ingreso/HistorialRegistros.jsx";
 import EstudiantesPendientes from "./pages/ingreso/EstudiantesPendientes.jsx";
 import Expulsiones from "./pages/expulsiones/Expulsiones.jsx";
-import IntentosNoAutorizados from "./pages/ingreso/IntentosNoAutorizados.jsx";
 import AccesoDenegado from "./routes/AccesoDenegado.jsx";
 import { useAuth } from "./context/useAuth";
 
@@ -471,30 +470,13 @@ function App() {
               }
             />
 
-            <Route
-              path="/ingreso/ingresos-registrados"
-              element={
-                <AccesoConsultasIngreso>
-                  <IngresosRegistrados />
-                </AccesoConsultasIngreso>
-              }
-            />
-
+            <Route path="/ingreso/historial" element={<AccesoConsultasIngreso><HistorialRegistros /></AccesoConsultasIngreso>} />
             <Route
               path="/ingreso/estudiantes-pendientes"
               element={
                 <AccesoConsultasIngreso>
                   <EstudiantesPendientes />
                 </AccesoConsultasIngreso>
-              }
-            />
-
-            <Route
-              path="/ingreso/intentos-no-autorizados"
-              element={
-                <AccesoControlIngreso>
-                  <IntentosNoAutorizados />
-                </AccesoControlIngreso>
               }
             />
 

@@ -80,39 +80,3 @@ async function obtenerResumenLocal(filtros) {
     rechazados: filtrarListaLocal(rechazados, filtros).length,
   };
 }
-
-// Consulta de solo lectura para las vistas de pendientes y rechazos.
-export async function listarRegistrosPorTipo(tipo, filtros = {}) {
-  const params = { tipo };
-
-  if (filtros.q?.trim()) params.q = filtros.q.trim();
-
-  if (
-    filtros.idExamen !== undefined &&
-    filtros.idExamen !== null &&
-    filtros.idExamen !== ""
-  ) {
-    params.idExamen = filtros.idExamen;
-  }
-
-  if (filtros.fecha) params.fecha = filtros.fecha;
-
-  const url = "/ingresos/examenes/registrados/resumen/listado";
-  if (!navigator.onLine) {
-    return obtenerListadoLocal(url, tipo, filtros);
-  }
-  try {
-    const { data } = await api.get(url, { params });
-    return data;
-  } catch (error) {
-    const local = await obtenerListadoLocal(url, tipo, filtros);
-    if (local) return local;
-    throw error;
-  }
-}
-
-async function obtenerListadoLocal(url, tipo, filtros) {
-  const base = filtros.idExamen ? { idExamen: filtros.idExamen } : {};
-  const lista = await leerListaCacheada(url, { ...base, tipo });
-  return lista ? filtrarListaLocal(lista, filtros) : null;
-}
