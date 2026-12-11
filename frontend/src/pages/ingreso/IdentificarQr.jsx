@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { FiCheckCircle } from "react-icons/fi";
+import { LuScanLine, LuScanQrCode } from "react-icons/lu";
 import { Html5Qrcode } from "html5-qrcode";
 
 import {
   identificarEstudiantePorQr,
-  obtenerExamenesIngreso,
   obtenerFotoEstudianteIdentificado,
 } from "../../services/validacionHabilitacionService";
 
-
 import "./IdentificarDocumento.css";
 import "./IdentificarQr.css";
+import ResultadoHabilitacion from "./ResultadoHabilitacion";
 
 const LONGITUD_MAXIMA_TOKEN = 8192;
 
@@ -30,7 +30,7 @@ function obtenerMensajeError(error) {
   }
 
   if (estado === 404) {
-    return "No se encontró un código QR válido para el examen seleccionado.";
+    return "No se encontró un código QR de examen con esa información.";
   }
 
   if (estado === 409) {
@@ -46,11 +46,6 @@ function obtenerMensajeError(error) {
 }
 
 function IdentificarQr() {
-  const navigate = useNavigate();
-
-  const [examenes, setExamenes] = useState([]);
-  const [idExamen, setIdExamen] = useState("");
-  const [cargandoExamenes, setCargandoExamenes] = useState(true);
   const [camaraAbierta, setCamaraAbierta] = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [identificado, setIdentificado] = useState(null);
@@ -60,30 +55,8 @@ function IdentificarQr() {
   const solicitudActual = useRef(0);
   const lecturaRealizada = useRef(false);
   const fotoUrlActual = useRef("");
-  const examenActual = useRef("");
-
   useEffect(() => {
-    let activo = true;
-
-    obtenerExamenesIngreso()
-      .then((datos) => {
-        if (activo) {
-          setExamenes(datos);
-        }
-      })
-      .catch(() => {
-        if (activo) {
-          setError("No se pudo cargar la lista de exámenes.");
-        }
-      })
-      .finally(() => {
-        if (activo) {
-          setCargandoExamenes(false);
-        }
-      });
-
     return () => {
-      activo = false;
       solicitudActual.current += 1;
 
       if (fotoUrlActual.current) {
@@ -107,95 +80,82 @@ function IdentificarQr() {
     setBuscando(false);
   };
 
-  const cambiarExamen = (valor) => {
-    examenActual.current = valor;
-    setCamaraAbierta(false);
-    setIdExamen(valor);
-    limpiarIdentificacion();
-  };
+  const procesarToken = useCallback(async (contenido) => {
+    const token = typeof contenido === "string" ? contenido.trim() : "";
+    const solicitud = ++solicitudActual.current;
 
-  const procesarToken = useCallback(
-    async (contenido) => {
-      if (!idExamen || examenActual.current !== idExamen) {
+    setIdentificado(null);
+    setError("");
+    setFotoUrl("");
+
+    if (fotoUrlActual.current) {
+      URL.revokeObjectURL(fotoUrlActual.current);
+      fotoUrlActual.current = "";
+    }
+
+    if (!token || token.length > LONGITUD_MAXIMA_TOKEN) {
+      setError("El código QR está vacío o supera la longitud permitida.");
+      return;
+    }
+
+    setBuscando(true);
+
+    try {
+      const datos = await identificarEstudiantePorQr(token);
+
+      if (solicitud !== solicitudActual.current) {
         return;
       }
 
-      const token = typeof contenido === "string" ? contenido.trim() : "";
-      const solicitud = ++solicitudActual.current;
-
-      setIdentificado(null);
-      setError("");
-      setFotoUrl("");
-
-      if (fotoUrlActual.current) {
-        URL.revokeObjectURL(fotoUrlActual.current);
-        fotoUrlActual.current = "";
-      }
-
-      if (!token || token.length > LONGITUD_MAXIMA_TOKEN) {
-        setError("El código QR está vacío o supera la longitud permitida.");
+      if (
+        !datos ||
+        !Number.isSafeInteger(datos.idExamen) ||
+        datos.idExamen <= 0 ||
+        !Number.isSafeInteger(Number(datos.idEstudiante)) ||
+        Number(datos.idEstudiante) <= 0 ||
+        !String(datos.nombreEstudiante ?? "").trim() ||
+        typeof datos.asociadoAlExamen !== "boolean"
+      ) {
+        setError(
+          "El servidor devolvió información incompleta o inconsistente.",
+        );
         return;
       }
 
-      setBuscando(true);
+      setIdentificado({ ...datos, codigoQr: token });
 
-      try {
-        const datos = await identificarEstudiantePorQr(Number(idExamen), token);
-
-        if (solicitud !== solicitudActual.current) {
-          return;
-        }
-
-        if (
-          !datos ||
-          Number(datos.idExamen) !== Number(idExamen) ||
-          !Number.isSafeInteger(Number(datos.idEstudiante)) ||
-          Number(datos.idEstudiante) <= 0 ||
-          !String(datos.nombreEstudiante ?? "").trim() ||
-          typeof datos.asociadoAlExamen !== "boolean"
-        ) {
-          setError(
-            "El servidor devolvió información incompleta o inconsistente.",
+      if (datos.tieneFoto && datos.asociadoAlExamen) {
+        try {
+          const foto = await obtenerFotoEstudianteIdentificado(
+            datos.idExamen,
+            datos.idEstudiante,
           );
-          return;
-        }
 
-        setIdentificado({ ...datos, codigoQr: token });
+          if (solicitud !== solicitudActual.current) {
+            return;
+          }
 
-        if (datos.tieneFoto && datos.asociadoAlExamen) {
-          try {
-            const foto = await obtenerFotoEstudianteIdentificado(
-              Number(idExamen),
-              datos.idEstudiante,
-            );
-
-            if (solicitud !== solicitudActual.current) {
-              return;
-            }
-
-            const url = URL.createObjectURL(foto);
-            fotoUrlActual.current = url;
-            setFotoUrl(url);
-          } catch {
-            if (solicitud === solicitudActual.current) {
-              setFotoUrl("");
-            }
+          const url = URL.createObjectURL(foto);
+          fotoUrlActual.current = url;
+          setFotoUrl(url);
+        } catch {
+          if (solicitud === solicitudActual.current) {
+            setFotoUrl("");
           }
         }
-      } catch (errorSolicitud) {
-        if (solicitud !== solicitudActual.current) {
-          return;
-        }
-
-        setError(obtenerMensajeError(errorSolicitud));
-      } finally {
-        if (solicitud === solicitudActual.current) {
-          setBuscando(false);
-        }
       }
-    },
-    [idExamen],
-  );
+    } catch (errorSolicitud) {
+      if (solicitud !== solicitudActual.current) {
+        return;
+      }
+
+      setError(obtenerMensajeError(errorSolicitud));
+    } finally {
+      if (solicitud === solicitudActual.current) {
+        setBuscando(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (!camaraAbierta) {
@@ -261,11 +221,6 @@ function IdentificarQr() {
   }, [camaraAbierta, procesarToken]);
 
   const abrirCamara = () => {
-    if (!idExamen) {
-      setError("Debe seleccionar un examen antes de escanear.");
-      return;
-    }
-
     if (buscando || camaraAbierta) {
       return;
     }
@@ -285,246 +240,187 @@ function IdentificarQr() {
     lecturaRealizada.current = false;
   };
 
-  const continuarValidacion = () => {
-    const idEstudiante = Number(identificado?.idEstudiante);
-    const examen = Number(idExamen);
-
-    if (
-      !identificado ||
-      !Number.isSafeInteger(idEstudiante) ||
-      idEstudiante <= 0 ||
-      !Number.isSafeInteger(examen) ||
-      examen <= 0 ||
-      Number(identificado.idExamen) !== examen ||
-      buscando ||
-      camaraAbierta
-    ) {
-      return;
-    }
-
-    navigate("/ingreso/comprobar-examen", {
-      state: {
-        origenIdentificacion: "QR",
-        idExamenInicial: examen,
-        codigoQr: identificado.codigoQr,
-        identificacionEstudiante: {
-          idEstudiante,
-          nombreEstudiante: identificado.nombreEstudiante,
-          documentoIdentidad: identificado.documentoIdentidad,
-          codigoUniversitario: identificado.codigoUniversitario,
-        },
-      },
-    });
-  };
-
-  const examenSeleccionado = examenes.find(
-    (examen) => String(examen.idExamen) === String(idExamen),
-  );
-
   return (
     <main className="identificacion-pagina">
       <header className="identificacion-encabezado">
         <h1>Identificación de estudiante mediante QR</h1>
         <p>
-          Seleccione un examen y escanee el código QR del estudiante para
-          consultar su información.
+          Escanee el QR enviado al estudiante. El examen se identifica
+          automáticamente.
         </p>
       </header>
 
-      <section className="identificacion-panel">
-        <h2>Escanear código QR</h2>
+      <div className="qr-distribucion">
+        <section className="identificacion-panel qr-panel-lector">
+          <h2>Escanear código QR</h2>
 
-        <div className="identificacion-formulario">
-          <div className="identificacion-campo">
-            <label htmlFor="identificacion-qr-examen">Examen</label>
-
-            <select
-              id="identificacion-qr-examen"
-              value={idExamen}
-              onChange={(evento) => cambiarExamen(evento.target.value)}
-              disabled={cargandoExamenes || buscando}
-            >
-              <option value="">
-                {cargandoExamenes
-                  ? "Cargando exámenes..."
-                  : "Seleccione un examen"}
-              </option>
-
-              {examenes.map((examen) => (
-                <option key={examen.idExamen} value={examen.idExamen}>
-                  {examen.codigo || `Examen ${examen.idExamen}`}
-                  {" - "}
-                  {examen.nombreExamen}
-                </option>
-              ))}
-            </select>
+          <div className="qr-visor">
+            {camaraAbierta ? (
+              <div
+                id="identificacion-lector-qr"
+                aria-label="Lector de códigos QR"
+              />
+            ) : (
+              <div className="qr-espera">
+                <LuScanLine aria-hidden="true" />
+                <span>Cámara / Escáner</span>
+              </div>
+            )}
           </div>
+          <div className="identificacion-formulario">
+            <div className="identificacion-botones">
+              <button
+                type="button"
+                className="identificacion-boton identificacion-primario"
+                onClick={abrirCamara}
+                disabled={buscando || camaraAbierta}
+              >
+                {camaraAbierta ? "Cámara activa" : "Escanear QR"}
+              </button>
 
-          <div className="identificacion-botones">
-            <button
-              type="button"
-              className="identificacion-boton identificacion-primario"
-              onClick={abrirCamara}
-              disabled={cargandoExamenes || buscando || camaraAbierta}
-            >
-              {camaraAbierta ? "Cámara activa" : "Escanear QR"}
-            </button>
+              {camaraAbierta && (
+                <button
+                  type="button"
+                  className="identificacion-boton identificacion-secundario"
+                  onClick={cerrarCamara}
+                >
+                  Cerrar cámara
+                </button>
+              )}
 
-            {camaraAbierta && (
               <button
                 type="button"
                 className="identificacion-boton identificacion-secundario"
-                onClick={cerrarCamara}
+                onClick={buscarOtro}
               >
-                Cerrar cámara
+                Limpiar
               </button>
-            )}
-
-            <button
-              type="button"
-              className="identificacion-boton identificacion-secundario"
-              onClick={buscarOtro}
-            >
-              Limpiar
-            </button>
+            </div>
           </div>
-        </div>
+        </section>
 
-        {camaraAbierta && (
-          <div className="identificacion-qr-camara">
-            <p>Apunte la cámara hacia el código QR del estudiante.</p>
+        <div className="qr-resultados">
+          {!identificado && !buscando && !error && (
+            <section className="qr-sin-datos" role="status">
+              <LuScanQrCode aria-hidden="true" />
+              <h2>Esperando lectura de código QR</h2>
+              <p>
+                Los datos del estudiante y el estado de asistencia aparecerán
+                aquí automáticamente.
+              </p>
+            </section>
+          )}
+          {buscando && (
+            <div className="identificacion-nota" role="status">
+              Consultando la información del estudiante...
+            </div>
+          )}
 
+          {error && (
             <div
-              id="identificacion-lector-qr"
-              className="identificacion-qr-lector"
-            />
-          </div>
-        )}
+              className="identificacion-alerta identificacion-error"
+              role="alert"
+            >
+              <strong>No se pudo identificar al estudiante.</strong>
+              <p>{error}</p>
+            </div>
+          )}
 
-        <p className="identificacion-qr-ayuda">
-          Si no puede utilizar la cámara o el QR está dañado, identifique al
-          estudiante mediante otro método.
-        </p>
+          {identificado && (
+            <>
+              <div
+                className="identificacion-alerta identificacion-exito"
+                role="status"
+              >
+                <FiCheckCircle aria-hidden="true" />
+                <strong>Estudiante identificado correctamente.</strong>
+                <p>
+                  Se encontró la información asociada al código QR escaneado.
+                </p>
+              </div>
 
-        <div className="identificacion-botones">
-          <button
-            type="button"
-            className="identificacion-boton identificacion-secundario"
-            onClick={() => navigate("/ingreso/identificar-documento")}
-          >
-            Usar documento de identidad
-          </button>
+              <section className="identificacion-perfil identificacion-qr-perfil">
+                <div className="identificacion-qr-fotografia">
+                  {fotoUrl ? (
+                    <img
+                      src={fotoUrl}
+                      alt="Fotografía del estudiante identificado"
+                    />
+                  ) : (
+                    <span>
+                      {identificado.tieneFoto
+                        ? "Foto no disponible"
+                        : "Sin fotografía"}
+                    </span>
+                  )}
+                </div>
 
-          <button
-            type="button"
-            className="identificacion-boton identificacion-secundario"
-            onClick={() => navigate("/ingreso/identificar-codigo")}
-          >
-            Usar código universitario
-          </button>
-        </div>
-      </section>
+                <div className="identificacion-qr-informacion">
+                  <h2>Información del estudiante</h2>
 
-      {buscando && (
-        <div className="identificacion-nota" role="status">
-          Consultando la información del estudiante...
-        </div>
-      )}
+                  <div className="identificacion-detalle">
+                    <strong>Nombre:</strong>
+                    <span>{identificado.nombreEstudiante}</span>
+                  </div>
 
-      {error && (
-        <div
-          className="identificacion-alerta identificacion-error"
-          role="alert"
-        >
-          <strong>No se pudo identificar al estudiante.</strong>
-          <p>{error}</p>
-        </div>
-      )}
+                  <div className="identificacion-detalle">
+                    <strong>Documento de identidad:</strong>
+                    <span>
+                      {identificado.documentoIdentidad || "No registrado"}
+                    </span>
+                  </div>
 
-      {identificado && (
-        <>
-          <div
-            className="identificacion-alerta identificacion-exito"
-            role="status"
-          >
-            <strong>Estudiante identificado correctamente.</strong>
-            <p>Se encontró la información asociada al código QR escaneado.</p>
-          </div>
+                  <div className="identificacion-detalle">
+                    <strong>Código universitario:</strong>
+                    <span>
+                      {identificado.codigoUniversitario || "No registrado"}
+                    </span>
+                  </div>
 
-          <section className="identificacion-tarjeta identificacion-qr-perfil">
-            <div className="identificacion-qr-fotografia">
-              {fotoUrl ? (
-                <img
-                  src={fotoUrl}
-                  alt="Fotografía del estudiante identificado"
+                  <div className="identificacion-detalle">
+                    <strong>Examen:</strong>
+                    <span>
+                      {identificado.nombreExamen ||
+                        "Examen " + identificado.idExamen}
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              {identificado.asociadoAlExamen ? (
+                <ResultadoHabilitacion
+                  key={identificado.codigoQr}
+                  idExamen={identificado.idExamen}
+                  idEstudiante={identificado.idEstudiante}
+                  nombreEstudiante={identificado.nombreEstudiante}
+                  codigoEstudiante={identificado.codigoUniversitario || ""}
+                  nombreExamen={
+                    identificado.nombreExamen ||
+                    "Examen " + identificado.idExamen
+                  }
+                  metodoRegistro="QR"
+                  codigoQr={identificado.codigoQr}
                 />
               ) : (
-                <span>
-                  {identificado.tieneFoto
-                    ? "Foto no disponible"
-                    : "Sin fotografía"}
-                </span>
+                <p role="alert">
+                  El estudiante no está inscrito en el examen de este QR.
+                </p>
               )}
-            </div>
 
-            <div className="identificacion-qr-informacion">
-              <h2>Información del estudiante</h2>
-
-              <div className="identificacion-detalle">
-                <strong>Nombre:</strong>
-                <span>{identificado.nombreEstudiante}</span>
+              <div className="identificacion-acciones">
+                <button
+                  type="button"
+                  className="identificacion-boton identificacion-secundario"
+                  onClick={abrirCamara}
+                  disabled={buscando || camaraAbierta}
+                >
+                  Identificar otro estudiante
+                </button>
               </div>
-
-              <div className="identificacion-detalle">
-                <strong>Documento de identidad:</strong>
-                <span>
-                  {identificado.documentoIdentidad || "No registrado"}
-                </span>
-              </div>
-
-              <div className="identificacion-detalle">
-                <strong>Código universitario:</strong>
-                <span>
-                  {identificado.codigoUniversitario || "No registrado"}
-                </span>
-              </div>
-
-              <div className="identificacion-detalle">
-                <strong>Examen:</strong>
-                <span>{examenSeleccionado?.nombreExamen || idExamen}</span>
-              </div>
-            </div>
-          </section>
-
-          <div className="identificacion-nota">
-            <strong>El estudiante ha sido identificado.</strong>
-            <p>
-              Continúe para comprobar si corresponde al examen seleccionado.
-              La identificación mediante QR no autoriza automáticamente su ingreso.
-            </p>
-          </div>
-
-          <div className="identificacion-acciones">
-            <button
-              type="button"
-              className="identificacion-boton identificacion-secundario"
-              onClick={abrirCamara}
-              disabled={buscando || camaraAbierta}
-            >
-              Identificar otro estudiante
-            </button>
-
-            <button
-              type="button"
-              className="identificacion-boton identificacion-primario"
-              onClick={continuarValidacion}
-              disabled={buscando || camaraAbierta}
-            >
-              Comprobar examen
-            </button>
-          </div>
-        </>
-      )}
+            </>
+          )}
+        </div>
+      </div>
     </main>
   );
 }

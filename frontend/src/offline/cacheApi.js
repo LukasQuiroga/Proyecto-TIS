@@ -228,9 +228,9 @@ export async function guardarCodigosQrOffline(idExamen, codigos) {
   });
 }
 
-export async function buscarCodigoQrOffline(idExamen, codigoQr) {
+export async function buscarCodigoQrOffline(codigoQr) {
   const idUsuario = idUsuarioActual();
-  if (!idUsuario || !idExamen || !codigoQr) return null;
+  if (!idUsuario || !codigoQr) return null;
 
   try {
     const bd = await abrirBd();
@@ -240,17 +240,16 @@ export async function buscarCodigoQrOffline(idExamen, codigoQr) {
       const solicitud = bd
         .transaction(ALMACEN_QR, "readonly")
         .objectStore(ALMACEN_QR)
-        .get(`${idUsuario}|${idExamen}`);
+        .openCursor(IDBKeyRange.bound(`${idUsuario}|`, `${idUsuario}|\uffff`));
       solicitud.onsuccess = () => {
-        const registro = solicitud.result;
-        if (!registro || registro.idUsuario !== String(idUsuario)) {
-          resolve(null);
-          return;
-        }
-        resolve(
-          registro.codigos.find((codigo) => codigo.codigoQr === codigoQr) ||
-            null,
+        const cursor = solicitud.result;
+        if (!cursor) return resolve(null);
+        const codigo = cursor.value.codigos.find(
+          (c) => c.codigoQr === codigoQr,
         );
+        if (codigo && cursor.value.idUsuario === String(idUsuario))
+          resolve(codigo);
+        else cursor.continue();
       };
       solicitud.onerror = () => reject(solicitud.error);
     });

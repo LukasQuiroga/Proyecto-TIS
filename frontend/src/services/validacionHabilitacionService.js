@@ -9,7 +9,7 @@ export async function obtenerExamenesIngreso() {
   return data;
 }
 
-export async function obtenerEstudiantesIngreso(idExamen) {
+async function obtenerEstudiantesIngreso(idExamen) {
   const { data } = await api.get(
     "/ingresos/examenes/" + idExamen + "/estudiantes",
   );
@@ -23,16 +23,6 @@ export async function consultarHabilitacion(idExamen, idEstudiante) {
       "/estudiantes/" +
       idEstudiante +
       "/habilitacion",
-  );
-  return data;
-}
-
-export async function identificarEstudiantePorDocumento(idExamen, documento) {
-  const { data } = await api.get(
-    "/ingresos/examenes/" + idExamen + "/identificar-documento",
-    {
-      params: { documento: documento.trim() },
-    },
   );
   return data;
 }
@@ -62,43 +52,35 @@ export async function identificarEstudiantePorDocumentoSinExamen(documento) {
   return data;
 }
 
-export async function identificarEstudiantePorCodigo(idExamen, codigo) {
-  const { data } = await api.get(
-    "/ingresos/examenes/" + idExamen + "/identificar-codigo",
-    {
-      params: { codigo: codigo.trim() },
-    },
-  );
-  return data;
-}
-
-export async function identificarEstudiantePorQr(idExamen, token) {
+export async function identificarEstudiantePorQr(token) {
   let data;
 
   if (!navigator.onLine) {
-    data = await identificarQrDesdeCache(idExamen, token);
+    data = await identificarQrDesdeCache(token);
   } else {
     try {
-      const respuesta = await api.post(
-        `/ingresos/examenes/${idExamen}/identificar-qr`,
-        { token },
-      );
-      data = respuesta.data;
+      const respuesta = await api.post("/ingresos/examenes/identificar-qr", {
+        token,
+      });
+      data = {
+        ...respuesta.data.estudiante,
+        nombreExamen: respuesta.data.nombreExamen,
+      };
     } catch (error) {
       if (!(error.code === "ERR_NETWORK" || error.response?.status >= 500)) {
         throw error;
       }
-      data = await identificarQrDesdeCache(idExamen, token);
+      data = await identificarQrDesdeCache(token);
     }
   }
 
   if (navigator.onLine)
-    await prepararIngresoOffline(data.idEstudiante, [idExamen]);
+    void prepararIngresoOffline(data.idEstudiante, [data.idExamen]);
   return data;
 }
 
-async function identificarQrDesdeCache(idExamen, token) {
-  const codigo = await buscarCodigoQrOffline(idExamen, token);
+async function identificarQrDesdeCache(token) {
+  const codigo = await buscarCodigoQrOffline(token);
   if (!codigo) {
     const error = new Error(
       "Este código QR no se descargó previamente en este dispositivo.",
@@ -148,16 +130,6 @@ export async function consultarIngresoRegistrado(idExamen, idEstudiante) {
     "/ingresos/examenes/" + idExamen + "/estudiantes/" + idEstudiante,
   );
   return data;
-}
-
-export async function registrarIntentoIngresoDuplicado(idExamen, idEstudiante) {
-  await api.post(
-    "/ingresos/examenes/" +
-      idExamen +
-      "/estudiantes/" +
-      idEstudiante +
-      "/intentos-duplicados",
-  );
 }
 
 export async function registrarIntentoIngresoDuplicadoConFoto(
@@ -221,24 +193,8 @@ export async function registrarIngresoExamen(
   return data;
 }
 
-export async function registrarIngreso(idExamen, idEstudiante) {
-  const { data } = await api.post(
-    "/ingresos/examenes/" + idExamen + "/ingresos",
-    { idEstudiante },
-  );
-  return data;
-}
-
 export async function obtenerIngresoRegistrado(idIngreso) {
   const { data } = await api.get("/ingresos/examenes/registrados/" + idIngreso);
-  return data;
-}
-
-export async function actualizarIngresoRegistrado(idIngreso, payload) {
-  const { data } = await api.put(
-    "/ingresos/examenes/registrados/" + idIngreso,
-    payload,
-  );
   return data;
 }
 
@@ -255,16 +211,6 @@ export async function verificarIngresoYRegistrarRechazo(
 export async function obtenerExamenesIdentificacionDocumento() {
   const { data } = await api.get(
     "/ingresos/examenes/identificar-documento/examenes",
-  );
-  return data;
-}
-
-export async function consultarHabilitacionPorDocumento(
-  idExamen,
-  idEstudiante,
-) {
-  const { data } = await api.get(
-    `/ingresos/examenes/identificar-documento/${idExamen}/estudiantes/${idEstudiante}/habilitacion`,
   );
   return data;
 }

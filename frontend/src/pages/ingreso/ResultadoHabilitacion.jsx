@@ -293,7 +293,7 @@ function ResultadoHabilitacion({
         }
 
         if (datos.ingresoRegistrado === true) {
-          setModalDuplicadoAbierto(true);
+          setModalDuplicadoAbierto(metodoRegistro !== "QR");
           setErrorRegistroIntento("");
         }
 
@@ -356,6 +356,7 @@ function ResultadoHabilitacion({
     idExamen,
     idEstudiante,
     claveIngreso,
+    metodoRegistro,
   ]);
 
   // Registrar asistencia
@@ -438,7 +439,7 @@ function ResultadoHabilitacion({
       });
 
       if (duplicado) {
-        setModalDuplicadoAbierto(true);
+        setModalDuplicadoAbierto(metodoRegistro !== "QR");
         setErrorRegistroIntento("");
 
         try {
@@ -793,7 +794,7 @@ function ResultadoHabilitacion({
               >
                 {guardandoIngreso
                   ? "Registrando..."
-                  : "Registrar ingreso / asistencia"}
+                  : "Tomar asistencia"}
               </button>
 
               <p className="validacion-ayuda">

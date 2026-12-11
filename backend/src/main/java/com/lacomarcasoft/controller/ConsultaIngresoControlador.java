@@ -69,6 +69,12 @@ public class ConsultaIngresoControlador {
         return servicio.identificarPorCodigo(idExamen, codigo);
     }
 
+    @PostMapping("/identificar-qr")
+    public IdentificacionQrServicio.LecturaQr identificarPorToken(
+            @RequestBody(required = false) SolicitudIdentificacionQr solicitud) {
+        return identificacionQrServicio.identificarPorToken(solicitud == null ? null : solicitud.token());
+    }
+
     @PostMapping("/{idExamen}/identificar-qr")
     public ConsultaIngresoServicio.EstudianteIdentificado identificarPorQr(
             @PathVariable Long idExamen,

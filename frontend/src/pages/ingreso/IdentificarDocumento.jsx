@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import AsistenciaIdentificada from "./AsistenciaIdentificada";
 import {
   FiAlertCircle,
   FiCheckCircle,
@@ -7,7 +7,6 @@ import {
   FiUser,
   FiX,
 } from "react-icons/fi";
-import { useAuth } from "../../context/useAuth";
 import {
   identificarEstudiantePorDocumentoSinExamen,
   obtenerFotoEstudiantePorDocumento,
@@ -19,11 +18,6 @@ const PATRON_DOCUMENTO_PARCIAL = /^[0-9]*(?:-[A-Za-z0-9]{0,2})?$/;
 const LONGITUD_MAXIMA = 30;
 
 function IdentificarDocumento() {
-  const navigate = useNavigate();
-  const { usuario } = useAuth();
-  const esDocente = usuario?.nombreRol?.trim().toUpperCase() === "DOCENTE";
-  const esAuxiliarIngreso =
-    usuario?.permisos?.includes("CONTROL_INGRESO_AUXILIAR") ?? false;
 
   const [documento, setDocumento] = useState("");
   const [identificado, setIdentificado] = useState(null);
@@ -243,19 +237,11 @@ function IdentificarDocumento() {
               {buscando ? "Buscando..." : "Buscar estudiante"}
             </button>
 
-            {(esDocente || esAuxiliarIngreso) && (
-              <button
-                type="button"
-                className="identificacion-boton identificacion-secundario"
-                onClick={() => navigate("/ingreso/identificar-codigo")}
-              >
-                Usar otro método
-              </button>
-            )}
           </div>
         </form>
       </section>
 
+      <AsistenciaIdentificada estudiante={identificado} metodo="DOCUMENTO">
       {buscando && (
         <div className="identificacion-cargando" role="status">
           <span className="identificacion-indicador" aria-hidden="true" />
@@ -340,36 +326,9 @@ function IdentificarDocumento() {
             </div>
           </section>
 
-          <div className="identificacion-acciones">
-            <button
-              type="button"
-              className="identificacion-boton identificacion-secundario"
-              onClick={buscarOtro}
-            >
-              Buscar otro estudiante
-            </button>
-            <button
-              type="button"
-              className="identificacion-boton identificacion-primario"
-              onClick={() =>
-                navigate("/ingreso/comprobar-examen", {
-                  state: {
-                    origenIdentificacion: "DOCUMENTO",
-                    identificacionEstudiante: {
-                      idEstudiante: identificado.idEstudiante,
-                      nombreEstudiante: identificado.nombreEstudiante,
-                      documentoIdentidad: identificado.documentoIdentidad,
-                      codigoUniversitario: identificado.codigoUniversitario,
-                    },
-                  },
-                })
-              }
-            >
-              Comprobar examen
-            </button>
-          </div>
         </>
       )}
+      </AsistenciaIdentificada>
     </main>
   );
 }

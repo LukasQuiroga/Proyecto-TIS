@@ -117,6 +117,16 @@ class IdentificacionQrServicioTest {
     }
 
     @Test
+    void debeResolverElExamenDelQrSinSeleccionPrevia() {
+        qr.getExamen().setNombreExamen("Final");
+        var lectura = servicio.identificarPorToken(TOKEN);
+        assertEquals("Final", lectura.nombreExamen());
+        assertEquals(ID_EXAMEN, lectura.estudiante().idExamen());
+        assertEquals(ID_ESTUDIANTE, lectura.estudiante().idEstudiante());
+        verify(accesoExamenDocente).verificarExamenActual(ID_EXAMEN);
+    }
+
+    @Test
     void debeIdentificarEstudianteConQrValido() {
         ConsultaIngresoServicio.EstudianteIdentificado resultado =
                 servicio.identificar(ID_EXAMEN, TOKEN);

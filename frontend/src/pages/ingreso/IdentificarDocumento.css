@@ -361,3 +361,36 @@
     animation: none;
   }
 }
+
+.asistencia-selector label {
+  display: block;
+  margin-bottom: 8px;
+  color: #17365d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.asistencia-selector select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #d9e2ee;
+  border-radius: 6px;
+  background: #fff;
+  color: #17365d;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.asistencia-selector select:focus-visible {
+  border-color: #0969df;
+  outline: 2px solid #a8c9f4;
+}
+
+.asistencia-selector select:disabled {
+  background: #f2f5fa;
+  color: #667b99;
+  cursor: not-allowed;
+}

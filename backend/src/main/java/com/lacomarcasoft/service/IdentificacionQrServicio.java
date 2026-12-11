@@ -54,6 +54,17 @@ public class IdentificacionQrServicio {
             );
         }
 
+        return resolver(idExamen, token).estudiante();
+    }
+
+    public record LecturaQr(String nombreExamen, ConsultaIngresoServicio.EstudianteIdentificado estudiante) {}
+
+    @Transactional(readOnly = true)
+    public LecturaQr identificarPorToken(String token) {
+        return resolver(null, token);
+    }
+
+    private LecturaQr resolver(Long idExamen, String token) {
         String tokenLimpio = token == null ? "" : token.strip();
 
         if (tokenLimpio.isEmpty()) {
@@ -70,7 +81,7 @@ public class IdentificacionQrServicio {
             );
         }
 
-        accesoExamenDocente.verificarExamenActual(idExamen);
+        if (idExamen != null) accesoExamenDocente.verificarExamenActual(idExamen);
 
         String hash = qrExamenServicio.calcularHash(tokenLimpio);
 
@@ -80,6 +91,13 @@ public class IdentificacionQrServicio {
                         "Codigo QR no registrado"
                 ));
 
+        if (idExamen == null) {
+            if (qr.getExamen() == null || qr.getExamen().getIdExamen() == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El QR no tiene examen asociado");
+            }
+            idExamen = qr.getExamen().getIdExamen();
+            accesoExamenDocente.verificarExamenActual(idExamen);
+        }
         if (!Boolean.FALSE.equals(qr.getRevocado())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -168,7 +186,7 @@ public class IdentificacionQrServicio {
 
         String fotoPerfil = estudiante.getFotoPerfil();
 
-        return new ConsultaIngresoServicio.EstudianteIdentificado(
+        return new LecturaQr(qr.getExamen().getNombreExamen(), new ConsultaIngresoServicio.EstudianteIdentificado(
                 idExamen,
                 estudiante.getIdUsuario(),
                 estudiante.getCarnetIdentidad(),
@@ -176,7 +194,7 @@ public class IdentificacionQrServicio {
                 nombreCompleto,
                 asociadoAlExamen,
                 fotoPerfil != null && !fotoPerfil.isBlank()
-        );
+        ));
     }
 
     @Transactional(readOnly = true)
