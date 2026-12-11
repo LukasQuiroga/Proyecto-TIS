@@ -2,6 +2,9 @@ package com.lacomarcasoft.service;
 
 import com.lacomarcasoft.modelo.QrExamenEstudiante;
 import com.lacomarcasoft.modelo.Usuario;
+import com.lacomarcasoft.modelo.Examen;
+import java.time.ZoneId;
+import java.time.LocalDateTime;
 import com.lacomarcasoft.repository.QrExamenEstudianteRepositorio;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -57,7 +60,7 @@ public class IdentificacionQrServicio {
         return resolver(idExamen, token).estudiante();
     }
 
-    public record LecturaQr(String nombreExamen, ConsultaIngresoServicio.EstudianteIdentificado estudiante) {}
+    public record LecturaQr(String nombreExamen, java.time.OffsetDateTime fin, ConsultaIngresoServicio.EstudianteIdentificado estudiante) {}
 
     @Transactional(readOnly = true)
     public LecturaQr identificarPorToken(String token) {
@@ -163,6 +166,16 @@ public class IdentificacionQrServicio {
             );
         }
 
+        Examen examen = qr.getExamen();
+        var inicio = examen.inicioProgramado();
+        var fin = examen.finProgramado();
+        var zona = ZoneId.of("America/La_Paz");
+        var ahora = LocalDateTime.now(zona);
+        if (!("ACTIVO".equals(examen.getEstado()) || "PROGRAMADO".equals(examen.getEstado()))
+                || inicio == null || fin == null || ahora.isBefore(inicio) || !ahora.isBefore(fin)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El examen está inactivo o fuera de horario");
+        }
+
         boolean asociadoAlExamen = Boolean.TRUE.equals(
                 jdbc.queryForObject("""
                     SELECT EXISTS (
@@ -186,7 +199,7 @@ public class IdentificacionQrServicio {
 
         String fotoPerfil = estudiante.getFotoPerfil();
 
-        return new LecturaQr(qr.getExamen().getNombreExamen(), new ConsultaIngresoServicio.EstudianteIdentificado(
+        return new LecturaQr(qr.getExamen().getNombreExamen(), fin.atZone(zona).toOffsetDateTime(), new ConsultaIngresoServicio.EstudianteIdentificado(
                 idExamen,
                 estudiante.getIdUsuario(),
                 estudiante.getCarnetIdentidad(),

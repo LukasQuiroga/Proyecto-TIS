@@ -47,7 +47,7 @@ export async function identificarEstudiantePorDocumentoSinExamen(documento) {
     data = await buscarEstudianteEnPadronOffline("documento", documento);
   }
 
-  await prepararIngresoOffline(data.idEstudiante);
+  void prepararIngresoOffline(data.idEstudiante);
 
   return data;
 }
@@ -65,6 +65,7 @@ export async function identificarEstudiantePorQr(token) {
       data = {
         ...respuesta.data.estudiante,
         nombreExamen: respuesta.data.nombreExamen,
+        fin: respuesta.data.fin,
       };
     } catch (error) {
       if (!(error.code === "ERR_NETWORK" || error.response?.status >= 500)) {
@@ -90,7 +91,15 @@ async function identificarQrDesdeCache(token) {
     throw error;
   }
 
+  const vigentes = await obtenerExamenesIdentificacionDocumento();
+  const examen = vigentes.find(
+    (e) => Number(e.idExamen) === Number(codigo.idExamen),
+  );
+  if (!examen) {
+    throw new Error("El examen está inactivo o fuera de horario.");
+  }
   return {
+    fin: examen.fin,
     idExamen: Number(codigo.idExamen),
     idEstudiante: Number(codigo.idEstudiante),
     nombreEstudiante: codigo.nombreEstudiante,
@@ -212,7 +221,11 @@ export async function obtenerExamenesIdentificacionDocumento() {
   const { data } = await api.get(
     "/ingresos/examenes/identificar-documento/examenes",
   );
-  return data;
+  const ahora = Date.now();
+  return data.filter(
+    (examen) =>
+      Date.parse(examen.inicio) <= ahora && ahora < Date.parse(examen.fin),
+  );
 }
 
 export async function identificarEstudiantePorCodigoSinExamen(codigo) {
@@ -234,7 +247,7 @@ export async function identificarEstudiantePorCodigoSinExamen(codigo) {
     data = await buscarEstudianteEnPadronOffline("codigo", codigo);
   }
 
-  await prepararIngresoOffline(data.idEstudiante);
+  void prepararIngresoOffline(data.idEstudiante);
 
   return data;
 }

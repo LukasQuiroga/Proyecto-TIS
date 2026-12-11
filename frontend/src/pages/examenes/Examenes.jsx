@@ -7,13 +7,16 @@ import {
   FiEdit2,
   FiEye,
   FiPlus,
+  FiTrash2,
   FiSearch,
 } from "react-icons/fi";
 
 import {
+  eliminarExamen,
   obtenerExamenes,
   obtenerMensajeErrorExamen,
 } from "../../services/examenService";
+import { useAuth } from "../../context/useAuth";
 import DetalleExamen from "./DetalleExamen.jsx";
 import {
   formatearFechaExamen,
@@ -39,6 +42,27 @@ const ESTADOS_FILTRO = [
 
 function Examenes() {
   const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const [eliminando, setEliminando] = useState(null);
+  const [errorEliminar, setErrorEliminar] = useState("");
+  async function eliminar(examen) {
+    if (!window.confirm(`¿Eliminar «${examen.nombreExamen}» y sus códigos QR?`))
+      return;
+    setEliminando(examen.idExamen);
+    setErrorEliminar("");
+    try {
+      await eliminarExamen(examen.idExamen);
+      setExamenes((lista) =>
+        lista.filter((e) => e.idExamen !== examen.idExamen),
+      );
+    } catch (err) {
+      setErrorEliminar(
+        obtenerMensajeErrorExamen(err, "No se pudo eliminar el examen."),
+      );
+    } finally {
+      setEliminando(null);
+    }
+  }
 
   const [examenes, setExamenes] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -74,7 +98,7 @@ function Examenes() {
 
     return [];
   };
-  
+
   useEffect(() => {
     let activo = true;
     let consultando = false;
@@ -122,34 +146,41 @@ function Examenes() {
   const examenesFiltrados = useMemo(() => {
     const termino = buscar.trim().toLocaleLowerCase("es");
 
-    return examenes.filter((examen) => {
-      const nombre = String(examen.nombreExamen ?? "").toLocaleLowerCase("es");
+    return examenes
+      .filter((examen) => {
+        const nombre = String(examen.nombreExamen ?? "").toLocaleLowerCase(
+          "es",
+        );
 
-      const asignatura = String(
-        obtenerNombreAsignatura(examen),
-      ).toLocaleLowerCase("es");
+        const asignatura = String(
+          obtenerNombreAsignatura(examen),
+        ).toLocaleLowerCase("es");
 
-      const coincideBusqueda =
-        !termino || nombre.includes(termino) || asignatura.includes(termino);
+        const coincideBusqueda =
+          !termino || nombre.includes(termino) || asignatura.includes(termino);
 
-      const coincideEstado =
-        !estado || obtenerEstadoExamen(examen.estado).clave === estado;
+        const coincideEstado =
+          !estado || obtenerEstadoExamen(examen.estado).clave === estado;
 
-      return coincideBusqueda && coincideEstado;
-    }).sort((a, b) => {
-      if (!a.fechaExamen && b.fechaExamen) return 1;
-      if (a.fechaExamen && !b.fechaExamen) return -1;
-      if (!a.fechaExamen && !b.fechaExamen) {
-        return Number(b.idExamen ?? b.id ?? 0) - Number(a.idExamen ?? a.id ?? 0);
-      }
-      const fechaA = a.fechaExamen;
-      const fechaB = b.fechaExamen;
-      const horarioA = `${fechaA}T${a.horaInicio || "23:59:59"}`;
-      const horarioB = `${fechaB}T${b.horaInicio || "23:59:59"}`;
-      const comparacion = horarioA.localeCompare(horarioB) ||
-        Number(b.idExamen ?? b.id ?? 0) - Number(a.idExamen ?? a.id ?? 0);
-      return ordenFecha === "ASC" ? comparacion : -comparacion;
-    });
+        return coincideBusqueda && coincideEstado;
+      })
+      .sort((a, b) => {
+        if (!a.fechaExamen && b.fechaExamen) return 1;
+        if (a.fechaExamen && !b.fechaExamen) return -1;
+        if (!a.fechaExamen && !b.fechaExamen) {
+          return (
+            Number(b.idExamen ?? b.id ?? 0) - Number(a.idExamen ?? a.id ?? 0)
+          );
+        }
+        const fechaA = a.fechaExamen;
+        const fechaB = b.fechaExamen;
+        const horarioA = `${fechaA}T${a.horaInicio || "23:59:59"}`;
+        const horarioB = `${fechaB}T${b.horaInicio || "23:59:59"}`;
+        const comparacion =
+          horarioA.localeCompare(horarioB) ||
+          Number(b.idExamen ?? b.id ?? 0) - Number(a.idExamen ?? a.id ?? 0);
+        return ordenFecha === "ASC" ? comparacion : -comparacion;
+      });
   }, [examenes, buscar, estado, ordenFecha]);
 
   const totalPaginas = Math.max(
@@ -231,9 +262,9 @@ function Examenes() {
         </select>
       </section>
 
-      {error && (
+      {(errorEliminar || error) && (
         <div className="examenes-error" role="alert">
-          {error}
+          {errorEliminar || error}
         </div>
       )}
 
@@ -273,8 +304,8 @@ function Examenes() {
                       {error
                         ? "No se pudo consultar la lista de exámenes."
                         : examenes.length === 0
-                        ? "No hay exámenes registrados."
-                        : "No se encontraron exámenes con los filtros aplicados."}
+                          ? "No hay exámenes registrados."
+                          : "No se encontraron exámenes con los filtros aplicados."}
                     </span>
                   </td>
                 </tr>
@@ -368,6 +399,20 @@ function Examenes() {
                           >
                             <FiEdit2 />
                           </button>
+                          {usuario?.nombreRol === "DOCENTE" &&
+                            Number(usuario.idUsuario) ===
+                              Number(examen.idDocente) && (
+                              <button
+                                type="button"
+                                className="examenes-boton-accion"
+                                title="Eliminar examen"
+                                aria-label={`Eliminar ${examen.nombreExamen}`}
+                                disabled={eliminando !== null}
+                                onClick={() => eliminar(examen)}
+                              >
+                                <FiTrash2 />
+                              </button>
+                            )}
                         </div>
                       </td>
                     </tr>

@@ -801,6 +801,8 @@ private ExamenRespuesta convertir(Examen examen) {
                 examen.getCodigo(),
                 examen.getNombreExamen(),
                 idMateria,
+                examen.getMateria() == null || examen.getMateria().getDocente() == null
+                    ? null : examen.getMateria().getDocente().getIdUsuario(),
                 nombreAsignatura,
                 examen.getTipoEvaluacion(),
                 examen.getGestion(),
