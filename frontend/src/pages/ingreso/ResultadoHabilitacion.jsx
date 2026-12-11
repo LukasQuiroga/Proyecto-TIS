@@ -793,7 +793,7 @@ function ResultadoHabilitacion({
               >
                 {guardandoIngreso
                   ? "Registrando..."
-                  : "Registrar ingreso / asistencia"}
+                  : "Tomar asistencia"}
               </button>
 
               <p className="validacion-ayuda">

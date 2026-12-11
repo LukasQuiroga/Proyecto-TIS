@@ -32,7 +32,6 @@ import RegistrarSituacionExcepcional from "./pages/situaciones/RegistrarSituacio
 import HistorialSituacionesExcepcionales from "./pages/situaciones/HistorialSituacionesExcepcionales.jsx";
 import AccesoNoAutorizadoExamenes from "./pages/examenes/AccesoNoAutorizadoExamenes.jsx";
 import IdentificarDocumento from "./pages/ingreso/IdentificarDocumento.jsx";
-import ComprobarExamenCorrespondiente from "./pages/ingreso/ComprobarExamenCorrespondiente";
 import IdentificarCodigo from "./pages/ingreso/IdentificarCodigo.jsx";
 import IdentificarQr from "./pages/ingreso/IdentificarQr.jsx";
 import HistorialRegistros from "./pages/ingreso/HistorialRegistros.jsx";
@@ -439,15 +438,6 @@ function App() {
               element={
                 <AccesoControlIngreso>
                   <IdentificarDocumento />
-                </AccesoControlIngreso>
-              }
-            />
-
-            <Route
-              path="/ingreso/comprobar-examen"
-              element={
-                <AccesoControlIngreso>
-                  <ComprobarExamenCorrespondiente />
                 </AccesoControlIngreso>
               }
             />

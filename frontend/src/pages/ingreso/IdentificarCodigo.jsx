@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import AsistenciaIdentificada from "./AsistenciaIdentificada";
 import EstudianteNoEncontrado from "./EstudianteNoEncontrado";
 
 import {
@@ -20,7 +20,6 @@ const PATRON_CODIGO = /^[0-9]+$/;
 const LONGITUD_MAXIMA = 30;
 
 function IdentificarCodigo() {
-  const navigate = useNavigate();
 
   const [codigo, setCodigo] = useState("");
   const [identificado, setIdentificado] = useState(null);
@@ -205,28 +204,6 @@ function IdentificarCodigo() {
     }
   };
 
-  const comprobarExamen = () => {
-    if (
-      !identificado ||
-      !Number.isSafeInteger(Number(identificado.idEstudiante)) ||
-      Number(identificado.idEstudiante) <= 0
-    ) {
-      return;
-    }
-
-    navigate("/ingreso/comprobar-examen", {
-      state: {
-        origenIdentificacion: "CODIGO",
-        identificacionEstudiante: {
-          idEstudiante: identificado.idEstudiante,
-          nombreEstudiante: identificado.nombreEstudiante,
-          documentoIdentidad: identificado.documentoIdentidad,
-          codigoUniversitario: identificado.codigoUniversitario,
-        },
-      },
-    });
-  };
-
   return (
     <main className="identificacion-pagina">
       <header className="identificacion-encabezado">
@@ -288,19 +265,11 @@ function IdentificarCodigo() {
               {buscando ? "Buscando..." : "Buscar estudiante"}
             </button>
 
-            <button
-              type="button"
-              className="identificacion-boton identificacion-secundario"
-              onClick={() =>
-                navigate("/ingreso/identificar-documento")
-              }
-            >
-              Usar otro método
-            </button>
           </div>
         </form>
       </section>
 
+      <AsistenciaIdentificada estudiante={identificado} metodo="CODIGO">
       {buscando && (
         <div className="identificacion-cargando" role="status">
           <span
@@ -394,25 +363,9 @@ function IdentificarCodigo() {
             </div>
           </section>
 
-          <div className="identificacion-acciones">
-            <button
-              type="button"
-              className="identificacion-boton identificacion-secundario"
-              onClick={buscarOtro}
-            >
-              Buscar otro estudiante
-            </button>
-
-            <button
-              type="button"
-              className="identificacion-boton identificacion-primario"
-              onClick={comprobarExamen}
-            >
-              Comprobar examen
-            </button>
-          </div>
         </>
       )}
+      </AsistenciaIdentificada>
     </main>
   );
 }

@@ -72,33 +72,35 @@ export async function identificarEstudiantePorCodigo(idExamen, codigo) {
   return data;
 }
 
-export async function identificarEstudiantePorQr(idExamen, token) {
+export async function identificarEstudiantePorQr(token) {
   let data;
 
   if (!navigator.onLine) {
-    data = await identificarQrDesdeCache(idExamen, token);
+    data = await identificarQrDesdeCache(token);
   } else {
     try {
-      const respuesta = await api.post(
-        `/ingresos/examenes/${idExamen}/identificar-qr`,
-        { token },
-      );
-      data = respuesta.data;
+      const respuesta = await api.post("/ingresos/examenes/identificar-qr", {
+        token,
+      });
+      data = {
+        ...respuesta.data.estudiante,
+        nombreExamen: respuesta.data.nombreExamen,
+      };
     } catch (error) {
       if (!(error.code === "ERR_NETWORK" || error.response?.status >= 500)) {
         throw error;
       }
-      data = await identificarQrDesdeCache(idExamen, token);
+      data = await identificarQrDesdeCache(token);
     }
   }
 
   if (navigator.onLine)
-    await prepararIngresoOffline(data.idEstudiante, [idExamen]);
+    void prepararIngresoOffline(data.idEstudiante, [data.idExamen]);
   return data;
 }
 
-async function identificarQrDesdeCache(idExamen, token) {
-  const codigo = await buscarCodigoQrOffline(idExamen, token);
+async function identificarQrDesdeCache(token) {
+  const codigo = await buscarCodigoQrOffline(token);
   if (!codigo) {
     const error = new Error(
       "Este código QR no se descargó previamente en este dispositivo.",

@@ -71,6 +71,7 @@ function esEndpointPublico(config) {
 function esEndpointSensible(config) {
   const ruta = config?.url || "";
   return (
+    ruta === "/ingresos/examenes/identificar-qr" ||
     /(?:^|\/)auth\//i.test(ruta) ||
     /(?:^|\/)(?:contrasena|password)(?:\/|$)/i.test(ruta)
   );
