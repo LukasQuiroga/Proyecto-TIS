@@ -9,7 +9,7 @@ export async function obtenerExamenesIngreso() {
   return data;
 }
 
-export async function obtenerEstudiantesIngreso(idExamen) {
+async function obtenerEstudiantesIngreso(idExamen) {
   const { data } = await api.get(
     "/ingresos/examenes/" + idExamen + "/estudiantes",
   );
@@ -23,16 +23,6 @@ export async function consultarHabilitacion(idExamen, idEstudiante) {
       "/estudiantes/" +
       idEstudiante +
       "/habilitacion",
-  );
-  return data;
-}
-
-export async function identificarEstudiantePorDocumento(idExamen, documento) {
-  const { data } = await api.get(
-    "/ingresos/examenes/" + idExamen + "/identificar-documento",
-    {
-      params: { documento: documento.trim() },
-    },
   );
   return data;
 }
@@ -59,16 +49,6 @@ export async function identificarEstudiantePorDocumentoSinExamen(documento) {
 
   await prepararIngresoOffline(data.idEstudiante);
 
-  return data;
-}
-
-export async function identificarEstudiantePorCodigo(idExamen, codigo) {
-  const { data } = await api.get(
-    "/ingresos/examenes/" + idExamen + "/identificar-codigo",
-    {
-      params: { codigo: codigo.trim() },
-    },
-  );
   return data;
 }
 
@@ -152,16 +132,6 @@ export async function consultarIngresoRegistrado(idExamen, idEstudiante) {
   return data;
 }
 
-export async function registrarIntentoIngresoDuplicado(idExamen, idEstudiante) {
-  await api.post(
-    "/ingresos/examenes/" +
-      idExamen +
-      "/estudiantes/" +
-      idEstudiante +
-      "/intentos-duplicados",
-  );
-}
-
 export async function registrarIntentoIngresoDuplicadoConFoto(
   idExamen,
   idEstudiante,
@@ -223,24 +193,8 @@ export async function registrarIngresoExamen(
   return data;
 }
 
-export async function registrarIngreso(idExamen, idEstudiante) {
-  const { data } = await api.post(
-    "/ingresos/examenes/" + idExamen + "/ingresos",
-    { idEstudiante },
-  );
-  return data;
-}
-
 export async function obtenerIngresoRegistrado(idIngreso) {
   const { data } = await api.get("/ingresos/examenes/registrados/" + idIngreso);
-  return data;
-}
-
-export async function actualizarIngresoRegistrado(idIngreso, payload) {
-  const { data } = await api.put(
-    "/ingresos/examenes/registrados/" + idIngreso,
-    payload,
-  );
   return data;
 }
 
@@ -257,16 +211,6 @@ export async function verificarIngresoYRegistrarRechazo(
 export async function obtenerExamenesIdentificacionDocumento() {
   const { data } = await api.get(
     "/ingresos/examenes/identificar-documento/examenes",
-  );
-  return data;
-}
-
-export async function consultarHabilitacionPorDocumento(
-  idExamen,
-  idEstudiante,
-) {
-  const { data } = await api.get(
-    `/ingresos/examenes/identificar-documento/${idExamen}/estudiantes/${idEstudiante}/habilitacion`,
   );
   return data;
 }
