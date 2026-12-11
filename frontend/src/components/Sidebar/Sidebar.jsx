@@ -261,7 +261,7 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
 
             {puedeConsultarIngresos && (
               <Opcion to="/ingreso/historial" icono={<FiClipboard />}>
-                Historial de Registros
+                Historial de Asistencia
               </Opcion>
             )}
 

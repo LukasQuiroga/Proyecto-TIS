@@ -49,10 +49,6 @@
   color: #bb2142;
   background: #fff0f3;
 }
-.hr-tarjetas article:nth-child(3) > svg {
-  color: #6544b5;
-  background: #f2edff;
-}
 .hr-filtros {
   padding: 16px;
   grid-template-columns: auto minmax(170px, 1fr) minmax(170px, 1fr) auto;
@@ -132,12 +128,6 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-}
-.historial-registros .hr-enlace {
-  border: 0;
-  background: transparent;
-  margin-left: auto;
-  font-size: 13px;
 }
 .hr-scroll {
   overflow-x: auto;
