@@ -51,6 +51,40 @@
   display: grid;
   gap: 14px;
 }
+.qr-resultados {
+  align-self: stretch;
+  align-content: start;
+}
+.qr-resultados:has(> .qr-sin-datos) {
+  align-content: stretch;
+}
+.qr-sin-datos {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  min-height: 220px;
+  padding: 30px 20px;
+  text-align: center;
+  background: white;
+  border: 1px solid #dbe5f0;
+  border-radius: 12px;
+}
+.qr-sin-datos svg {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 6px;
+  color: #94a3b8;
+}
+.qr-sin-datos h2 {
+  margin: 0;
+  color: #25374c;
+  font-size: 1.2rem;
+}
+.qr-sin-datos p {
+  margin: 0;
+  color: #546477;
+}
 .qr-resultados > .identificacion-alerta {
   margin: 0;
   flex-wrap: wrap;

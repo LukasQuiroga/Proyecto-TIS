@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiCamera, FiCheckCircle } from "react-icons/fi";
+import { FiCheckCircle } from "react-icons/fi";
+import { LuScanLine, LuScanQrCode } from "react-icons/lu";
 import { Html5Qrcode } from "html5-qrcode";
 
 import {
@@ -261,7 +262,7 @@ function IdentificarQr() {
               />
             ) : (
               <div className="qr-espera">
-                <FiCamera aria-hidden="true" />
+                <LuScanLine aria-hidden="true" />
                 <span>Cámara / Escáner</span>
               </div>
             )}
@@ -299,6 +300,16 @@ function IdentificarQr() {
         </section>
 
         <div className="qr-resultados">
+          {!identificado && !buscando && !error && (
+            <section className="qr-sin-datos" role="status">
+              <LuScanQrCode aria-hidden="true" />
+              <h2>Esperando lectura de código QR</h2>
+              <p>
+                Los datos del estudiante y el estado de asistencia aparecerán
+                aquí automáticamente.
+              </p>
+            </section>
+          )}
           {buscando && (
             <div className="identificacion-nota" role="status">
               Consultando la información del estudiante...
