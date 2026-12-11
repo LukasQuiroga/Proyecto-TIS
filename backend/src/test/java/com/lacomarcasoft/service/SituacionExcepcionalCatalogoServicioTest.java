@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -95,6 +97,40 @@ class SituacionExcepcionalCatalogoServicioTest {
         assertEquals("Primer parcial", resultado.get(0).nombreExamen());
         assertEquals(8L, resultado.get(1).idExamen());
     }
+
+        @Test
+        void listarExamenesIncluyeFechaYHorario() {
+        Examen examen = new Examen();
+        examen.setIdExamen(8L);
+        examen.setNombreExamen("Práctico Taller de grado 1");
+        examen.setFechaExamen(LocalDate.of(2026, 12, 11));
+        examen.setHoraInicio(LocalTime.of(9, 45));
+        examen.setHoraFin(LocalTime.of(11, 15));
+
+        when(examenRepositorio.listarPorDocente(5L))
+                .thenReturn(List.of(examen));
+
+        var resultado = servicio.listarExamenes();
+
+        assertEquals(1, resultado.size());
+        assertEquals(8L, resultado.get(0).idExamen());
+        assertEquals(
+                "Práctico Taller de grado 1",
+                resultado.get(0).nombreExamen()
+        );
+        assertEquals(
+                LocalDate.of(2026, 12, 11),
+                resultado.get(0).fechaExamen()
+        );
+        assertEquals(
+                LocalTime.of(9, 45),
+                resultado.get(0).horaInicio()
+        );
+        assertEquals(
+                LocalTime.of(11, 15),
+                resultado.get(0).horaFin()
+        );
+        }
 
     @Test
     void listarSoloEstudiantesInscritosEnExamen() {

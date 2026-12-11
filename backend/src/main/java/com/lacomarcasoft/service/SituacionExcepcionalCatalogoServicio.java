@@ -14,6 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Comparator;
 import java.util.List;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 @Service
 public class SituacionExcepcionalCatalogoServicio {
@@ -24,7 +26,10 @@ public class SituacionExcepcionalCatalogoServicio {
 
     public record ExamenOpcion(
             Long idExamen,
-            String nombreExamen
+            String nombreExamen,
+            LocalDate fechaExamen,
+            LocalTime horaInicio,
+            LocalTime horaFin
     ) {
     }
 
@@ -55,7 +60,10 @@ public class SituacionExcepcionalCatalogoServicio {
                 .stream()
                 .map(examen -> new ExamenOpcion(
                         examen.getIdExamen(),
-                        examen.getNombreExamen()
+                        examen.getNombreExamen(),
+                        examen.getFechaExamen(),
+                        examen.getHoraInicio(),
+                        examen.getHoraFin()
                 ))
                 .sorted(Comparator.comparing(
                         ExamenOpcion::nombreExamen,

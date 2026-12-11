@@ -38,6 +38,7 @@ function Opcion({ to, icono, children, exacta = false }) {
 function Sidebar({ sidebarAbierto, cambiarSidebar }) {
   const [usuariosAbierto, setUsuariosAbierto] = useState(false);
   const [ingresoAbierto, setIngresoAbierto] = useState(false);
+  const [situacionesAbierto, setSituacionesAbierto] = useState(false);
   const { usuario } = useAuth();
   const tienePermiso = (permiso) => {
     return usuario?.permisos?.includes(permiso) ?? false;
@@ -266,21 +267,56 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
             )}
 
             {rolActual === "DOCENTE" && (
-              <Opcion
-                to="/situaciones-excepcionales/registro"
-                icono={<FiAlertTriangle />}
-              >
-                Situaciones excepcionales
-              </Opcion>
-            )}
+              <>
+                <button
+                  type="button"
+                  className="sidebar-opcion sidebar-desplegable"
+                  onClick={() =>
+                    setSituacionesAbierto(!situacionesAbierto)
+                  }
+                  aria-expanded={situacionesAbierto}
+                >
+                  <span className="sidebar-icono">
+                    <FiAlertTriangle />
+                  </span>
+                  <span className="sidebar-texto">
+                    Situaciones excepcionales
+                  </span>
+                  <span className="sidebar-flecha">
+                    {situacionesAbierto ? (
+                      <FiChevronUp />
+                    ) : (
+                      <FiChevronDown />
+                    )}
+                  </span>
+                </button>
 
-            {rolActual === "DOCENTE" && (
-              <Opcion
-                to="/situaciones-excepcionales/historial"
-                icono={<FiClock />}
-              >
-                Historial de situaciones
-              </Opcion>
+                {situacionesAbierto && (
+                  <div className="sidebar-submenu">
+                    <NavLink
+                      to="/situaciones-excepcionales/registro"
+                      className={({ isActive }) =>
+                        `sidebar-subopcion ${
+                          isActive ? "sidebar-subopcion-activa" : ""
+                        }`
+                      }
+                    >
+                      Registrar situación
+                    </NavLink>
+
+                    <NavLink
+                      to="/situaciones-excepcionales/historial"
+                      className={({ isActive }) =>
+                        `sidebar-subopcion ${
+                          isActive ? "sidebar-subopcion-activa" : ""
+                        }`
+                      }
+                    >
+                      Historial de situaciones
+                    </NavLink>
+                  </div>
+                )}
+              </>
             )}
 
 
