@@ -2,6 +2,7 @@ package com.lacomarcasoft.service;
 
 import com.lacomarcasoft.dto.request.ModificarHabilitacionSolicitud;
 import com.lacomarcasoft.dto.response.HabilitacionRespuesta;
+import com.lacomarcasoft.dto.response.HabilitacionPaginaRespuesta;
 import com.lacomarcasoft.dto.response.HistorialHabilitacionRespuesta;
 import com.lacomarcasoft.modelo.Examen;
 import com.lacomarcasoft.modelo.Usuario;
@@ -72,6 +73,77 @@ public class HabilitacionServicio {
                 rs.getLong("numero_cambios")
             ), examenId, examen.getMateria().getIdMateria());
     }
+
+
+    @Transactional(readOnly = true)
+    public HabilitacionPaginaRespuesta listarPaginado(Long examenId, Long responsableId,
+            int pagina, String busqueda, String estado) {
+        Examen examen = autorizado(examenId, responsableId);
+        if (pagina < 0 || busqueda.length() > 70
+                || !busqueda.matches("[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9 ]*")
+                || !List.of("TODOS", "HABILITADO", "INHABILITADO").contains(estado)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Parametros de busqueda invalidos");
+        }
+        int tamano = 30;
+        String base = """
+            FROM academico.materia_estudiante me
+            JOIN seguridad.usuario u ON u.id_usuario = me.id_estudiante
+            JOIN seguridad.rol r ON r.id_rol = u.id_rol
+            LEFT JOIN academico.habilitacion_estudiante h
+                ON h.id_examen = ? AND h.id_estudiante = me.id_estudiante
+            LEFT JOIN academico.motivo_inhabilitacion mi
+                ON mi.id_motivo = h.id_motivo
+            WHERE me.id_materia = ? AND u.activo = TRUE
+                AND UPPER(r.nombre_rol) = 'ESTUDIANTE'
+            """;
+        Object[] parametros = {examenId, examen.getMateria().getIdMateria()};
+        long total = jdbc.queryForObject("SELECT COUNT(*) " + base, Long.class, parametros);
+        long habilitados = jdbc.queryForObject("SELECT COUNT(*) " + base
+            + " AND COALESCE(h.estado, 'HABILITADO') = 'HABILITADO'", Long.class, parametros);
+        String filtro = """
+            AND (? = 'TODOS' OR COALESCE(h.estado, 'HABILITADO') = ?)
+            AND (translate(lower(concat_ws(' ', u.nombre, u.apellido)), 'áéíóúüñ', 'aeiouun') LIKE ?
+              OR translate(lower(concat_ws(' ', u.apellido, u.nombre)), 'áéíóúüñ', 'aeiouun') LIKE ?
+              OR lower(COALESCE(u.codigo_sis, '')) LIKE ?
+              OR lower(COALESCE(u.carnet_identidad, '')) LIKE ?)
+            """;
+        String termino = "%" + java.text.Normalizer.normalize(busqueda.trim().toLowerCase(java.util.Locale.ROOT),
+            java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "") + "%";
+        Object[] filtrados = {parametros[0], parametros[1], estado, estado,
+            termino, termino, termino, termino};
+        long encontrados = jdbc.queryForObject("SELECT COUNT(*) " + base + filtro,
+            Long.class, filtrados);
+        int paginas = (int) ((encontrados + tamano - 1) / tamano);
+        int actual = Math.min(pagina, Math.max(0, paginas - 1));
+        String consulta = """
+            SELECT me.id_estudiante, u.codigo_sis, u.nombre, u.apellido,
+                   COALESCE(h.estado, 'HABILITADO') AS estado,
+                   h.id_motivo,
+                   COALESCE(h.titulo_motivo_personalizado, mi.titulo) AS titulo,
+                   COALESCE(h.motivo_personalizado, mi.motivo) AS motivo,
+                   h.fecha_creacion,
+                   h.fecha_actualizacion, h.id_usuario_responsable,
+                   COALESCE(h.numero_cambios, 0) AS numero_cambios
+            """ + base + filtro + " ORDER BY u.apellido, u.nombre, me.id_estudiante LIMIT ? OFFSET ?";
+        Object[] argumentos = java.util.Arrays.copyOf(filtrados, filtrados.length + 2);
+        argumentos[filtrados.length] = tamano;
+        argumentos[filtrados.length + 1] = (long) actual * tamano;
+        List<HabilitacionRespuesta> estudiantes = jdbc.query(consulta, (rs, i) -> new HabilitacionRespuesta(
+                examenId, examen.getNombreExamen(), rs.getLong("id_estudiante"),
+                rs.getString("codigo_sis"),
+                rs.getString("nombre") + " " + rs.getString("apellido"),
+                rs.getString("estado"), rs.getObject("id_motivo", Long.class),
+                rs.getString("titulo"), rs.getString("motivo"),
+                leerFecha(rs.getTimestamp("fecha_creacion")),
+                leerFecha(rs.getTimestamp("fecha_actualizacion")),
+                rs.getObject("id_usuario_responsable", Long.class),
+                rs.getLong("numero_cambios")
+            ), argumentos);
+        return new HabilitacionPaginaRespuesta(estudiantes, actual, tamano, encontrados,
+            paginas, total, habilitados, total - habilitados);
+    }
+
 
     @Transactional(readOnly = true)
     public HabilitacionRespuesta buscar(Long examenId, Long estudianteId,
