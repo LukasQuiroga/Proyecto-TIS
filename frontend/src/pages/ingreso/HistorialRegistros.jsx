@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FiAlertTriangle, FiCheckCircle, FiCopy, FiFilter } from 'react-icons/fi'
+import { FiAlertTriangle, FiCheckCircle, FiFilter } from 'react-icons/fi'
 import { useAuth } from '../../context/useAuth'
 import api from '../../services/api'
 import { obtenerIngresoRegistrado } from '../../services/validacionHabilitacionService'
@@ -48,7 +48,7 @@ export default function HistorialRegistros() {
         const sugerido = id || (docente && data.find((e) => e.sugerido)?.id) || ''
         setExamen(String(sugerido))
         setOpciones(data)
-        setFiltros({ idExamen: sugerido || undefined, q: '', tipo: 'Todos', duplicados: false })
+        setFiltros({ idExamen: sugerido || undefined, q: '', tipo: 'Todos' })
         setPagina(1)
         if (idIngreso) setDetalle({ tipo: 'Asistencia', id: idIngreso })
         setErrorInicio('')
@@ -63,14 +63,14 @@ export default function HistorialRegistros() {
     }
   }, [docente, idIngreso, examenEnlace, intento])
 
-  function aplicar(tipo, duplicados = false) {
+  function aplicar(tipo) {
     setPagina(1)
-    setFiltros({ idExamen: examen || undefined, q: busqueda.trim(), tipo, duplicados })
+    setFiltros({ idExamen: examen || undefined, q: busqueda.trim(), tipo })
   }
 
   return (
     <main className="historial-registros">
-      <h1>Historial de Registros</h1>
+      <h1>Historial de Asistencia</h1>
       <section className="hr-tarjetas" aria-label="Resumen del examen">
         <article>
           <FiCheckCircle />
@@ -79,34 +79,19 @@ export default function HistorialRegistros() {
           </div>
         </article>
         {verIncidentes && (
-          <>
-            <article>
-              <FiAlertTriangle />
-              <div>
-                Incidentes<strong>{datos?.incidentes ?? '—'}</strong>
-              </div>
-            </article>
-            <article>
-              <FiCopy />
-              <div>
-                Ingresos duplicados<strong>{datos?.duplicados ?? '—'}</strong>
-              </div>
-              <button
-                className="hr-enlace"
-                disabled={!filtros}
-                onClick={() => aplicar('Incidente', true)}
-              >
-                Ver duplicados →
-              </button>
-            </article>
-          </>
+          <article>
+            <FiAlertTriangle />
+            <div>
+              Incidentes<strong>{datos?.incidentes ?? '—'}</strong>
+            </div>
+          </article>
         )}
       </section>
       <form
         className="hr-filtros"
         onSubmit={(e) => {
           e.preventDefault()
-          aplicar(filtros?.tipo || 'Todos', filtros?.duplicados)
+          aplicar(filtros?.tipo || 'Todos')
         }}
       >
         <fieldset>
@@ -160,11 +145,6 @@ export default function HistorialRegistros() {
           <FiFilter /> Filtrar
         </button>
       </form>
-      {filtros?.duplicados && (
-        <button className="hr-enlace" onClick={() => aplicar('Incidente')}>
-          Quitar filtro de ingresos duplicados ×
-        </button>
-      )}
       {errorInicio && (
         <p role="alert">
           {errorInicio} <button onClick={() => setIntento((n) => n + 1)}>Reintentar</button>
@@ -191,6 +171,7 @@ export default function HistorialRegistros() {
             <tbody>
               {datos?.registros.map((r) => {
                 const asistencia = r.tipo === 'Asistencia'
+                const duplicadoResuelto = r.detalle === 'Ingreso duplicado' && r.estado === 'RESUELTA'
                 const resolver =
                   accesoIncidencias &&
                   !asistencia &&
@@ -213,7 +194,7 @@ export default function HistorialRegistros() {
                       {asistencia
                         ? metodos[r.detalle] || r.detalle || 'Ingreso registrado'
                         : r.detalle}
-                      {r.estado && !['REGISTRADO', 'PENDIENTE'].includes(r.estado) && (
+                      {!duplicadoResuelto && r.estado && !['REGISTRADO', 'PENDIENTE'].includes(r.estado) && (
                         <small>{r.estado}</small>
                       )}
                     </td>
