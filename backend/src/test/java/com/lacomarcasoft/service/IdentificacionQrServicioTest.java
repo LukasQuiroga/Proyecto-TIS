@@ -54,6 +54,10 @@ class IdentificacionQrServicioTest {
 
         Examen examen = new Examen();
         examen.setIdExamen(ID_EXAMEN);
+        examen.setEstado("ACTIVO");
+        examen.setFechaExamen(java.time.LocalDate.now(java.time.ZoneId.of("America/La_Paz")));
+        examen.setHoraInicio(java.time.LocalTime.MIN);
+        examen.setHoraFin(java.time.LocalTime.MAX);
 
         Materia materia = new Materia();
         materia.setIdMateria(ID_MATERIA);

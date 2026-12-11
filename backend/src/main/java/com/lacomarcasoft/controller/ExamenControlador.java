@@ -24,13 +24,16 @@ import java.util.Map;
 @RequestMapping("/api/examenes")
 public class ExamenControlador {
 
+    private final com.lacomarcasoft.service.EliminacionExamenServicio eliminacion;
     private final ExamenServicio examenServicio;
     private final AuditoriaAccionesServicio auditoria;
 
     public ExamenControlador(
+            com.lacomarcasoft.service.EliminacionExamenServicio eliminacion,
             ExamenServicio examenServicio,
             AuditoriaAccionesServicio auditoria
     ) {
+        this.eliminacion = eliminacion;
         this.examenServicio = examenServicio;
         this.auditoria = auditoria;
     }
@@ -172,6 +175,14 @@ public class ExamenControlador {
         return ResponseEntity.ok(
                 examenServicio.obtenerPorId(id)
         );
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable Long id, Authentication authentication,
+                                         HttpServletRequest request) {
+        eliminacion.eliminar(id, idDocenteEscritura(authentication));
+        auditoria.registrar(authentication, request, "ELIMINAR_EXAMEN", "Eliminación del examen #" + id);
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{id}")

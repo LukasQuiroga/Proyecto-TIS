@@ -79,25 +79,14 @@ public class ExpulsionServicio {
 
         Examen examen = examenes.getReferenceById(idExamen);
 
-        if (examen.getFechaExamen() == null
-                || examen.getHoraInicio() == null
-                || examen.getHoraFin() == null) {
-
+        LocalDateTime inicioExamen = examen.inicioProgramado();
+        LocalDateTime finExamen = examen.finProgramado();
+        if (inicioExamen == null || finExamen == null) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "El examen no tiene un horario configurado"
             );
         }
-
-        LocalDateTime inicioExamen = LocalDateTime.of(
-                examen.getFechaExamen(),
-                examen.getHoraInicio()
-        );
-
-        LocalDateTime finExamen = LocalDateTime.of(
-                examen.getFechaExamen(),
-                examen.getHoraFin()
-        );
 
         LocalDateTime fechaHoraExpulsion =
                 solicitud.fechaHoraExpulsion()

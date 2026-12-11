@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../context/useAuth";
-import api from "../../services/api";
 import {
   comprobarCorrespondencia,
   obtenerExamenesIdentificacionDocumento,
@@ -83,28 +82,45 @@ export default function AsistenciaIdentificada({
     let vigente = true;
     async function cargar() {
       try {
-        const [lista, horario] = await Promise.all([
-          obtenerExamenesIdentificacionDocumento(),
-          docente
-            ? api.get("/ingresos/historial/examenes").catch(() => null)
-            : null,
-        ]);
+        const lista = await obtenerExamenesIdentificacionDocumento();
         if (!vigente) return;
-        const sugerido = horario?.data?.find((e) => e.sugerido)?.id;
-        const inicial =
-          lista.find((e) => e.idExamen === sugerido) ||
-          (lista.length === 1 ? lista[0] : null);
-        setId(String(inicial?.idExamen ?? ""));
+        setError(false);
+        setId((actual) =>
+          lista.some((e) => String(e.idExamen) === actual)
+            ? actual
+            : String(
+                (docente || lista.length === 1 ? lista[0]?.idExamen : "") ?? "",
+              ),
+        );
         setExamenes(lista);
       } catch {
-        if (vigente) setError(true);
+        if (vigente) {
+          setError(true);
+          setExamenes([]);
+        }
       }
     }
     void cargar();
+    const intervalo = setInterval(cargar, 30000);
     return () => {
+      clearInterval(intervalo);
       vigente = false;
     };
   }, [docente, intento]);
+  useEffect(() => {
+    if (!examenes?.length) return;
+    const fin = Math.min(...examenes.map((e) => Date.parse(e.fin)));
+    const timer = setTimeout(
+      () => {
+        setExamenes((lista) =>
+          lista.filter((e) => Date.parse(e.fin) > Date.now()),
+        );
+        setIntento((n) => n + 1);
+      },
+      Math.max(0, fin - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [examenes]);
   const seleccionado = examenes?.find((e) => String(e.idExamen) === id);
   return (
     <>

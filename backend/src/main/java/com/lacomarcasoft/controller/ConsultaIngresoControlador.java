@@ -37,7 +37,7 @@ public class ConsultaIngresoControlador {
     }
 
     @GetMapping("/identificar-documento/examenes")
-    public List<ConsultaIngresoServicio.ExamenDisponible>
+    public List<ConsultaIngresoServicio.ExamenEnCurso>
             listarExamenesIdentificacionDocumento() {
         return servicio.listarExamenesIdentificacionDocumento();
     }

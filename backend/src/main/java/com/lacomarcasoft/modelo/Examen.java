@@ -3,6 +3,7 @@ package com.lacomarcasoft.modelo;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -154,6 +155,14 @@ public class Examen {
 
     public void setFechaExamen(LocalDate fechaExamen) {
         this.fechaExamen = fechaExamen;
+    }
+
+    public LocalDateTime inicioProgramado() {
+        return fechaExamen == null || horaInicio == null ? null : fechaExamen.atTime(horaInicio);
+    }
+
+    public LocalDateTime finProgramado() {
+        return fechaExamen == null || horaFin == null ? null : fechaExamen.atTime(horaFin);
     }
 
     public LocalTime getHoraInicio() {

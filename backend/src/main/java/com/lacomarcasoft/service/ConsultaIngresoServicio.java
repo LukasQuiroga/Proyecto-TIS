@@ -60,6 +60,9 @@ public class ConsultaIngresoServicio {
             String estado
     ) {}
 
+    public record ExamenEnCurso(Long idExamen, String codigo, String nombreExamen, String materia,
+            java.time.OffsetDateTime inicio, java.time.OffsetDateTime fin) {}
+
     public record EstudianteDisponible(
             Long idEstudiante,
             String codigoUniversitario,
@@ -248,8 +251,21 @@ public class ConsultaIngresoServicio {
     }
 
     @Transactional(readOnly = true)
-    public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
-        return listarExamenes();
+    public List<ExamenEnCurso> listarExamenesIdentificacionDocumento() {
+        Long usuario = accesoExamenDocente.obtenerResponsableControlIngreso();
+        return jdbc.query("""
+            SELECT e.id_examen, e.codigo, e.nombre_examen,
+                   CONCAT(a.nombre_asignatura, ' - Grupo ', m.grupo) AS materia, e.inicio, e.fin
+            FROM %s e
+            JOIN academico.materia m USING (id_materia)
+            JOIN academico.asignatura a USING (id_asignatura)
+            WHERE m.id_docente = ? OR e.id_auxiliar = ? OR EXISTS (
+                SELECT 1 FROM academico.examen_auxiliar ea
+                WHERE ea.id_examen = e.id_examen AND ea.id_usuario = ?)
+            ORDER BY e.inicio DESC, e.id_examen DESC
+            """.formatted(HorarioAsistencia.EXAMENES_EN_CURSO), (rs, fila) -> new ExamenEnCurso(rs.getLong(1), rs.getString(2), rs.getString(3),
+                rs.getString(4), rs.getObject(5, java.time.OffsetDateTime.class),
+                rs.getObject(6, java.time.OffsetDateTime.class)), usuario, usuario, usuario);
     }
 
     @Transactional(readOnly = true)

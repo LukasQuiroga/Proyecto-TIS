@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiCheckCircle } from "react-icons/fi";
 import { LuScanLine, LuScanQrCode } from "react-icons/lu";
-import { Html5Qrcode } from "html5-qrcode";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 
 import {
   identificarEstudiantePorQr,
@@ -34,7 +34,12 @@ function obtenerMensajeError(error) {
   }
 
   if (estado === 409) {
-    return "El código QR no puede utilizarse. Puede estar revocado o no corresponder al examen.";
+    return (
+      error.response?.data?.mensaje ||
+      error.response?.data?.message ||
+      error.response?.data?.detail ||
+      "El código QR no puede utilizarse. Puede estar revocado o no corresponder al examen."
+    );
   }
 
   return (
@@ -170,11 +175,12 @@ function IdentificarQr() {
       try {
         scanner = new Html5Qrcode("identificacion-lector-qr", {
           verbose: false,
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
         });
 
         await scanner.start(
           { facingMode: "environment" },
-          { fps: 10 },
+          { fps: 15 },
           (textoEscaneado) => {
             if (cancelado || lecturaRealizada.current) {
               return;
@@ -233,6 +239,18 @@ function IdentificarQr() {
   const cerrarCamara = () => {
     setCamaraAbierta(false);
   };
+
+  useEffect(() => {
+    if (!identificado?.fin) return;
+    const timer = setTimeout(
+      () => {
+        setIdentificado(null);
+        setError("Terminó el horario de asistencia de este examen.");
+      },
+      Math.max(0, Date.parse(identificado.fin) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [identificado]);
 
   const buscarOtro = () => {
     setCamaraAbierta(false);
