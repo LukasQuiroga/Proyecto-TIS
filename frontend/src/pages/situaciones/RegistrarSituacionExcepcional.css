@@ -35,7 +35,7 @@
 .situacion-tarjeta form {
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 20px;
 }
 
 .situacion-tarjeta fieldset {
@@ -58,7 +58,7 @@
 .situacion-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px 24px;
+  gap: 18px 24px;
 }
 
 .situacion-campo {
@@ -98,7 +98,7 @@
 }
 
 .situacion-campo textarea {
-  min-height: 130px;
+  height: 112px;
   resize: none;
   overflow-y: auto;
 }
@@ -140,28 +140,106 @@
   grid-column: 1 / -1;
 }
 
-.situacion-evidencia {
-  padding: 20px;
-  border: 1px dashed #cbd5e1;
-  border-radius: 10px;
-  background: #f8fafc;
+.situacion-encabezado h1 svg {
+  color: #64748b;
+  font-size: 16px;
+  vertical-align: middle;
 }
 
-.situacion-evidencia input[type="file"] {
-  background: #ffffff;
-  padding: 10px;
+.situacion-requerido {
+  color: #dc2626;
+}
+
+.situacion-buscador {
+  position: relative;
+}
+
+.situacion-buscador > svg {
+  position: absolute;
+  top: 15px;
+  left: 13px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.situacion-buscador input {
+  padding-left: 38px;
+}
+
+.situacion-opciones {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 3;
+  max-height: 210px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+}
+
+.situacion-opciones button,
+.situacion-opciones small {
+  display: block;
+  width: 100%;
+  padding: 10px 13px;
+  text-align: left;
+  border: 0;
+  background: #fff;
+  color: #334155;
+  font-size: 14px;
+}
+
+.situacion-opciones button:hover,
+.situacion-opciones button:focus-visible {
+  cursor: pointer;
+  background: #dbeafe;
+}
+
+.situacion-zona-archivo {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 15px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.situacion-zona-archivo:hover,
+.situacion-zona-archivo:focus-within {
+  border-color: #2563eb;
+}
+
+.situacion-zona-archivo input[type="file"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
   cursor: pointer;
 }
 
-.situacion-evidencia input[type="file"]::file-selector-button {
-  margin-right: 14px;
-  padding: 9px 13px;
-  border: none;
-  border-radius: 6px;
-  background: #dbeafe;
+.situacion-zona-archivo small {
+  font-weight: 400;
+}
+
+.situacion-zona-archivo svg,
+.situacion-guardar svg {
+  vertical-align: middle;
+  margin-right: 5px;
+  font-size: 17px;
+}
+
+.situacion-quitar {
+  align-self: center;
+  border: 0;
+  background: transparent;
   color: #1d4ed8;
-  font: inherit;
-  font-weight: 600;
   cursor: pointer;
 }
 

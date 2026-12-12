@@ -412,6 +412,7 @@ function Expulsiones() {
               <table className="expulsiones-tabla">
                 <thead>
                   <tr>
+                    <th>Código</th>
                     <th>Examen</th>
                     <th>Asignatura</th>
                     <th>Fecha</th>
@@ -422,6 +423,7 @@ function Expulsiones() {
                 <tbody>
                   {examenesFiltrados.map((examen) => (
                     <tr key={examen.idExamen ?? examen.id}>
+                      <td>{examen.codigo || "—"}</td>
                       <td>{examen.nombreExamen || "—"}</td>
                       <td>{obtenerNombreAsignatura(examen)}</td>
                       <td>{examen.fechaExamen || "—"}</td>
@@ -440,7 +442,7 @@ function Expulsiones() {
 
                   {examenesFiltrados.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="expulsiones-vacio">
+                      <td colSpan={6} className="expulsiones-vacio">
                         No se encontraron exámenes.
                       </td>
                     </tr>

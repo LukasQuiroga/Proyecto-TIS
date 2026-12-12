@@ -6,6 +6,7 @@ import {
   resolverIncidencia
 } from '../../services/validacionHabilitacionService'
 
+import { obtenerDetalleSituacion } from '../../services/situacionExcepcionalService'
 import { fechaHistorial } from './fechaHistorial'
 
 export default function DetalleHistorial({ fila, accesoIncidencias, cerrar, actualizado }) {
@@ -26,7 +27,12 @@ export default function DetalleHistorial({ fila, accesoIncidencias, cerrar, actu
     let url
     async function cargar() {
       try {
-        if (!asistencia && !accesoIncidencias) {
+        if (fila.tipo === 'Licencia') {
+          const { data } = await obtenerDetalleSituacion(fila.id)
+          if (vigente) setDetalle(data)
+          return
+        }
+        if (fila.tipo === 'Faltante' || (!asistencia && !accesoIncidencias)) {
           setDetalle(fila)
           return
         }
@@ -93,18 +99,18 @@ export default function DetalleHistorial({ fila, accesoIncidencias, cerrar, actu
     ['Código', detalle.codigoUniversitario || fila.codigo],
     ['Carnet de identidad', detalle.carnetIdentidad],
     ['Examen', detalle.nombreExamen || fila.examen],
-    ['Fecha y hora', fechaHistorial(detalle.fechaHoraIngreso || detalle.fechaHora || fila.fecha)],
+    [fila.tipo === 'Faltante' ? 'Inicio del examen' : 'Fecha y hora', fechaHistorial(detalle.fechaHoraIngreso || detalle.fechaHora || fila.fecha)],
     ['Estado', detalle.estado],
     ['Ambiente', detalle.ambiente],
     ['Salida', detalle.fechaHoraSalida && fechaHistorial(detalle.fechaHoraSalida)],
     ['Suspensión', detalle.motivoSuspension],
     ['Reincorporación', detalle.motivoReincorporacion],
-    ['Motivo', detalle.motivoRechazo || (!asistencia && fila.detalle)],
+    [fila.tipo === 'Licencia' ? 'Situación excepcional' : 'Motivo', detalle.motivoRechazo || (!asistencia && fila.detalle)],
     ['Razón de inhabilitación', detalle.tituloMotivo],
-    ['Descripción', detalle.descripcionMotivo],
+    ['Descripción', detalle.descripcionMotivo || detalle.descripcion],
     ['Identificador', detalle.identificadorIntentado],
     ['Método', detalle.metodoIdentificacion],
-    ['Responsable', detalle.responsable],
+    ['Responsable', detalle.responsable || detalle.registradoPor],
     ['Veredicto', detalle.veredicto]
   ]
   return (
@@ -119,7 +125,7 @@ export default function DetalleHistorial({ fila, accesoIncidencias, cerrar, actu
     >
       <header>
         <h2 id="hr-detalle">
-          {resolver ? 'Resolver incidente' : 'Detalle de ' + fila.tipo.toLowerCase()} #{fila.id}
+          {resolver ? 'Resolver incidente' : 'Detalle de ' + fila.tipo.toLowerCase()}{fila.tipo !== 'Faltante' && ' #' + fila.id}
         </h2>
         <button onClick={salir} disabled={guardando} aria-label="Cerrar">
           ×
