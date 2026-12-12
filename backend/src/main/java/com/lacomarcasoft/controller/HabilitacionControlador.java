@@ -3,6 +3,7 @@ package com.lacomarcasoft.controller;
 import com.lacomarcasoft.dto.request.ModificarHabilitacionSolicitud;
 import com.lacomarcasoft.dto.request.ModificarHabilitacionMasivaSolicitud;
 import com.lacomarcasoft.dto.response.HabilitacionRespuesta;
+import com.lacomarcasoft.dto.response.HabilitacionPaginaRespuesta;
 import com.lacomarcasoft.dto.response.HistorialHabilitacionRespuesta;
 import com.lacomarcasoft.dto.response.ResultadoHabilitacionMasiva;
 import com.lacomarcasoft.service.AuditoriaAccionesServicio;
@@ -43,6 +44,16 @@ public class HabilitacionControlador {
     public List<HabilitacionRespuesta> listar(
             @PathVariable Long idExamen, Authentication auth) {
         return servicio.listar(idExamen, usuario(auth));
+    }
+
+    @GetMapping("/examenes/{idExamen}/paginado")
+    public HabilitacionPaginaRespuesta listarPaginado(
+            @PathVariable Long idExamen,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "") String busqueda,
+            @RequestParam(defaultValue = "TODOS") String estado,
+            Authentication auth) {
+        return servicio.listarPaginado(idExamen, usuario(auth), pagina, busqueda, estado);
     }
 
     @GetMapping("/examenes/{idExamen}/estudiantes/{idEstudiante}")

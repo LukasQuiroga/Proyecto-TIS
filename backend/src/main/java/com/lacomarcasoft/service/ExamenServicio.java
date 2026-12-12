@@ -783,6 +783,13 @@ private ExamenRespuesta convertir(Examen examen) {
                         ? materia.getAsignatura().getNombreAsignatura()
                         : null;
 
+        Long idAsignatura =
+                (materia != null && materia.getAsignatura() != null)
+                        ? materia.getAsignatura().getIdAsignatura()
+                        : null;
+
+        String grupo = materia == null ? null : materia.getGrupo();
+
         Integer duracionMinutos = null;
 
         if (examen.getHoraInicio() != null &&
@@ -804,6 +811,8 @@ private ExamenRespuesta convertir(Examen examen) {
                 examen.getMateria() == null || examen.getMateria().getDocente() == null
                     ? null : examen.getMateria().getDocente().getIdUsuario(),
                 nombreAsignatura,
+                idAsignatura,
+                grupo,
                 examen.getTipoEvaluacion(),
                 examen.getGestion(),
                 examen.getEstado(),
