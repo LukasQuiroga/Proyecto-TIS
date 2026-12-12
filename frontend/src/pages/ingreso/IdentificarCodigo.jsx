@@ -28,6 +28,7 @@ function IdentificarCodigo() {
   const [cargandoFoto, setCargandoFoto] = useState(false);
   const [fotoUrl, setFotoUrl] = useState(null);
 
+  const entrada = useRef(null);
   const solicitudActual = useRef(0);
   const buscandoActual = useRef(false);
   const fotoUrlActual = useRef(null);
@@ -71,6 +72,8 @@ function IdentificarCodigo() {
   const buscarOtro = () => {
     setCodigo("");
     limpiarIdentificacion();
+    entrada.current?.focus();
+    entrada.current?.scrollIntoView({ block: "center" });
   };
 
   const cargarFotografia = async (
@@ -231,6 +234,7 @@ function IdentificarCodigo() {
               <FiSearch aria-hidden="true" />
 
               <input
+                ref={entrada}
                 id="identificacion-codigo"
                 type="text"
                 inputMode="numeric"
@@ -269,7 +273,7 @@ function IdentificarCodigo() {
         </form>
       </section>
 
-      <AsistenciaIdentificada estudiante={identificado} metodo="CODIGO">
+      <AsistenciaIdentificada onSiguiente={buscarOtro} estudiante={identificado} metodo="CODIGO">
       {buscando && (
         <div className="identificacion-cargando" role="status">
           <span

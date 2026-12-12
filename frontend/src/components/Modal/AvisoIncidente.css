@@ -1,0 +1,44 @@
+.aviso-incidente {
+  position: fixed;
+  z-index: 12000;
+  top: 82px;
+  right: 16px;
+  width: min(390px, calc(100vw - 32px));
+  padding: 18px;
+  background: white;
+  border: 1px solid #d5e0ee;
+  border-left: 4px solid #c53042;
+  border-radius: 10px;
+  box-shadow: 0 8px 32px #0f29442b;
+  color: #172b44;
+}
+.aviso-incidente svg {
+  vertical-align: middle;
+  margin-right: 8px;
+  color: #c53042;
+}
+.aviso-incidente p {
+  font-size: 14px;
+  margin: 8px 0 16px;
+}
+.aviso-incidente-acciones {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aviso-incidente button {
+  border: 1px solid #c3d3e7;
+  border-radius: 6px;
+  color: #135db7;
+  background: white;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.aviso-incidente button:last-child {
+  color: white;
+  background: #096be7;
+  border-color: #096be7;
+}

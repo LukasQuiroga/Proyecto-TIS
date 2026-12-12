@@ -234,6 +234,7 @@ function IdentificarQr() {
     limpiarIdentificacion();
     lecturaRealizada.current = false;
     setCamaraAbierta(true);
+    document.querySelector(".qr-panel-lector")?.scrollIntoView({ block: "center" });
   };
 
   const cerrarCamara = () => {
@@ -428,11 +429,11 @@ function IdentificarQr() {
               <div className="identificacion-acciones">
                 <button
                   type="button"
-                  className="identificacion-boton identificacion-secundario"
+                  className="identificacion-boton identificacion-primario"
                   onClick={abrirCamara}
                   disabled={buscando || camaraAbierta}
                 >
-                  Identificar otro estudiante
+                  Registrar nuevo estudiante
                 </button>
               </div>
             </>

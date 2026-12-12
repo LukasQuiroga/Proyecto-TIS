@@ -30,6 +30,7 @@ function ResultadoHabilitacion({
   codigoEstudiante,
   metodoRegistro,
   codigoQr,
+  onSiguiente,
 }) {
   const navigate = useNavigate();
 
@@ -842,6 +843,19 @@ function ResultadoHabilitacion({
             <span aria-hidden="true">→</span>
           </button>
         </section>
+      )}
+
+      {onSiguiente && (ingresoActual?.registrado || ingresoActual?.pendienteSync || resultado?.puedeContinuar === false) && (
+        <div className="identificacion-acciones">
+          <button
+            type="button"
+            className="validacion-boton"
+            disabled={guardandoIngreso || guardandoIncidencia}
+            onClick={onSiguiente}
+          >
+            Registrar nuevo estudiante
+          </button>
+        </div>
       )}
 
       {/* Modal de ingreso existente */}

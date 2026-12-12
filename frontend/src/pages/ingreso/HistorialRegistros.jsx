@@ -26,14 +26,15 @@ export default function HistorialRegistros() {
   const [detalle, setDetalle] = useState(null)
   const [errorInicio, setErrorInicio] = useState('')
   const [intento, setIntento] = useState(0)
-  const { datos, aviso, actualizar } = useHistorialEnVivo(filtros, pagina, token)
   const docente = usuario?.nombreRol === 'DOCENTE'
+  const { datos, aviso, actualizar } = useHistorialEnVivo(filtros, pagina, token, docente)
   const verIncidentes = docente || usuario?.nombreRol === 'ADMINISTRADOR'
   const tipos = verIncidentes ? ['Todos', 'Asistencia', 'Incidente'] : ['Asistencia']
   if (docente) tipos.push('Faltante', 'Licencia')
   const accesoIncidencias = docente && usuario?.permisos?.includes('CONTROL_INGRESO')
   const idIngreso = state?.idIngreso
   const examenEnlace = state?.idExamen
+  const avisoIncidente = state?.avisoIncidente
 
   useEffect(() => {
     const control = new AbortController()
@@ -50,9 +51,10 @@ export default function HistorialRegistros() {
         const sugerido = id || (docente && data.find((e) => e.sugerido)?.id) || ''
         setExamen(String(sugerido))
         setOpciones(data)
-        setFiltros({ idExamen: sugerido || undefined, q: '', tipo: 'Todos' })
+        setBusqueda('')
+        setFiltros({ idExamen: sugerido || undefined, q: '', tipo: avisoIncidente ? 'Incidente' : 'Todos' })
         setPagina(1)
-        if (idIngreso) setDetalle({ tipo: 'Asistencia', id: idIngreso })
+        setDetalle(idIngreso ? { tipo: 'Asistencia', id: idIngreso } : null)
         setErrorInicio('')
       } catch {
         if (vigente) setErrorInicio('No se pudo abrir el historial. Comprueba la conexión.')
@@ -63,7 +65,7 @@ export default function HistorialRegistros() {
       vigente = false
       control.abort()
     }
-  }, [docente, idIngreso, examenEnlace, intento])
+  }, [docente, idIngreso, examenEnlace, intento, avisoIncidente])
 
   function aplicar(tipo) {
     setPagina(1)

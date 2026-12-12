@@ -26,6 +26,7 @@ function IdentificarDocumento() {
   const [cargandoFoto, setCargandoFoto] = useState(false);
   const [fotoUrl, setFotoUrl] = useState(null);
 
+  const entrada = useRef(null);
   const solicitudActual = useRef(0);
   const buscandoActual = useRef(false);
   const fotoUrlActual = useRef(null);
@@ -70,6 +71,8 @@ function IdentificarDocumento() {
   const buscarOtro = () => {
     setDocumento("");
     limpiarIdentificacion();
+    entrada.current?.focus();
+    entrada.current?.scrollIntoView({ block: "center" });
   };
 
   const cargarFotografia = async (datos, documentoConsultado, solicitud) => {
@@ -201,6 +204,7 @@ function IdentificarDocumento() {
             <div className="identificacion-entrada">
               <FiSearch aria-hidden="true" />
               <input
+                ref={entrada}
                 id="identificacion-documento"
                 maxLength={LONGITUD_MAXIMA}
                 type="text"
@@ -241,7 +245,7 @@ function IdentificarDocumento() {
         </form>
       </section>
 
-      <AsistenciaIdentificada estudiante={identificado} metodo="DOCUMENTO">
+      <AsistenciaIdentificada onSiguiente={buscarOtro} estudiante={identificado} metodo="DOCUMENTO">
       {buscando && (
         <div className="identificacion-cargando" role="status">
           <span className="identificacion-indicador" aria-hidden="true" />
