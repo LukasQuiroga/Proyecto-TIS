@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { obtenerExamenes } from "../../services/examenService";
 import {
   FiAlertCircle,
   FiCheckCircle,
@@ -12,16 +13,16 @@ import {
 } from "react-icons/fi";
 import {
   actualizarHabilitacion,
-  buscarExamenPorCodigo,
   consultarHabilitacion,
   listarHabilitaciones,
+  listarHabilitacionesPaginadas,
   listarMotivos,
   mensajeErrorHabilitacion,
 } from "../../services/habilitacionService";
 import "./Habilitaciones.css";
 import HabilitacionesExtras from "./HabilitacionesExtras";
 
-const POR_PAGINA = 10;
+const POR_PAGINA = 30;
 const fecha = (valor) =>
   valor ? new Date(valor).toLocaleString("es-BO") : "Sin modificaciones";
 
@@ -324,104 +325,97 @@ function ModalHabilitacion({
 
 export default function Habilitaciones() {
   const [params, setParams] = useSearchParams();
-  const codigoExamen = params.get("codigo") || "";
-  const [codigoIngresado, setCodigoIngresado] = useState(codigoExamen);
-  const [idExamen, setIdExamen] = useState(null);
-  const [estudiantes, setEstudiantes] = useState([]);
+  const codigoInicial = params.get("codigo") || "";
+  const [examenes, setExamenes] = useState([]);
+  const [asignatura, setAsignatura] = useState("");
+  const [grupo, setGrupo] = useState("");
+  const [idExamen, setIdExamen] = useState("");
+  const [datos, setDatos] = useState(null);
   const [cargando, setCargando] = useState(false);
+  const [cargandoExamenes, setCargandoExamenes] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [exito, setExito] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState("");
   const [pagina, setPagina] = useState(1);
+  const [revision, setRevision] = useState(0);
   const [modal, setModal] = useState(null);
   const [resultadoExitoso, setResultadoExitoso] = useState(null);
   const [motivosDisponibles, setMotivosDisponibles] = useState([]);
+  const [extras, setExtras] = useState(null);
+  const [cargandoExtras, setCargandoExtras] = useState(false);
+  const [revisionExamenes, setRevisionExamenes] = useState(0);
+
+  useEffect(() => {
+    let vigente = true;
+    obtenerExamenes().then(({ data }) => {
+      if (!vigente) return;
+      const lista = Array.isArray(data) ? data : [];
+      setExamenes(lista);
+      const inicial = lista.find((e) => e.codigo === codigoInicial);
+      if (inicial) {
+        setAsignatura(String(inicial.idAsignatura));
+        setGrupo(String(inicial.grupo));
+        setIdExamen(String(inicial.idExamen));
+      }
+    }).catch((err) => {
+      if (vigente) setError(mensajeErrorHabilitacion(err));
+    }).finally(() => {
+      if (vigente) setCargandoExamenes(false);
+    });
+    return () => { vigente = false; };
+  }, [codigoInicial, revisionExamenes]);
+
+  const asignaturas = useMemo(() => [...new Map(examenes.filter(e => e.idAsignatura != null).map(e => [String(e.idAsignatura), e.nombreAsignatura])).entries()], [examenes]);
+  const grupos = [...new Set(examenes.filter(e => String(e.idAsignatura) === asignatura && e.grupo != null).map(e => String(e.grupo)))];
+  const disponibles = examenes.filter(e => String(e.idAsignatura) === asignatura && String(e.grupo) === grupo);
+  const seleccionado = disponibles.find(e => String(e.idExamen) === idExamen);
+
+  const reiniciar = () => {
+    setDatos(null);
+    setCargando(false);
+    setExtras(null);
+    setBusqueda("");
+    setFiltro("");
+    setPagina(1);
+    setError("");
+    setModal(null);
+  };
+  const cargar = () => setRevision(v => v + 1);
+  useEffect(() => {
+    if (!idExamen) return;
+    let vigente = true;
+    const timer = setTimeout(async () => {
+      setCargando(true);
+      setError("");
+      try {
+        const respuesta = await listarHabilitacionesPaginadas(idExamen, pagina - 1, busqueda, filtro || "TODOS");
+        if (vigente) setDatos(respuesta);
+      } catch (err) {
+        if (vigente) { setDatos(null); setError(mensajeErrorHabilitacion(err)); }
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    }, 250);
+    return () => { vigente = false; clearTimeout(timer); };
+  }, [idExamen, pagina, busqueda, filtro, revision]);
 
   const cargarMotivos = async () => {
     try {
       const motivos = await listarMotivos();
       setMotivosDisponibles(Array.isArray(motivos) ? motivos : []);
-    } catch {
-      setMotivosDisponibles([]);
-    }
+    } catch { setMotivosDisponibles([]); }
   };
-
-  const cargar = async (id) => {
-    if (!id) {
-      setEstudiantes([]);
-      return;
-    }
-    setCargando(true);
-    setError("");
-    setExito("");
-    try {
-      const lista = await listarHabilitaciones(id);
-      setEstudiantes(Array.isArray(lista) ? lista : []);
-    } catch (err) {
-      setError(mensajeErrorHabilitacion(err));
-    } finally {
-      setCargando(false);
-    }
+  const cargarExtras = async () => {
+    setCargandoExtras(true);
+    try { setExtras(await listarHabilitaciones(idExamen)); }
+    catch (err) { setError(mensajeErrorHabilitacion(err)); }
+    finally { setCargandoExtras(false); }
   };
-
-  useEffect(() => {
-    let vigente = true;
-
-    const resolverCodigo = async () => {
-      setCodigoIngresado(codigoExamen);
-      setIdExamen(null);
-      setEstudiantes([]);
-      setModal(null);
-      setExito("");
-      setError("");
-
-      if (!codigoExamen) {
-        setCargando(false);
-        return;
-      }
-
-      setCargando(true);
-      try {
-        const id = await buscarExamenPorCodigo(codigoExamen);
-        if (!vigente) return;
-        const lista = await listarHabilitaciones(id);
-        if (!vigente) return;
-        setIdExamen(id);
-        setEstudiantes(Array.isArray(lista) ? lista : []);
-      } catch (err) {
-        if (vigente) setError(mensajeErrorHabilitacion(err));
-      } finally {
-        if (vigente) setCargando(false);
-      }
-    };
-
-    resolverCodigo();
-    return () => {
-      vigente = false;
-    };
-  }, [codigoExamen]);
-
-  const filtrados = useMemo(
-    () =>
-      estudiantes.filter((e) => {
-        const texto =
-          `${e.nombreEstudiante || ""} ${e.codigoUniversitario || ""}`.toLowerCase();
-        return (
-          texto.includes(busqueda.trim().toLowerCase()) &&
-          (!filtro || e.estado === filtro)
-        );
-      }),
-    [estudiantes, busqueda, filtro],
-  );
-
-  const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
-  const paginaActual = Math.min(pagina, paginas);
-  const vista = filtrados.slice(
-    (paginaActual - 1) * POR_PAGINA,
-    paginaActual * POR_PAGINA,
-  );
+  const vista = datos?.estudiantes ?? [];
+  const totalFiltrados = datos?.totalFiltrados ?? 0;
+  const paginas = Math.max(1, datos?.totalPaginas ?? 1);
+  const paginaActual = (datos?.pagina ?? 0) + 1;
 
   const abrir = async (estudiante, modo) => {
     setError("");
@@ -461,7 +455,8 @@ export default function Habilitaciones() {
             : null,
       });
 
-      await cargar(idExamen);
+      cargar();
+      if (extras) await cargarExtras();
     } finally {
       setGuardando(false);
     }
@@ -479,56 +474,32 @@ export default function Habilitaciones() {
       </header>
 
       <section className="hab-panel hab-seleccion">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const codigo = codigoIngresado.trim().toUpperCase();
-            if (!codigo) {
-              setError("Introduce el código del examen.");
-              return;
-            }
-            setPagina(1);
-            if (codigo !== codigoExamen) {
-              setParams({ codigo });
-            } else {
-              setCargando(true);
-              setError("");
-              buscarExamenPorCodigo(codigo)
-                .then(async (id) => {
-                  const lista = await listarHabilitaciones(id);
-                  setIdExamen(id);
-                  setEstudiantes(Array.isArray(lista) ? lista : []);
-                })
-                .catch((err) => setError(mensajeErrorHabilitacion(err)))
-                .finally(() => setCargando(false));
-            }
-          }}
-        >
-          <label htmlFor="hab-examen">Código del examen</label>
-          <input
-            id="hab-examen"
-            type="text"
-            maxLength={30}
-            placeholder="Ej. EX-004"
-            value={codigoIngresado}
-            onChange={(e) => setCodigoIngresado(e.target.value)}
-          />
-          <button className="hab-btn hab-btn-pri" type="submit" disabled={cargando}>
-            Consultar examen
-          </button>
-          <button
-            className="hab-btn hab-btn-sec"
-            type="button"
-            disabled={!idExamen || cargando}
-            onClick={() => cargar(idExamen)}
-          >
-            <FiRefreshCw /> Actualizar
-          </button>
-        </form>
-        <p className="hab-ayuda">
-          Introduce el código del examen asignado a tu materia y grupo.
-          Solo el docente responsable puede consultar y modificar estas habilitaciones.
-        </p>
+        <div className="hab-selectores">
+          <label className="hab-campo">Asignatura
+            <select value={asignatura} disabled={cargandoExamenes || cargandoExtras || guardando} onChange={e => { setAsignatura(e.target.value); setGrupo(""); setIdExamen(""); setParams({}); reiniciar(); }}>
+              <option value="">Seleccionar asignatura</option>
+              {asignaturas.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+            </select>
+          </label>
+          <label className="hab-campo">Grupo
+            <select value={grupo} disabled={!asignatura || cargandoExtras || guardando} onChange={e => { setGrupo(e.target.value); setIdExamen(""); reiniciar(); }}>
+              <option value="">Seleccionar grupo</option>
+              {grupos.map(g => <option key={g} value={g}>{g}</option>)}
+            </select>
+          </label>
+          <label className="hab-campo">Examen
+            <select value={idExamen} disabled={!grupo || !disponibles.length || cargandoExtras || guardando} onChange={e => { setIdExamen(e.target.value); reiniciar(); }}>
+              <option value="">Seleccionar examen</option>
+              {disponibles.map(e => <option key={e.idExamen} value={e.idExamen}>{e.nombreExamen} — {e.fechaExamen}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="hab-ayuda">{cargandoExamenes ? "Cargando exámenes…" : grupo ? `${disponibles.length} exámenes encontrados` : "Selecciona una asignatura y un grupo."}</p>
+        <div className="hab-selector-acciones">
+          <button className="hab-btn hab-btn-sec" type="button" disabled={cargando || cargandoExamenes || cargandoExtras || guardando} onClick={() => { if (idExamen) { cargar(); if (extras) cargarExtras(); } else { setCargandoExamenes(true); setRevisionExamenes(v => v + 1); } }}><FiRefreshCw /> Actualizar</button>
+          <button className="hab-btn hab-btn-sec" type="button" disabled={cargandoExtras || guardando} onClick={() => { setAsignatura(""); setGrupo(""); setIdExamen(""); setParams({}); reiniciar(); }}>Limpiar filtros</button>
+        </div>
+        {seleccionado && <p className="hab-ayuda">{seleccionado.nombreAsignatura} · Grupo {seleccionado.grupo} · {seleccionado.nombreExamen} · {seleccionado.fechaExamen}</p>}
       </section>
 
       {error && (
@@ -537,28 +508,22 @@ export default function Habilitaciones() {
         </p>
       )}
 
-      {exito && (
-        <p className="hab-exito" role="status">
-          <FiCheckCircle /> {exito}
-        </p>
-      )}
-
       {idExamen && (
         <section className="hab-panel">
           <div className="hab-resumen">
             <div>
-              <strong>{estudiantes.length}</strong>
+              <strong>{datos?.totalEstudiantes ?? 0}</strong>
               <span>Estudiantes</span>
             </div>
             <div>
               <strong>
-                {estudiantes.filter((e) => e.estado === "HABILITADO").length}
+                {datos?.habilitados ?? 0}
               </strong>
               <span>Habilitados</span>
             </div>
             <div>
               <strong>
-                {estudiantes.filter((e) => e.estado === "INHABILITADO").length}
+                {datos?.inhabilitados ?? 0}
               </strong>
               <span>Inhabilitados</span>
             </div>
@@ -569,18 +534,23 @@ export default function Habilitaciones() {
               <FiSearch />
               <input
                 type="search"
-                placeholder="Buscar por nombre o código..."
+                placeholder="Buscar por nombre, CodSiS o CI..."
+                aria-label="Buscar estudiante"
+                maxLength={70}
                 value={busqueda}
                 onChange={(e) => {
-                  setBusqueda(e.target.value);
+                  setCargando(true);
+                  setBusqueda(e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9 ]/g, "").slice(0, 70));
                   setPagina(1);
                 }}
               />
             </label>
+            <small>{busqueda.length}/70</small>
             <select
               aria-label="Filtrar estado"
               value={filtro}
               onChange={(e) => {
+                setCargando(true);
                 setFiltro(e.target.value);
                 setPagina(1);
               }}
@@ -655,7 +625,7 @@ export default function Habilitaciones() {
                 ) : (
                   <tr>
                     <td colSpan="6" className="hab-vacio">
-                      No hay estudiantes que coincidan con los filtros.
+                      No hay estudiantes inhabilitados para este examen.
                     </td>
                   </tr>
                 )}
@@ -666,41 +636,42 @@ export default function Habilitaciones() {
           <footer className="hab-paginacion">
             <span>
               Mostrando{" "}
-              {filtrados.length ? (paginaActual - 1) * POR_PAGINA + 1 : 0}
+              {totalFiltrados ? (paginaActual - 1) * POR_PAGINA + 1 : 0}
               {"–"}
-              {Math.min(paginaActual * POR_PAGINA, filtrados.length)}
+              {Math.min(paginaActual * POR_PAGINA, totalFiltrados)}
               {" de "}
-              {filtrados.length}
+              {totalFiltrados}
             </span>
             <div>
+              <button type="button" disabled={cargando || paginaActual <= 1} onClick={() => setPagina(1)}>Primera</button>
               <button
                 type="button"
-                disabled={paginaActual <= 1}
-                onClick={() => setPagina((v) => v - 1)}
+                disabled={cargando || paginaActual <= 1}
+                onClick={() => setPagina(paginaActual - 1)}
               >
                 Anterior
               </button>
-              <span>{paginaActual} / {paginas}</span>
+              <span>{paginaActual} / {paginas} · 30 por página</span>
               <button
                 type="button"
-                disabled={paginaActual >= paginas}
-                onClick={() => setPagina((v) => v + 1)}
+                disabled={cargando || paginaActual >= paginas}
+                onClick={() => setPagina(paginaActual + 1)}
               >
                 Siguiente
               </button>
+              <button type="button" disabled={cargando || paginaActual >= paginas} onClick={() => setPagina(paginas)}>Última</button>
             </div>
           </footer>
         </section>
       )}
 
-      {idExamen && (
-        <HabilitacionesExtras
-          key={idExamen}
-          idExamen={idExamen}
-          estudiantes={estudiantes}
-          onActualizar={() => cargar(idExamen)}
-        />
-      )}
+      {idExamen && (extras ? (
+        <HabilitacionesExtras key={idExamen} idExamen={idExamen} estudiantes={extras} onActualizar={async () => { cargar(); await cargarExtras(); }} />
+      ) : (
+        <section className="hab-panel">
+          <button className="hab-btn hab-btn-sec" type="button" disabled={cargandoExtras} onClick={cargarExtras}>{cargandoExtras ? "Cargando…" : "Abrir gestión masiva e historial"}</button>
+        </section>
+      ))}
 
       {!idExamen && (
         <div className="hab-inicial">
