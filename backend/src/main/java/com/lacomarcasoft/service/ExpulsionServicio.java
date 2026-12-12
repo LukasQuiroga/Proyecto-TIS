@@ -55,7 +55,6 @@ public class ExpulsionServicio {
                 || solicitud.idExamen() <= 0
                 || solicitud.idEstudiante() == null
                 || solicitud.idEstudiante() <= 0
-                || solicitud.fechaHoraExpulsion() == null
                 || solicitud.motivo() == null
                 || solicitud.motivo().isBlank()
                 || solicitud.motivo().length() > 200) {
@@ -88,12 +87,7 @@ public class ExpulsionServicio {
             );
         }
 
-        LocalDateTime fechaHoraExpulsion =
-                solicitud.fechaHoraExpulsion()
-                        .atZoneSameInstant(
-                                ZoneId.of("America/La_Paz")
-                        )
-                        .toLocalDateTime();
+        LocalDateTime fechaHoraExpulsion = examenes.horaRegistroBolivia();
 
         if (!finExamen.isAfter(inicioExamen)
                 || fechaHoraExpulsion.isBefore(inicioExamen)
@@ -139,7 +133,7 @@ public class ExpulsionServicio {
         expulsion.setExamen(examen);
         expulsion.setEstudiante(usuarios.getReferenceById(idEstudiante));
         expulsion.setResponsable(usuarios.getReferenceById(idResponsable));
-        expulsion.setFechaHoraExpulsion(solicitud.fechaHoraExpulsion());
+        expulsion.setFechaHoraExpulsion(fechaHoraExpulsion.atZone(ZoneId.of("America/La_Paz")).toOffsetDateTime());
         expulsion.setMotivo(solicitud.motivo().trim());
 
         String observaciones = solicitud.observaciones();

@@ -43,7 +43,7 @@ function formatearFechaRegistro(fecha) {
 
   if (Number.isNaN(valor.getTime())) return "—";
 
-  return valor.toLocaleString("es-BO");
+  return valor.toLocaleString("es-BO", { timeZone: "America/La_Paz" });
 }
 
 function formatearOcurrencia(fecha, hora) {

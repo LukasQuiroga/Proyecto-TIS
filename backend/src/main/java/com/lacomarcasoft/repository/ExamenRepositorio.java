@@ -8,11 +8,15 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface ExamenRepositorio extends JpaRepository<Examen, Long> {
+
+    @Query(value = "SELECT CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz'", nativeQuery = true)
+    LocalDateTime horaRegistroBolivia();
 
     @Query("""
         SELECT e
