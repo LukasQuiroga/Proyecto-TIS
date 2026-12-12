@@ -23,7 +23,6 @@ import {
   formatearTipoEvaluacion,
   obtenerEstadoConfiguracion,
   obtenerEstadoExamen,
-  obtenerEstadoRecurso,
   obtenerNombreAsignatura,
 } from "./utilsExamen.js";
 
@@ -282,8 +281,6 @@ function Examenes() {
                 <th>Fecha del examen</th>
                 <th>Estado</th>
                 <th>Configuración</th>
-                <th>Habilitaciones</th>
-                <th>Ambientes</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -291,13 +288,13 @@ function Examenes() {
             <tbody>
               {cargando ? (
                 <tr>
-                  <td colSpan={12} className="examenes-mensaje-tabla">
+                  <td colSpan={10} className="examenes-mensaje-tabla">
                     Cargando exámenes...
                   </td>
                 </tr>
               ) : examenesPagina.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="examenes-mensaje-tabla">
+                  <td colSpan={10} className="examenes-mensaje-tabla">
                     <FiClipboard size={26} />
 
                     <span>
@@ -315,14 +312,6 @@ function Examenes() {
 
                   const configuracionVisual =
                     obtenerEstadoConfiguracion(examen);
-
-                  const habilitaciones = obtenerEstadoRecurso(
-                    examen.habilitaciones ?? examen.estadoHabilitaciones,
-                  );
-
-                  const ambientes = obtenerEstadoRecurso(
-                    examen.ambientes ?? examen.estadoAmbientes,
-                  );
 
                   return (
                     <tr key={examen.idExamen ?? examen.id}>
@@ -357,20 +346,6 @@ function Examenes() {
                           className={`examenes-configuracion ${configuracionVisual.clase}`}
                         >
                           {configuracionVisual.etiqueta}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span
-                          className={`examenes-recurso ${habilitaciones.clase}`}
-                        >
-                          {habilitaciones.etiqueta}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span className={`examenes-recurso ${ambientes.clase}`}>
-                          {ambientes.etiqueta}
                         </span>
                       </td>
 

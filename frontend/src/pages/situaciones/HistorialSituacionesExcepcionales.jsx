@@ -26,16 +26,6 @@ const FILTROS_INICIALES = {
   tipoSituacion: "",
 };
 
-function formatearFecha(fecha) {
-  if (!fecha) return "—";
-
-  const partes = fecha.split("-");
-
-  if (partes.length !== 3) return fecha;
-
-  return `${partes[2]}/${partes[1]}/${partes[0]}`;
-}
-
 function formatearFechaRegistro(fecha) {
   if (!fecha) return "—";
 
@@ -43,11 +33,16 @@ function formatearFechaRegistro(fecha) {
 
   if (Number.isNaN(valor.getTime())) return "—";
 
-  return valor.toLocaleString("es-BO", { timeZone: "America/La_Paz" });
-}
-
-function formatearOcurrencia(fecha, hora) {
-  return `${formatearFecha(fecha)} ${hora?.slice(0, 5) ?? ""}`;
+  return valor.toLocaleString("es-BO", {
+    timeZone: "America/La_Paz",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
 }
 
 function HistorialSituacionesExcepcionales() {
@@ -411,8 +406,7 @@ function HistorialSituacionesExcepcionales() {
                 <th>Examen</th>
                 <th>Estudiante</th>
                 <th>Tipo</th>
-                <th>Ocurrencia</th>
-                <th>Fecha de registro</th>
+                <th>Fecha y hora de registro</th>
                 <th>Evidencia</th>
                 <th>Acciones</th>
               </tr>
@@ -421,11 +415,11 @@ function HistorialSituacionesExcepcionales() {
             <tbody>
               {cargando ? (
                 <tr>
-                  <td colSpan={8}>Cargando historial...</td>
+                  <td colSpan={7}>Cargando historial...</td>
                 </tr>
               ) : situaciones.length === 0 ? (
                 <tr>
-                  <td colSpan={8}>
+                  <td colSpan={7}>
                     {error
                       ? "No se pudo cargar el historial."
                       : "No se encontraron situaciones excepcionales."}
@@ -441,12 +435,6 @@ function HistorialSituacionesExcepcionales() {
                         "Sin estudiante específico"}
                     </td>
                     <td>{situacion.tipoSituacion}</td>
-                    <td>
-                      {formatearOcurrencia(
-                        situacion.fechaOcurrencia,
-                        situacion.horaOcurrencia,
-                      )}
-                    </td>
                     <td>{formatearFechaRegistro(situacion.fechaRegistro)}</td>
                     <td>{situacion.tieneEvidencia ? "Sí" : "No"}</td>
                     <td>
@@ -530,17 +518,7 @@ function HistorialSituacionesExcepcionales() {
                 </div>
 
                 <div>
-                  <strong>Fecha y hora de ocurrencia</strong>
-                  <p>
-                    {formatearOcurrencia(
-                      detalle.fechaOcurrencia,
-                      detalle.horaOcurrencia,
-                    )}
-                  </p>
-                </div>
-
-                <div>
-                  <strong>Fecha de registro</strong>
+                  <strong>Fecha y hora de registro</strong>
                   <p>{formatearFechaRegistro(detalle.fechaRegistro)}</p>
                 </div>
 
