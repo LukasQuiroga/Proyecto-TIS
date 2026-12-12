@@ -27,7 +27,7 @@ async function escuchar(params, token, signal, actualizar) {
       while ((salto = texto.indexOf("\n")) >= 0) {
         const linea = texto.slice(0, salto).trim();
         texto = texto.slice(salto + 1);
-        if (/^data:\s*(conectado|cambio)$/.test(linea)) actualizar();
+        if (linea.startsWith("data:")) actualizar(linea.slice(5).trim());
       }
     }
   } finally {
@@ -35,7 +35,39 @@ async function escuchar(params, token, signal, actualizar) {
   }
 }
 
-export default function useHistorialEnVivo(filtros, pagina, token) {
+export function useEventosHistorial(token, examen, onIncidente) {
+  useEffect(() => {
+    if (!token) return;
+    const control = new AbortController();
+    let reintento;
+    async function conectar() {
+      try {
+        await escuchar(
+          { idExamen: examen },
+          token,
+          control.signal,
+          (mensaje) => {
+            const incidente = /^incidente:(\d+)$/.exec(mensaje);
+            if (incidente && onIncidente) onIncidente(Number(incidente[1]));
+            window.dispatchEvent(new Event("exampass:historial-cambio"));
+          },
+        );
+      } catch {
+        // La consulta periódica sigue activa mientras se reconecta el canal.
+      }
+      if (!control.signal.aborted) reintento = setTimeout(conectar, 2500);
+    }
+    void conectar();
+    return () => {
+      control.abort();
+      clearTimeout(reintento);
+    };
+  }, [examen, token, onIncidente]);
+}
+
+export default function useHistorialEnVivo(filtros, pagina, token, docente) {
+  // El docente ya escucha todos sus exámenes desde la aplicación.
+  useEventosHistorial(!docente && filtros ? token : null, filtros?.idExamen);
   const [resultado, setResultado] = useState(null);
   const [aviso, setAviso] = useState("");
   const [revision, setRevision] = useState(0);
@@ -100,28 +132,6 @@ export default function useHistorialEnVivo(filtros, pagina, token) {
     };
   }, [filtros, pagina, token, revision]);
 
-  const examen = filtros?.idExamen;
-  const preparado = Boolean(filtros);
-  useEffect(() => {
-    if (!preparado || !token) return;
-    const control = new AbortController();
-    let reintento;
-    async function conectar() {
-      try {
-        await escuchar({ idExamen: examen }, token, control.signal, () => {
-          window.dispatchEvent(new Event("exampass:historial-cambio"));
-        });
-      } catch {
-        // La consulta periódica sigue activa mientras se reconecta el canal.
-      }
-      if (!control.signal.aborted) reintento = setTimeout(conectar, 2500);
-    }
-    void conectar();
-    return () => {
-      control.abort();
-      clearTimeout(reintento);
-    };
-  }, [examen, preparado, token]);
   return {
     datos:
       resultado?.clave === JSON.stringify([filtros, pagina]) ? resultado : null,

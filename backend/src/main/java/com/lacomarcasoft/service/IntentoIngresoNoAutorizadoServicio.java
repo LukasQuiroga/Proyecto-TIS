@@ -35,7 +35,7 @@ public class IntentoIngresoNoAutorizadoServicio {
             """, examen, estudiante, responsable, identificador, metodo,
             motivo == null ? "Ingreso no autorizado" : motivo.substring(0, Math.min(255, motivo.length())),
             fotoReferencia);
-        eventos.publishEvent(new AvisosHistorial.Cambio(examen));
+        eventos.publishEvent(new AvisosHistorial.Cambio(examen, true));
     }
 
     public record Intento(

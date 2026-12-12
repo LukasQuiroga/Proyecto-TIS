@@ -6,7 +6,7 @@ import {
 } from "../../services/validacionHabilitacionService";
 import ResultadoHabilitacion from "./ResultadoHabilitacion";
 
-function VerificarEstudiante({ examen, estudiante, metodo }) {
+function VerificarEstudiante({ examen, estudiante, metodo, onSiguiente }) {
   const [estado, setEstado] = useState("Verificando inscripción…");
   const [intento, setIntento] = useState(0);
   const id = Number(estudiante.idEstudiante);
@@ -59,6 +59,7 @@ function VerificarEstudiante({ examen, estudiante, metodo }) {
     <ResultadoHabilitacion
       idExamen={idExamen}
       idEstudiante={id}
+      onSiguiente={onSiguiente}
       metodoRegistro={metodo}
       nombreExamen={examen.nombreExamen}
       nombreEstudiante={estudiante.nombreEstudiante}
@@ -70,6 +71,7 @@ function VerificarEstudiante({ examen, estudiante, metodo }) {
 export default function AsistenciaIdentificada({
   estudiante,
   metodo,
+  onSiguiente,
   children,
 }) {
   const { usuario } = useAuth();
@@ -165,6 +167,7 @@ export default function AsistenciaIdentificada({
           key={id + ":" + estudiante.idEstudiante}
           examen={seleccionado}
           estudiante={estudiante}
+          onSiguiente={onSiguiente}
           metodo={metodo}
         />
       )}

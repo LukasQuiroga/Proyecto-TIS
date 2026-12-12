@@ -32,7 +32,6 @@ class ExpulsionControladorTest {
         return new RegistrarExpulsionSolicitud(
             12L,
             45L,
-            OffsetDateTime.parse("2026-11-19T09:35:00-04:00"),
             "Uso de material no autorizado",
             "Se notifico al encargado"
         );
@@ -46,7 +45,7 @@ class ExpulsionControladorTest {
         when(autenticacion.getDetails()).thenReturn(7L);
 
         Expulsion expulsion = new Expulsion();
-        expulsion.setFechaHoraExpulsion(solicitud.fechaHoraExpulsion());
+        expulsion.setFechaHoraExpulsion(OffsetDateTime.parse("2026-11-19T09:35:00-04:00"));
         expulsion.setMotivo(solicitud.motivo());
         expulsion.setObservaciones(solicitud.observaciones());
 
@@ -61,7 +60,7 @@ class ExpulsionControladorTest {
         assertEquals(12L, respuesta.idExamen());
         assertEquals(45L, respuesta.idEstudiante());
         assertEquals(
-            solicitud.fechaHoraExpulsion(),
+            expulsion.getFechaHoraExpulsion(),
             respuesta.fechaHoraExpulsion()
         );
         assertEquals(

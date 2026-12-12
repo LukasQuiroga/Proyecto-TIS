@@ -17,8 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import java.time.ZonedDateTime;
-import java.time.ZoneId;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -43,7 +42,6 @@ public class SituacionExcepcionalServicio {
 
     @Transactional
     public Long registrar(RegistrarSituacionExcepcionalSolicitud solicitud) {
-        var ahora = ZonedDateTime.now(ZoneId.of("America/La_Paz"));
         Usuario responsable = obtenerDocenteAutenticado();
 
         if (solicitud == null) {
@@ -93,7 +91,6 @@ public class SituacionExcepcionalServicio {
             );
         }
 
-
         Usuario estudiante = null;
 
         if (solicitud.idEstudiante() != null) {
@@ -138,8 +135,9 @@ public class SituacionExcepcionalServicio {
         situacion.setRegistradoPor(responsable);
         situacion.setTipoSituacion(tipo);
         situacion.setDescripcion(descripcion);
-        situacion.setFechaOcurrencia(ahora.toLocalDate());
-        situacion.setHoraOcurrencia(ahora.toLocalTime());
+        LocalDateTime registro = examenRepositorio.horaRegistroBolivia();
+        situacion.setFechaOcurrencia(registro.toLocalDate());
+        situacion.setHoraOcurrencia(registro.toLocalTime());
 
         SituacionExcepcional registrada = situacionRepositorio.save(situacion);
 
