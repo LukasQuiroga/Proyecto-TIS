@@ -6,7 +6,6 @@ import {
   formatearTipoEvaluacion,
   obtenerEstadoConfiguracion,
   obtenerEstadoExamen,
-  obtenerEstadoRecurso,
   obtenerNombreAsignatura,
 } from "./utilsExamen.js";
 
@@ -78,14 +77,6 @@ function DetalleExamen({ examen, onCerrar }) {
     Number.isInteger(examen.duracionMinutos) && examen.duracionMinutos > 0
       ? `${examen.duracionMinutos} minutos`
       : "—";
-
-  const habilitaciones = obtenerEstadoRecurso(
-    examen.habilitaciones ?? examen.estadoHabilitaciones,
-  );
-
-  const ambientes = obtenerEstadoRecurso(
-    examen.ambientes ?? examen.estadoAmbientes,
-  );
 
   return (
     <div className="detalle-examen-fondo">
@@ -161,11 +152,6 @@ function DetalleExamen({ examen, onCerrar }) {
             </div>
 
             <div className="detalle-examen-campo">
-              <span>Aula</span>
-              <strong>{examen.aula || "—"}</strong>
-            </div>
-
-            <div className="detalle-examen-campo">
               <span>Estado</span>
               <div>
                 <span className={`detalle-examen-badge ${estadoVisual.clase}`}>
@@ -185,25 +171,6 @@ function DetalleExamen({ examen, onCerrar }) {
               </div>
             </div>
 
-            <div className="detalle-examen-campo">
-              <span>Habilitaciones</span>
-              <div>
-                <span
-                  className={`detalle-examen-badge ${habilitaciones.clase}`}
-                >
-                  {habilitaciones.etiqueta}
-                </span>
-              </div>
-            </div>
-
-            <div className="detalle-examen-campo">
-              <span>Ambientes</span>
-              <div>
-                <span className={`detalle-examen-badge ${ambientes.clase}`}>
-                  {ambientes.etiqueta}
-                </span>
-              </div>
-            </div>
           </div>
         </section>
 

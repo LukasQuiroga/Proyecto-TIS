@@ -51,9 +51,7 @@ class SituacionExcepcionalControladorTest {
                       "idExamen": 8,
                       "idEstudiante": null,
                       "tipoSituacion": "Interrupcion del examen",
-                      "descripcion": "Corte de energia electrica",
-                      "fechaOcurrencia": "2026-11-19",
-                      "horaOcurrencia": "10:30:00"
+                      "descripcion": "Corte de energia electrica"
                     }
                     """))
                 .andExpect(status().isCreated())
