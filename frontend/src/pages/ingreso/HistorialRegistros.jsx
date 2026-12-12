@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FiAlertTriangle, FiCheckCircle, FiFilter } from 'react-icons/fi'
+import { FiAlertTriangle, FiCheckCircle, FiFilter, FiUserX, FiCalendar } from 'react-icons/fi'
 import { useAuth } from '../../context/useAuth'
 import api from '../../services/api'
 import { obtenerIngresoRegistrado } from '../../services/validacionHabilitacionService'
@@ -29,6 +29,8 @@ export default function HistorialRegistros() {
   const { datos, aviso, actualizar } = useHistorialEnVivo(filtros, pagina, token)
   const docente = usuario?.nombreRol === 'DOCENTE'
   const verIncidentes = docente || usuario?.nombreRol === 'ADMINISTRADOR'
+  const tipos = verIncidentes ? ['Todos', 'Asistencia', 'Incidente'] : ['Asistencia']
+  if (docente) tipos.push('Faltante', 'Licencia')
   const accesoIncidencias = docente && usuario?.permisos?.includes('CONTROL_INGRESO')
   const idIngreso = state?.idIngreso
   const examenEnlace = state?.idExamen
@@ -86,6 +88,18 @@ export default function HistorialRegistros() {
             </div>
           </article>
         )}
+        {docente && (
+          <>
+            <article className="hr-faltantes">
+              <FiUserX />
+              <div>Faltantes<strong>{datos?.faltantes ?? '—'}</strong></div>
+            </article>
+            <article className="hr-licencias">
+              <FiCalendar />
+              <div>Licencias<strong>{datos?.licencias ?? '—'}</strong></div>
+            </article>
+          </>
+        )}
       </section>
       <form
         className="hr-filtros"
@@ -97,7 +111,7 @@ export default function HistorialRegistros() {
         <fieldset>
           <legend>Tipo de registro</legend>
           <div className="hr-segmentos">
-            {(verIncidentes ? ['Todos', 'Asistencia', 'Incidente'] : ['Asistencia']).map((t) => (
+            {tipos.map((t) => (
               <button
                 type="button"
                 key={t}
@@ -174,11 +188,11 @@ export default function HistorialRegistros() {
                 const duplicadoResuelto = r.detalle === 'Ingreso duplicado' && r.estado === 'RESUELTA'
                 const resolver =
                   accesoIncidencias &&
-                  !asistencia &&
+                  r.tipo === 'Incidente' &&
                   r.estado === 'PENDIENTE' &&
                   r.detalle === 'Ingreso duplicado'
                 return (
-                  <tr key={r.tipo + r.id}>
+                  <tr key={[r.tipo, r.idExamen, r.id].join('-')}>
                     <td>{fechaHistorial(r.fecha)}</td>
                     <td>
                       {r.estudiante}
@@ -186,7 +200,7 @@ export default function HistorialRegistros() {
                     </td>
                     <td>{r.examen}</td>
                     <td>
-                      <span className={asistencia ? 'hr-asistencia' : 'hr-incidente'}>
+                      <span className={'hr-' + r.tipo.toLowerCase()}>
                         {r.tipo}
                       </span>
                     </td>

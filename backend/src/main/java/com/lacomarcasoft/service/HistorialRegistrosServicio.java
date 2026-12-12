@@ -15,7 +15,7 @@ public class HistorialRegistrosServicio {
     public record Registro(long id, String tipo, OffsetDateTime fecha, String estudiante,
                            String codigo, long idExamen, String examen, String detalle, String estado) {}
     public record Pagina(List<Registro> registros, long asistencias, long incidentes,
-                         long duplicados, long total, int pagina, int paginas) {}
+                         long duplicados, long faltantes, long licencias, long total, int pagina, int paginas) {}
 
     private final JdbcClient jdbc;
     public HistorialRegistrosServicio(JdbcClient jdbc) {
@@ -57,9 +57,33 @@ public class HistorialRegistrosServicio {
             SELECT i.id_intento, 'Incidente', i.fecha_hora, i.id_examen, i.id_estudiante,
                    i.motivo_rechazo, i.estado, i.identificador_intentado
             FROM academico.intento_ingreso_no_autorizado i WHERE :verIncidentes
+            UNION ALL
+            SELECT s.id_situacion, 'Licencia',
+                   (s.fecha_ocurrencia + s.hora_ocurrencia) AT TIME ZONE 'America/La_Paz',
+                   s.id_examen, s.id_estudiante, s.tipo_situacion, NULL, NULL
+            FROM academico.situacion_excepcional s
+            WHERE :esDocente
+            UNION ALL
+            SELECT me.id_estudiante, 'Faltante',
+                   (ex.fecha_examen + ex.hora_inicio) AT TIME ZONE 'America/La_Paz',
+                   ex.id_examen, me.id_estudiante, 'Sin asistencia registrada', NULL, NULL
+            FROM academico.examen ex
+            JOIN academico.materia_estudiante me ON me.id_materia = ex.id_materia
+            JOIN seguridad.usuario alumno ON alumno.id_usuario = me.id_estudiante
+            JOIN seguridad.rol rol ON rol.id_rol = alumno.id_rol
+            WHERE :esDocente AND alumno.activo AND UPPER(rol.nombre_rol) = 'ESTUDIANTE'
+              AND ex.fecha_examen + ex.hora_inicio <= CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz'
+              AND NOT EXISTS (
+                  SELECT 1 FROM academico.ingreso_examen ingreso
+                  WHERE ingreso.id_examen = ex.id_examen AND ingreso.id_estudiante = me.id_estudiante
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM academico.situacion_excepcional licencia
+                  WHERE licencia.id_examen = ex.id_examen AND licencia.id_estudiante = me.id_estudiante
+              )
         ), filtrados AS (
             SELECT v.*, e.nombre_examen,
-                   COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido)), ''), 'No identificado') AS estudiante,
+                   COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido)), ''), CASE WHEN v.tipo = 'Licencia' THEN 'Todo el examen' ELSE 'No identificado' END) AS estudiante,
                    COALESCE(u.codigo_sis, v.identificador, '') AS codigo
             FROM movimientos v JOIN academico.examen e USING (id_examen)
             JOIN academico.materia m USING (id_materia)
@@ -77,29 +101,32 @@ public class HistorialRegistrosServicio {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Pagina listar(Long docente, boolean verIncidentes, Long examen, String q,
                          String tipo, boolean duplicados, int pagina) {
-        if (!List.of("Todos","Asistencia","Incidente").contains(tipo) || pagina < 1 ||
+        if (!List.of("Todos","Asistencia","Incidente","Faltante","Licencia").contains(tipo) || pagina < 1 ||
                 q.length() > 160 || (examen != null && examen <= 0)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtros inválidos");
         }
         var parametros = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+                .addValue("esDocente", docente != null)
                 .addValue("docente", docente).addValue("examen", examen).addValue("q", q.trim())
                 .addValue("tipo", tipo).addValue("duplicados", duplicados).addValue("verIncidentes", verIncidentes);
         long[] totales = jdbc.sql(MOVIMIENTOS + """
             SELECT count(*) FILTER (WHERE tipo = 'Asistencia'),
                    count(*) FILTER (WHERE tipo = 'Incidente'),
                    count(*) FILTER (WHERE tipo = 'Incidente' AND detalle = 'Ingreso duplicado'),
+                   count(*) FILTER (WHERE tipo = 'Faltante'),
+                   count(*) FILTER (WHERE tipo = 'Licencia'),
                    count(*) FILTER (WHERE
             """ + TIPO + ") FROM filtrados").paramSource(parametros)
-                .query((r,n) -> new long[]{r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4)}).single();
-        int paginas = (int)Math.max(1,(totales[3]+9)/10);
+                .query((r,n) -> new long[]{r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6)}).single();
+        int paginas = (int)Math.max(1,(totales[5]+9)/10);
         int actual = Math.min(pagina,paginas);
         var filas = jdbc.sql(MOVIMIENTOS + "SELECT * FROM filtrados WHERE " + TIPO +
-                " ORDER BY fecha DESC, tipo, id DESC LIMIT 10 OFFSET :offset")
+                " ORDER BY fecha DESC, tipo, id DESC, id_examen DESC LIMIT 10 OFFSET :offset")
                 .paramSource(parametros.addValue("offset", (actual-1L)*10))
                 .query((r,n) -> new Registro(r.getLong("id"), r.getString("tipo"),
                         r.getObject("fecha",OffsetDateTime.class),r.getString("estudiante"),
                         r.getString("codigo"),r.getLong("id_examen"),r.getString("nombre_examen"),
                         r.getString("detalle"),r.getString("estado"))).list();
-        return new Pagina(filas,totales[0],totales[1],totales[2],totales[3],actual,paginas);
+        return new Pagina(filas,totales[0],totales[1],totales[2],totales[3],totales[4],totales[5],actual,paginas);
     }
 }
