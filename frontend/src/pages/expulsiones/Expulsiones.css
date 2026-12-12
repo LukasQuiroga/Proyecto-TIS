@@ -66,6 +66,16 @@
   font-weight: 400;
 }
 
+.expulsiones-formulario textarea {
+  min-width: 0;
+  max-width: 100%;
+  height: 110px;
+  min-height: 110px;
+  max-height: 110px;
+  resize: none;
+  overflow-y: auto;
+}
+
 .expulsiones-pagina input:focus-visible,
 .expulsiones-pagina textarea:focus-visible,
 .expulsiones-pagina button:focus-visible {
