@@ -51,9 +51,7 @@ class SituacionExcepcionalControladorTest {
                       "idExamen": 8,
                       "idEstudiante": null,
                       "tipoSituacion": "Interrupcion del examen",
-                      "descripcion": "Corte de energia electrica",
-                      "fechaOcurrencia": "2026-11-19",
-                      "horaOcurrencia": "10:30:00"
+                      "descripcion": "Corte de energia electrica"
                     }
                     """))
                 .andExpect(status().isCreated())
@@ -83,9 +81,7 @@ class SituacionExcepcionalControladorTest {
                       "idExamen": 8,
                       "idEstudiante": null,
                       "tipoSituacion": "Interrupcion del examen",
-                      "descripcion": "   ",
-                      "fechaOcurrencia": "2026-11-19",
-                      "horaOcurrencia": "10:30:00"
+                      "descripcion": "   "
                     }
                     """))
                 .andExpect(status().isBadRequest())
@@ -95,7 +91,7 @@ class SituacionExcepcionalControladorTest {
     }
 
     @Test
-    void fechaMalformadaDevuelve400SinExponerErrorTecnico() throws Exception {
+    void ignoraFechaYHoraEnviadasPorClientesAnteriores() throws Exception {
         mvc.perform(post("/api/situaciones-excepcionales")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -108,9 +104,27 @@ class SituacionExcepcionalControladorTest {
                       "horaOcurrencia": "10:30:00"
                     }
                     """))
+                .andExpect(status().isCreated());
+
+        verify(servicio).registrar(new RegistrarSituacionExcepcionalSolicitud(
+                8L, null, "Interrupcion del examen", "Corte de energia electrica"));
+    }
+
+    @Test
+void idMalformadoDevuelve400SinExponerErrorTecnico() throws Exception {
+        mvc.perform(post("/api/situaciones-excepcionales")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "idExamen": "invalido",
+                      "idEstudiante": null,
+                      "tipoSituacion": "Interrupcion del examen",
+                      "descripcion": "Corte de energia electrica"
+                    }
+                    """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value(
-                        "Los datos enviados no son validos. Revise la fecha y el formato de los campos."
+                        "Los datos enviados no son validos. Revise el formato de los campos."
                 ));
 
         verifyNoInteractions(servicio);

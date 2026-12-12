@@ -47,6 +47,8 @@ class SituacionExcepcionalServicioTest {
         when(examenRepositorio.perteneceADocente(8L, 5L))
                 .thenReturn(true);
 
+        when(examenRepositorio.horaRegistroBolivia()).thenReturn(
+                LocalDate.of(2026, 11, 19).atTime(23, 59, 42));
         servicio = new SituacionExcepcionalServicio(
                 situacionRepositorio,
                 examenRepositorio,
@@ -96,19 +98,21 @@ class SituacionExcepcionalServicioTest {
                 idExamen,
                 idEstudiante,
                 "Interrupcion del examen",
-                "Se produjo un corte de energia electrica",
-                LocalDate.of(2026, 11, 19),
-                LocalTime.of(10, 30)
+                "Se produjo un corte de energia electrica"
         );
     }
 
     @Test
-    void registraSituacionValida() {
+    void registraSituacionDespuesDelExamenConHoraDelServidor() {
         Usuario administrador = crearUsuario("DOCENTE");
         autenticar(5L, administrador, "DOCENTE");
 
-        Examen examen = mock(Examen.class);
-        when(examen.getIdExamen()).thenReturn(8L);
+        Examen examen = new Examen();
+        examen.setIdExamen(8L);
+        examen.setFechaExamen(LocalDate.of(2026, 11, 18));
+        examen.setHoraInicio(LocalTime.of(9, 0));
+        examen.setHoraFin(LocalTime.of(10, 0));
+        examen.setEstado("INACTIVO");
 
         when(examenRepositorio.findById(8L))
                 .thenReturn(Optional.of(examen));
@@ -134,6 +138,8 @@ class SituacionExcepcionalServicioTest {
 
         SituacionExcepcional guardada = captor.getValue();
 
+        assertEquals(LocalDate.of(2026, 11, 19), guardada.getFechaOcurrencia());
+        assertEquals(LocalTime.of(23, 59, 42), guardada.getHoraOcurrencia());
         assertSame(examen, guardada.getExamen());
         assertNull(guardada.getEstudiante());
         assertSame(administrador, guardada.getRegistradoPor());
@@ -187,9 +193,7 @@ class SituacionExcepcionalServicioTest {
                 8L,
                 null,
                 "Interrupcion",
-                "   ",
-                LocalDate.of(2026, 11, 19),
-                LocalTime.of(10, 30)
+                "   "
         );
 
         ResponseStatusException error = assertThrows(
@@ -198,42 +202,6 @@ class SituacionExcepcionalServicioTest {
         );
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-
-        verifyNoInteractions(situacionRepositorio);
-    }
-
-    @Test
-    void rechazaFechasFueraDelRangoPermitido() {
-        Usuario administrador = crearUsuario("DOCENTE");
-        autenticar(5L, administrador, "DOCENTE");
-
-        Examen examen = mock(Examen.class);
-        when(examen.getIdExamen()).thenReturn(8L);
-
-        when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(examen));
-
-        for (LocalDate fechaInvalida : List.of(
-                LocalDate.of(1800, 1, 1),
-                LocalDate.of(2101, 1, 1)
-        )) {
-            var solicitud = new RegistrarSituacionExcepcionalSolicitud(
-                    8L,
-                    null,
-                    "Interrupcion del examen",
-                    "Corte de energia electrica",
-                    fechaInvalida,
-                    LocalTime.of(10, 30)
-            );
-
-            ResponseStatusException error = assertThrows(
-                    ResponseStatusException.class,
-                    () -> servicio.registrar(solicitud)
-            );
-
-            assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-            assertTrue(error.getReason().contains("entre 1900 y 2100"));
-        }
 
         verifyNoInteractions(situacionRepositorio);
     }
@@ -374,69 +342,7 @@ class SituacionExcepcionalServicioTest {
                 8L,
                 null,
                 "   ",
-                "Se produjo un corte de energia electrica",
-                LocalDate.of(2026, 11, 19),
-                LocalTime.of(10, 30)
-        );
-
-        ResponseStatusException error = assertThrows(
-                ResponseStatusException.class,
-                () -> servicio.registrar(solicitud)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-
-        verifyNoInteractions(situacionRepositorio);
-    }
-
-    @Test
-    void rechazaFechaOcurrenciaVacia() {
-        Usuario administrador = crearUsuario("DOCENTE");
-        autenticar(5L, administrador, "DOCENTE");
-
-        Examen examen = mock(Examen.class);
-        when(examen.getIdExamen()).thenReturn(8L);
-
-        when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(examen));
-
-        var solicitud = new RegistrarSituacionExcepcionalSolicitud(
-                8L,
-                null,
-                "Interrupcion del examen",
-                "Se produjo un corte de energia electrica",
-                null,
-                LocalTime.of(10, 30)
-        );
-
-        ResponseStatusException error = assertThrows(
-                ResponseStatusException.class,
-                () -> servicio.registrar(solicitud)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-
-        verifyNoInteractions(situacionRepositorio);
-    }
-
-    @Test
-    void rechazaHoraOcurrenciaVacia() {
-        Usuario administrador = crearUsuario("DOCENTE");
-        autenticar(5L, administrador, "DOCENTE");
-
-        Examen examen = mock(Examen.class);
-        when(examen.getIdExamen()).thenReturn(8L);
-
-        when(examenRepositorio.findById(8L))
-                .thenReturn(Optional.of(examen));
-
-        var solicitud = new RegistrarSituacionExcepcionalSolicitud(
-                8L,
-                null,
-                "Interrupcion del examen",
-                "Se produjo un corte de energia electrica",
-                LocalDate.of(2026, 11, 19),
-                null
+                "Se produjo un corte de energia electrica"
         );
 
         ResponseStatusException error = assertThrows(

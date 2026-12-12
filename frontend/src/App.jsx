@@ -1,3 +1,4 @@
+import AvisoIncidente from "./components/Modal/AvisoIncidente.jsx";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AuthProvider } from "./context/AuthContext.jsx";
@@ -234,6 +235,7 @@ function App() {
     <AuthProvider>
       <BrowserRouter>
         <PermisosActualizadosModal />
+        <AvisoIncidente />
         <Routes>
           {/* RUTAS PUBLICAS */}
 

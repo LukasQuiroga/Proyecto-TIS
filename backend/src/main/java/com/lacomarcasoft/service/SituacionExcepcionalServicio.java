@@ -17,7 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -91,24 +91,6 @@ public class SituacionExcepcionalServicio {
             );
         }
 
-        if (solicitud.fechaOcurrencia() == null
-                || solicitud.horaOcurrencia() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Debe indicar la fecha y hora de la situacion"
-            );
-        }
-
-        LocalDate fecha = solicitud.fechaOcurrencia();
-
-        if (fecha.isBefore(LocalDate.of(1900, 1, 1))
-                || fecha.isAfter(LocalDate.of(2100, 12, 31))) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "La fecha ingresada no es valida. Introduzca una fecha entre 1900 y 2100."
-            );
-        }
-
         Usuario estudiante = null;
 
         if (solicitud.idEstudiante() != null) {
@@ -153,8 +135,9 @@ public class SituacionExcepcionalServicio {
         situacion.setRegistradoPor(responsable);
         situacion.setTipoSituacion(tipo);
         situacion.setDescripcion(descripcion);
-        situacion.setFechaOcurrencia(solicitud.fechaOcurrencia());
-        situacion.setHoraOcurrencia(solicitud.horaOcurrencia());
+        LocalDateTime registro = examenRepositorio.horaRegistroBolivia();
+        situacion.setFechaOcurrencia(registro.toLocalDate());
+        situacion.setHoraOcurrencia(registro.toLocalTime());
 
         SituacionExcepcional registrada = situacionRepositorio.save(situacion);
 

@@ -32,6 +32,7 @@ function formatearFechaHora(valor) {
   }
 
   return fecha.toLocaleString("es-BO", {
+    timeZone: "America/La_Paz",
     dateStyle: "short",
     timeStyle: "short",
   });
@@ -55,8 +56,6 @@ function Expulsiones() {
   const [errorHistorial, setErrorHistorial] = useState("");
 
   const [estudianteSeleccionado, setEstudianteSeleccionado] = useState(null);
-  const [fechaExpulsion, setFechaExpulsion] = useState("");
-  const [horaExpulsion, setHoraExpulsion] = useState("");
   const [motivo, setMotivo] = useState("");
   const [observaciones, setObservaciones] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -240,8 +239,6 @@ function Expulsiones() {
     }
 
     setEstudianteSeleccionado(estudiante);
-    setFechaExpulsion(examenSeleccionado?.fechaExamen ?? "");
-    setHoraExpulsion("");
     setMotivo("");
     setObservaciones("");
     setErrorRegistro("");
@@ -267,40 +264,8 @@ function Expulsiones() {
       return;
     }
 
-    if (!fechaExpulsion || !horaExpulsion || !motivo.trim()) {
-      setErrorRegistro("Completa la fecha, hora y motivo de la expulsión.");
-      return;
-    }
-
-    const fechaExamen = examenSeleccionado?.fechaExamen;
-    const horaInicio = examenSeleccionado?.horaInicio?.slice(0, 5);
-    const horaFin = examenSeleccionado?.horaFin?.slice(0, 5);
-
-    if (!fechaExamen || !horaInicio || !horaFin || horaInicio >= horaFin) {
-      setErrorRegistro(
-        "El examen no tiene una fecha y un horario válidos configurados."
-      );
-      return;
-    }
-
-    if (
-      fechaExpulsion !== fechaExamen ||
-      horaExpulsion < horaInicio ||
-      horaExpulsion > horaFin
-    ) {
-      setErrorRegistro(
-        `La expulsión debe registrarse el ${fechaExamen}, ` +
-        `entre las ${horaInicio} y las ${horaFin}.`
-      );
-      return;
-    }
-
-    const fechaHora = new Date(
-      `${fechaExpulsion}T${horaExpulsion}:00-04:00`
-    );
-
-    if (Number.isNaN(fechaHora.getTime())) {
-      setErrorRegistro("La fecha y hora de expulsión no son válidas.");
+    if (!motivo.trim()) {
+      setErrorRegistro("Indica el motivo de la expulsión.");
       return;
     }
 
@@ -319,7 +284,6 @@ function Expulsiones() {
       await registrarExpulsion({
         idExamen: Number(idExamen),
         idEstudiante: Number(estudianteSeleccionado.idEstudiante),
-        fechaHoraExpulsion: fechaHora.toISOString(),
         motivo: motivo.trim(),
         observaciones: observaciones.trim() || null,
       });
@@ -655,36 +619,6 @@ function Expulsiones() {
                     className="expulsiones-formulario"
                     onSubmit={guardarExpulsion}
                   >
-                    <div className="expulsiones-filtros">
-                      <label>
-                        Fecha de expulsión
-                        <input
-                          type="date"
-                          value={fechaExpulsion}
-                          min={examenSeleccionado?.fechaExamen}
-                          max={examenSeleccionado?.fechaExamen}
-                          onChange={(evento) =>
-                            setFechaExpulsion(evento.target.value)
-                          }
-                          required
-                        />
-                      </label>
-
-                      <label>
-                        Hora de expulsión
-                        <input
-                          type="time"
-                          value={horaExpulsion}
-                          min={examenSeleccionado?.horaInicio?.slice(0, 5)}
-                          max={examenSeleccionado?.horaFin?.slice(0, 5)}
-                          onChange={(evento) =>
-                            setHoraExpulsion(evento.target.value)
-                          }
-                          required
-                        />
-                      </label>
-                    </div>
-
                     <label>
                       Motivo de expulsión
                       <input

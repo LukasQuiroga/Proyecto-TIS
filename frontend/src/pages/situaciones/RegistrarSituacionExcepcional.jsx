@@ -12,115 +12,15 @@ import {
 
 import "./RegistrarSituacionExcepcional.css";
 
-const obtenerDatosIniciales = () => {
-  const ahora = new Date();
-
-  const formato = new Intl.DateTimeFormat("es-BO", {
-    timeZone: "America/La_Paz",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-
-  const partes = Object.fromEntries(
-    formato.formatToParts(ahora).map(({ type, value }) => [type, value]),
-  );
-
-  return {
-    idExamen: "",
-    idEstudiante: "",
-    tipoSituacion: "",
-    descripcion: "",
-    fechaOcurrencia: `${partes.year}-${partes.month}-${partes.day}`,
-    horaOcurrencia: `${partes.hour}:${partes.minute}`,
-  };
-};
+const obtenerDatosIniciales = () => ({
+  idExamen: "",
+  idEstudiante: "",
+  tipoSituacion: "",
+  descripcion: "",
+});
 
 const TAMANO_MAXIMO = 5 * 1024 * 1024;
-const FECHA_MINIMA = "1900-01-01";
-const FECHA_MAXIMA = "2100-12-31";
-
 const TIPOS_ARCHIVO = ["application/pdf", "image/jpeg", "image/png"];
-
-const obtenerOcurrenciaSegunExamen = (examen) => {
-  const ahora = obtenerDatosIniciales();
-
-  const ocurrenciaActual = {
-    fechaOcurrencia: ahora.fechaOcurrencia,
-    horaOcurrencia: ahora.horaOcurrencia,
-  };
-
-  if (!examen?.fechaExamen || !examen?.horaInicio || !examen?.horaFin) {
-    return ocurrenciaActual;
-  }
-
-  const fecha = examen.fechaExamen;
-  const horaInicio = examen.horaInicio.slice(0, 5);
-  const horaFin = examen.horaFin.slice(0, 5);
-
-  const inicio = `${fecha}T${horaInicio}`;
-  const fin = `${fecha}T${horaFin}`;
-  const actual = `${ahora.fechaOcurrencia}T${ahora.horaOcurrencia}`;
-
-  if (fin <= inicio) {
-    return ocurrenciaActual;
-  }
-
-  if (actual < inicio) {
-    return {
-      fechaOcurrencia: fecha,
-      horaOcurrencia: horaInicio,
-    };
-  }
-
-  if (actual > fin) {
-    return {
-      fechaOcurrencia: fecha,
-      horaOcurrencia: horaFin,
-    };
-  }
-
-  return ocurrenciaActual;
-};
-
-const obtenerAdvertenciaHorario = (examen, fecha, hora) => {
-  if (!examen || !fecha || !hora) {
-    return "";
-  }
-
-  const { fechaExamen, horaInicio, horaFin } = examen;
-
-  if (!fechaExamen || !horaInicio || !horaFin) {
-    return "El examen seleccionado no tiene un horario completo configurado.";
-  }
-
-  const inicio = `${fechaExamen}T${horaInicio.slice(0, 5)}`;
-  const fin = `${fechaExamen}T${horaFin.slice(0, 5)}`;
-  const ocurrencia = `${fecha}T${hora}`;
-
-  if (fin <= inicio) {
-    return "El examen seleccionado tiene un horario inválido.";
-  }
-
-  if (ocurrencia < inicio) {
-    return (
-      "La fecha y hora de ocurrencia son anteriores al inicio del examen. " +
-      "Puede continuar con el registro."
-    );
-  }
-
-  if (ocurrencia > fin) {
-    return (
-      "El examen ya ha finalizado según la fecha y hora de ocurrencia indicadas. " +
-      "Puede continuar con el registro."
-    );
-  }
-
-  return "";
-};
 
 function RegistrarSituacionExcepcional() {
   const navigate = useNavigate();
@@ -240,31 +140,11 @@ function RegistrarSituacionExcepcional() {
     (examen) => String(examen.idExamen) === String(datos.idExamen),
   );
 
-  const advertenciaHorario = obtenerAdvertenciaHorario(
-    examenSeleccionado,
-    datos.fechaOcurrencia,
-    datos.horaOcurrencia,
-  );
-
   const actualizarCampo = (campo, valor) => {
-    const ocurrencia =
-      campo === "idExamen"
-        ? obtenerOcurrenciaSegunExamen(
-            examenes.find(
-              (examen) => String(examen.idExamen) === String(valor),
-            ),
-          )
-        : {};
-
     setDatos((anterior) => ({
       ...anterior,
       [campo]: valor,
-      ...(campo === "idExamen"
-        ? {
-            idEstudiante: "",
-            ...ocurrencia,
-          }
-        : {}),
+      ...(campo === "idExamen" ? { idEstudiante: "" } : {}),
     }));
 
     if (campo === "idExamen") {
@@ -276,13 +156,7 @@ function RegistrarSituacionExcepcional() {
     setErrores((anterior) => ({
       ...anterior,
       [campo]: "",
-      ...(campo === "idExamen"
-        ? {
-            idEstudiante: "",
-            fechaOcurrencia: "",
-            horaOcurrencia: "",
-          }
-        : {}),
+      ...(campo === "idExamen" ? { idEstudiante: "" } : {}),
     }));
 
     setErrorGeneral("");
@@ -342,31 +216,6 @@ function RegistrarSituacionExcepcional() {
       nuevos.descripcion = "Ingrese una descripción de lo ocurrido.";
     }
 
-    if (!datos.fechaOcurrencia) {
-      nuevos.fechaOcurrencia = "Seleccione una fecha de ocurrencia válida.";
-    } else {
-      const fecha = datos.fechaOcurrencia;
-      const formatoValido = /^\d{4}-\d{2}-\d{2}$/.test(fecha);
-      const fechaConvertida = formatoValido
-        ? new Date(`${fecha}T00:00:00Z`)
-        : null;
-
-      if (
-        !formatoValido ||
-        fecha < FECHA_MINIMA ||
-        fecha > FECHA_MAXIMA ||
-        Number.isNaN(fechaConvertida.getTime()) ||
-        fechaConvertida.toISOString().slice(0, 10) !== fecha
-      ) {
-        nuevos.fechaOcurrencia =
-          "La fecha ingresada no es válida. Introduzca una fecha entre 1900 y 2100.";
-      }
-    }
-
-    if (!datos.horaOcurrencia) {
-      nuevos.horaOcurrencia = "Seleccione la hora de ocurrencia.";
-    }
-
     const errorArchivo = validarArchivo();
 
     if (errorArchivo) {
@@ -414,8 +263,6 @@ function RegistrarSituacionExcepcional() {
           idEstudiante: datos.idEstudiante ? Number(datos.idEstudiante) : null,
           tipoSituacion: datos.tipoSituacion.trim(),
           descripcion: datos.descripcion.trim(),
-          fechaOcurrencia: datos.fechaOcurrencia,
-          horaOcurrencia: datos.horaOcurrencia,
         });
 
         identificador = Number(respuesta.data?.idSituacion);
@@ -603,63 +450,6 @@ function RegistrarSituacionExcepcional() {
                     </span>
                   )}
                 </div>
-
-                <div className="situacion-campo">
-                  <label htmlFor="situacion-fecha">
-                    Fecha de ocurrencia{" "}
-                    <span className="situacion-requerido">*</span>
-                  </label>
-
-                  <input
-                    id="situacion-fecha"
-                    type="date"
-                    min={FECHA_MINIMA}
-                    max={FECHA_MAXIMA}
-                    value={datos.fechaOcurrencia}
-                    onChange={(e) =>
-                      actualizarCampo("fechaOcurrencia", e.target.value)
-                    }
-                    aria-invalid={Boolean(errores.fechaOcurrencia)}
-                  />
-
-                  {errores.fechaOcurrencia && (
-                    <span className="situacion-error">
-                      {errores.fechaOcurrencia}
-                    </span>
-                  )}
-                </div>
-
-                <div className="situacion-campo">
-                  <label htmlFor="situacion-hora">
-                    Hora de ocurrencia{" "}
-                    <span className="situacion-requerido">*</span>
-                  </label>
-
-                  <input
-                    id="situacion-hora"
-                    type="time"
-                    value={datos.horaOcurrencia}
-                    onChange={(e) =>
-                      actualizarCampo("horaOcurrencia", e.target.value)
-                    }
-                    aria-invalid={Boolean(errores.horaOcurrencia)}
-                  />
-
-                  {errores.horaOcurrencia && (
-                    <span className="situacion-error">
-                      {errores.horaOcurrencia}
-                    </span>
-                  )}
-                </div>
-
-                {advertenciaHorario && (
-                  <div
-                    className="situacion-aviso situacion-ancho"
-                    role="status"
-                  >
-                    {advertenciaHorario}
-                  </div>
-                )}
 
                 <div className="situacion-campo situacion-ancho">
                   <label htmlFor="situacion-buscar-estudiante">
