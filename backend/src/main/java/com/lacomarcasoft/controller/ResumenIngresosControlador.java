@@ -122,7 +122,7 @@ public class ResumenIngresosControlador {
                                    COALESCE(u.apellido, ''))) AS estudiante,
                        e.nombre_examen, COALESCE(e.aula, '') AS ambiente,
                        e.fecha_examen
-                FROM academico.examen e
+                FROM academico.examen_visible e
                 JOIN academico.materia_estudiante me ON me.id_materia = e.id_materia
                 JOIN seguridad.usuario u ON u.id_usuario = me.id_estudiante
                 JOIN seguridad.rol r ON r.id_rol = u.id_rol
@@ -161,7 +161,7 @@ public class ResumenIngresosControlador {
                        e.nombre_examen, COALESCE(e.aula, '') AS ambiente,
                        i.fecha_hora, i.motivo_rechazo
                 FROM academico.intento_ingreso_no_autorizado i
-                JOIN academico.examen e ON e.id_examen = i.id_examen
+                JOIN academico.examen_visible e ON e.id_examen = i.id_examen
                 LEFT JOIN seguridad.usuario u ON u.id_usuario = i.id_estudiante
                 WHERE 1=1
                 """);
@@ -226,12 +226,12 @@ public class ResumenIngresosControlador {
     private void validarExistenciaExamen(Long idExamen, Long idDocente) {
         Boolean existe = idDocente == null
                 ? jdbc.queryForObject("""
-                    SELECT EXISTS (SELECT 1 FROM academico.examen WHERE id_examen = ?)
+                    SELECT EXISTS (SELECT 1 FROM academico.examen_visible WHERE id_examen = ?)
                     """, Boolean.class, idExamen)
                 : jdbc.queryForObject("""
                     SELECT EXISTS (
                         SELECT 1
-                        FROM academico.examen e
+                        FROM academico.examen_visible e
                         JOIN academico.materia m ON m.id_materia = e.id_materia
                         WHERE e.id_examen = ? AND m.id_docente = ?
                     )
@@ -245,7 +245,7 @@ public class ResumenIngresosControlador {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(*)
                 FROM academico.ingreso_examen ie
-                JOIN academico.examen e ON e.id_examen = ie.id_examen
+                JOIN academico.examen_visible e ON e.id_examen = ie.id_examen
                 JOIN seguridad.usuario u ON u.id_usuario = ie.id_estudiante
                 WHERE 1=1
                 """);
@@ -260,7 +260,7 @@ public class ResumenIngresosControlador {
     private long contarPendientes(Filtros filtros) {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(DISTINCT (e.id_examen, me.id_estudiante))
-                FROM academico.examen e
+                FROM academico.examen_visible e
                 JOIN academico.materia_estudiante me ON me.id_materia = e.id_materia
                 JOIN seguridad.usuario u ON u.id_usuario = me.id_estudiante
                 JOIN seguridad.rol r ON r.id_rol = u.id_rol
@@ -288,7 +288,7 @@ public class ResumenIngresosControlador {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(*)
                 FROM academico.intento_ingreso_no_autorizado i
-                JOIN academico.examen e ON e.id_examen = i.id_examen
+                JOIN academico.examen_visible e ON e.id_examen = i.id_examen
                 LEFT JOIN seguridad.usuario u ON u.id_usuario = i.id_estudiante
                 WHERE 1=1
                 """);

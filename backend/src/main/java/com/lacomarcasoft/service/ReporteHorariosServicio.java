@@ -32,11 +32,15 @@ public class ReporteHorariosServicio {
 
     private final JdbcTemplate jdbc;
     private final ReporteSnapshotServicio snapshotServicio;
+    private final ReporteAccesoServicio reporteAccesoServicio;
+
     public ReporteHorariosServicio(
             JdbcTemplate jdbc,
-            ReporteSnapshotServicio snapshotServicio) {
+            ReporteSnapshotServicio snapshotServicio,
+            ReporteAccesoServicio reporteAccesoServicio) {
         this.jdbc = jdbc;
         this.snapshotServicio = snapshotServicio;
+        this.reporteAccesoServicio = reporteAccesoServicio;
     }
 
     private static final ZoneId ZONA_BOLIVIA =
@@ -157,6 +161,7 @@ public class ReporteHorariosServicio {
         }
 
         GeneracionReporte generacion = consultarGeneracion(idReporte);
+        reporteAccesoServicio.validarAccesoExamen(generacion.idExamen());
 
         var snapshot = snapshotServicio.recuperar(
                 idReporte,
@@ -189,6 +194,7 @@ public class ReporteHorariosServicio {
     
     @Transactional(readOnly = true)
     public List<ReporteHorariosHistorialRespuesta> historial(String busqueda) {
+        Long idDocente = reporteAccesoServicio.obtenerIdDocenteSiCorresponde();
 
         String filtro = busqueda == null || busqueda.isBlank()
                 ? null
@@ -215,7 +221,7 @@ public class ReporteHorariosServicio {
                 FROM seguridad.log_actividad l
                 LEFT JOIN seguridad.usuario u
                     ON u.id_usuario = l.id_usuario
-                LEFT JOIN academico.examen e
+                JOIN academico.examen_visible e
                     ON e.id_examen =
                         substring(l.descripcion FROM 'idExamen=([0-9]+)')::BIGINT
                 LEFT JOIN academico.materia m
@@ -223,6 +229,7 @@ public class ReporteHorariosServicio {
                 LEFT JOIN academico.asignatura a
                     ON a.id_asignatura = m.id_asignatura
                 WHERE l.tipo_accion = ?
+                AND (CAST(? AS BIGINT) IS NULL OR m.id_docente = ?)
                 AND (
                     CAST(? AS VARCHAR) IS NULL
                     OR LOWER(COALESCE(e.nombre_examen, '')) LIKE ?
@@ -247,11 +254,13 @@ public class ReporteHorariosServicio {
                         rs.getInt("total_ingresos")
                 ),
                 TIPO_ACCION,
+                idDocente,
+                idDocente,
                 filtro,
                 filtro,
                 filtro,
                 filtro
-        );
+            );
     }
 
 
@@ -314,6 +323,7 @@ public class ReporteHorariosServicio {
 
     private ReporteAsistenciaExamenRespuesta buscarExamen(
             Long idExamen) {
+        reporteAccesoServicio.validarAccesoExamen(idExamen);
 
         List<ReporteAsistenciaExamenRespuesta> examenes =
                 jdbc.query("""
@@ -324,7 +334,7 @@ public class ReporteHorariosServicio {
                             a.nombre_asignatura,
                             e.fecha_examen,
                             e.hora_inicio
-                        FROM academico.examen e
+                        FROM academico.examen_visible e
                         JOIN academico.materia m
                             ON m.id_materia = e.id_materia
                         JOIN academico.asignatura a

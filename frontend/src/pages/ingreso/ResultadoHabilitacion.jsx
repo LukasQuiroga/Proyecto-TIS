@@ -30,6 +30,7 @@ function ResultadoHabilitacion({
   codigoEstudiante,
   metodoRegistro,
   codigoQr,
+  onSiguiente,
 }) {
   const navigate = useNavigate();
 
@@ -293,7 +294,7 @@ function ResultadoHabilitacion({
         }
 
         if (datos.ingresoRegistrado === true) {
-          setModalDuplicadoAbierto(true);
+          setModalDuplicadoAbierto(metodoRegistro !== "QR");
           setErrorRegistroIntento("");
         }
 
@@ -356,6 +357,7 @@ function ResultadoHabilitacion({
     idExamen,
     idEstudiante,
     claveIngreso,
+    metodoRegistro,
   ]);
 
   // Registrar asistencia
@@ -438,7 +440,7 @@ function ResultadoHabilitacion({
       });
 
       if (duplicado) {
-        setModalDuplicadoAbierto(true);
+        setModalDuplicadoAbierto(metodoRegistro !== "QR");
         setErrorRegistroIntento("");
 
         try {
@@ -793,7 +795,7 @@ function ResultadoHabilitacion({
               >
                 {guardandoIngreso
                   ? "Registrando..."
-                  : "Registrar ingreso / asistencia"}
+                  : "Tomar asistencia"}
               </button>
 
               <p className="validacion-ayuda">
@@ -835,12 +837,25 @@ function ResultadoHabilitacion({
             </div>
             <span className="ingreso-existente-etiqueta ingreso-registro-confirmado-etiqueta">REGISTRADO</span>
           </div>
-          <button type="button" className="validacion-boton ingreso-existente-boton" onClick={() => navigate("/ingreso/ingresos-registrados", { state: { idIngreso: idIngresoExistente } })}>
+          <button type="button" className="validacion-boton ingreso-existente-boton" onClick={() => navigate("/ingreso/historial", { state: { idIngreso: idIngresoExistente, idExamen } })}>
             <FiFileText aria-hidden="true" />
             Ver asistencia registrada
             <span aria-hidden="true">→</span>
           </button>
         </section>
+      )}
+
+      {onSiguiente && (ingresoActual?.registrado || ingresoActual?.pendienteSync || resultado?.puedeContinuar === false) && (
+        <div className="identificacion-acciones">
+          <button
+            type="button"
+            className="validacion-boton"
+            disabled={guardandoIngreso || guardandoIncidencia}
+            onClick={onSiguiente}
+          >
+            Registrar nuevo estudiante
+          </button>
+        </div>
       )}
 
       {/* Modal de ingreso existente */}
@@ -976,11 +991,12 @@ function ResultadoHabilitacion({
                   className="duplicado-modal-boton-principal"
                   onClick={() =>
                     navigate(
-                      "/ingreso/ingresos-registrados",
+                      "/ingreso/historial",
                       {
                         state: {
                           idIngreso:
                             idIngresoExistente,
+                          idExamen,
                         },
                       }
                     )

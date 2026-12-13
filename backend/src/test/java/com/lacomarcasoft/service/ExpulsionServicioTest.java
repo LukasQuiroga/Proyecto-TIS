@@ -47,6 +47,7 @@ class ExpulsionServicioTest {
             inscripciones
         );
 
+        when(examenes.horaRegistroBolivia()).thenReturn(LocalDate.of(2026, 11, 19).atTime(9, 35));
         examenConHorario = new Examen();
 
         examenConHorario.setFechaExamen(
@@ -70,7 +71,6 @@ class ExpulsionServicioTest {
         return new RegistrarExpulsionSolicitud(
             12L,
             45L,
-            OffsetDateTime.parse("2026-11-19T09:35:00-04:00"),
             "Uso de material no autorizado",
             "Se notifico al encargado"
         );
@@ -116,7 +116,7 @@ class ExpulsionServicioTest {
         assertSame(responsable, guardada.getResponsable());
 
         assertEquals(
-            solicitudValida().fechaHoraExpulsion(),
+            OffsetDateTime.parse("2026-11-19T09:35:00-04:00"),
             guardada.getFechaHoraExpulsion()
         );
 
@@ -152,7 +152,6 @@ class ExpulsionServicioTest {
             new RegistrarExpulsionSolicitud(
                 12L,
                 45L,
-                OffsetDateTime.parse("2026-11-19T09:35:00-04:00"),
                 "   ",
                 null
             );
@@ -267,12 +266,12 @@ class ExpulsionServicioTest {
 
     private void verificarExpulsionFueraDeHorario(String fechaHora) {
         prepararDatosValidos();
+        when(examenes.horaRegistroBolivia()).thenReturn(OffsetDateTime.parse(fechaHora).toLocalDateTime());
 
         RegistrarExpulsionSolicitud solicitud =
             new RegistrarExpulsionSolicitud(
                 12L,
                 45L,
-                OffsetDateTime.parse(fechaHora),
                 "Uso de material no autorizado",
                 null
             );
@@ -320,12 +319,12 @@ class ExpulsionServicioTest {
 @Test
 void permiteExpulsionEnHoraDeInicio() {
     prepararDatosValidos();
+        when(examenes.horaRegistroBolivia()).thenReturn(LocalDate.of(2026, 11, 19).atTime(9, 0));
 
     RegistrarExpulsionSolicitud solicitud =
         new RegistrarExpulsionSolicitud(
             12L,
             45L,
-            OffsetDateTime.parse("2026-11-19T09:00:00-04:00"),
             "Uso de material no autorizado",
             null
         );
@@ -338,12 +337,12 @@ void permiteExpulsionEnHoraDeInicio() {
     @Test
     void permiteExpulsionEnHoraDeFinalizacion() {
         prepararDatosValidos();
+        when(examenes.horaRegistroBolivia()).thenReturn(LocalDate.of(2026, 11, 19).atTime(10, 0));
 
         RegistrarExpulsionSolicitud solicitud =
             new RegistrarExpulsionSolicitud(
                 12L,
                 45L,
-                OffsetDateTime.parse("2026-11-19T10:00:00-04:00"),
                 "Uso de material no autorizado",
                 null
             );

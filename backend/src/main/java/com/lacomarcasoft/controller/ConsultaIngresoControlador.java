@@ -37,7 +37,7 @@ public class ConsultaIngresoControlador {
     }
 
     @GetMapping("/identificar-documento/examenes")
-    public List<ConsultaIngresoServicio.ExamenDisponible>
+    public List<ConsultaIngresoServicio.ExamenEnCurso>
             listarExamenesIdentificacionDocumento() {
         return servicio.listarExamenesIdentificacionDocumento();
     }
@@ -67,6 +67,12 @@ public class ConsultaIngresoControlador {
             @PathVariable Long idExamen,
             @RequestParam String codigo) {
         return servicio.identificarPorCodigo(idExamen, codigo);
+    }
+
+    @PostMapping("/identificar-qr")
+    public IdentificacionQrServicio.LecturaQr identificarPorToken(
+            @RequestBody(required = false) SolicitudIdentificacionQr solicitud) {
+        return identificacionQrServicio.identificarPorToken(solicitud == null ? null : solicitud.token());
     }
 
     @PostMapping("/{idExamen}/identificar-qr")

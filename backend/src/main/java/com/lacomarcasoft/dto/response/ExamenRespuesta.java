@@ -1,4 +1,3 @@
-
 package com.lacomarcasoft.dto.response;
 
 import java.time.LocalDate;
@@ -11,7 +10,10 @@ public record ExamenRespuesta(
     String codigo,
     String nombreExamen,
     Long idMateria,
+    Long idDocente,
     String nombreAsignatura,
+    Long idAsignatura,
+    String grupo,
     String tipoEvaluacion,
     String gestion,
     String estado,

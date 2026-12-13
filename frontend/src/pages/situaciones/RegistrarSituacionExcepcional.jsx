@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { FiInfo, FiSearch, FiUploadCloud, FiSave, FiCheckCircle, FiXCircle, FiAlertTriangle } from "react-icons/fi";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -11,27 +12,26 @@ import {
 
 import "./RegistrarSituacionExcepcional.css";
 
-const DATOS_INICIALES = {
-  idExamen: "",
-  idEstudiante: "",
-  tipoSituacion: "",
-  descripcion: "",
-  fechaOcurrencia: "",
-  horaOcurrencia: "",
+const obtenerDatosIniciales = () => {
+  return {
+    idExamen: "",
+    idEstudiante: "",
+    tipoSituacion: "",
+    descripcion: "",
+  };
 };
 
 const TAMANO_MAXIMO = 5 * 1024 * 1024;
-const FECHA_MINIMA = "1900-01-01";
-const FECHA_MAXIMA = "2100-12-31";
 
 const TIPOS_ARCHIVO = ["application/pdf", "image/jpeg", "image/png"];
 
 function RegistrarSituacionExcepcional() {
   const navigate = useNavigate();
 
-  const [datos, setDatos] = useState(DATOS_INICIALES);
+  const [datos, setDatos] = useState(obtenerDatosIniciales);
   const [examenes, setExamenes] = useState([]);
   const [estudiantes, setEstudiantes] = useState([]);
+  const [mostrarOpciones, setMostrarOpciones] = useState(false);
   const [busquedaEstudiante, setBusquedaEstudiante] = useState("");
 
   const [archivo, setArchivo] = useState(null);
@@ -45,6 +45,20 @@ function RegistrarSituacionExcepcional() {
   const [errorCarga, setErrorCarga] = useState("");
   const [errorGeneral, setErrorGeneral] = useState("");
   const [aviso, setAviso] = useState("");
+  const [resultado, setResultado] = useState(null);
+  const modalRef = useRef(null);
+  const registrandoRef = useRef(false);
+
+  useEffect(() => {
+    const modal = modalRef.current;
+    if (resultado && modal && !modal.open) {
+      modal.showModal();
+    }
+  }, [resultado]);
+
+  const mostrarResultado = (tipo, titulo, mensaje) => {
+    setResultado({ tipo, titulo, mensaje });
+  };
 
   const [idRegistrado, setIdRegistrado] = useState(null);
   const [finalizado, setFinalizado] = useState(false);
@@ -139,11 +153,19 @@ function RegistrarSituacionExcepcional() {
     ),
   );
 
+  const examenSeleccionado = examenes.find(
+    (examen) => String(examen.idExamen) === String(datos.idExamen),
+  );
+
   const actualizarCampo = (campo, valor) => {
     setDatos((anterior) => ({
       ...anterior,
       [campo]: valor,
-      ...(campo === "idExamen" ? { idEstudiante: "" } : {}),
+      ...(campo === "idExamen"
+        ? {
+            idEstudiante: "",
+          }
+        : {}),
     }));
 
     if (campo === "idExamen") {
@@ -155,6 +177,11 @@ function RegistrarSituacionExcepcional() {
     setErrores((anterior) => ({
       ...anterior,
       [campo]: "",
+      ...(campo === "idExamen"
+        ? {
+            idEstudiante: "",
+          }
+        : {}),
     }));
 
     setErrorGeneral("");
@@ -199,6 +226,11 @@ function RegistrarSituacionExcepcional() {
       nuevos.idExamen = "Seleccione un examen.";
     }
 
+    if (busquedaEstudiante.trim() && !datos.idEstudiante) {
+      nuevos.idEstudiante =
+        "Seleccione un estudiante de la lista o deje la búsqueda vacía.";
+    }
+
     if (!datos.tipoSituacion.trim()) {
       nuevos.tipoSituacion = "Indique el tipo de situación.";
     } else if (datos.tipoSituacion.trim().length > 100) {
@@ -207,31 +239,6 @@ function RegistrarSituacionExcepcional() {
 
     if (!datos.descripcion.trim()) {
       nuevos.descripcion = "Ingrese una descripción de lo ocurrido.";
-    }
-
-    if (!datos.fechaOcurrencia) {
-      nuevos.fechaOcurrencia = "Seleccione una fecha de ocurrencia válida.";
-    } else {
-      const fecha = datos.fechaOcurrencia;
-      const formatoValido = /^\d{4}-\d{2}-\d{2}$/.test(fecha);
-      const fechaConvertida = formatoValido
-        ? new Date(`${fecha}T00:00:00Z`)
-        : null;
-
-      if (
-        !formatoValido ||
-        fecha < FECHA_MINIMA ||
-        fecha > FECHA_MAXIMA ||
-        Number.isNaN(fechaConvertida.getTime()) ||
-        fechaConvertida.toISOString().slice(0, 10) !== fecha
-      ) {
-        nuevos.fechaOcurrencia =
-          "La fecha ingresada no es válida. Introduzca una fecha entre 1900 y 2100.";
-      }
-    }
-
-    if (!datos.horaOcurrencia) {
-      nuevos.horaOcurrencia = "Seleccione la hora de ocurrencia.";
     }
 
     const errorArchivo = validarArchivo();
@@ -246,7 +253,7 @@ function RegistrarSituacionExcepcional() {
   const registrar = async (evento) => {
     evento.preventDefault();
 
-    if (guardando || finalizado || registroSinIdentificador) {
+    if (registrandoRef.current || guardando || finalizado || registroSinIdentificador) {
       return;
     }
 
@@ -256,6 +263,11 @@ function RegistrarSituacionExcepcional() {
       if (Object.keys(nuevosErrores).length > 0) {
         setErrores(nuevosErrores);
         setErrorGeneral("Revise los campos marcados.");
+        mostrarResultado(
+          "error",
+          "Formulario incompleto",
+          "Revise los campos marcados antes de registrar la situación."
+        );
         return;
       }
     } else {
@@ -263,6 +275,11 @@ function RegistrarSituacionExcepcional() {
 
       if (!archivo || errorArchivo) {
         setErrores({ archivo: errorArchivo || "Seleccione un archivo." });
+        mostrarResultado(
+          "aviso",
+          "Revise la evidencia",
+          errorArchivo || "Seleccione un archivo para continuar."
+        );
         return;
       }
     }
@@ -270,6 +287,7 @@ function RegistrarSituacionExcepcional() {
     setErrores({});
     setErrorGeneral("");
     setAviso("");
+    registrandoRef.current = true;
     setGuardando(true);
 
     try {
@@ -281,14 +299,17 @@ function RegistrarSituacionExcepcional() {
           idEstudiante: datos.idEstudiante ? Number(datos.idEstudiante) : null,
           tipoSituacion: datos.tipoSituacion.trim(),
           descripcion: datos.descripcion.trim(),
-          fechaOcurrencia: datos.fechaOcurrencia,
-          horaOcurrencia: datos.horaOcurrencia,
         });
 
         identificador = Number(respuesta.data?.idSituacion);
 
         if (!Number.isSafeInteger(identificador) || identificador <= 0) {
           setRegistroSinIdentificador(true);
+          mostrarResultado(
+            "aviso",
+            "Registro sin identificador",
+            "El servidor confirmó el registro, pero no devolvió su identificador. Consulte el historial antes de volver a registrar."
+          );
           setErrorGeneral(
             "El servidor confirmó el registro, pero no devolvió " +
               "su identificador. Consulte el historial antes de " +
@@ -304,6 +325,11 @@ function RegistrarSituacionExcepcional() {
         try {
           await adjuntarEvidenciaSituacion(identificador, archivo);
         } catch (error) {
+          mostrarResultado(
+            "aviso",
+            "Registro guardado sin evidencia confirmada",
+            "La situación fue registrada, pero no se pudo confirmar la subida de la evidencia. Puede reintentar sin crear otra situación."
+          );
           setAviso(
             `La situación ${identificador} se registró correctamente, ` +
               "pero no se pudo adjuntar la evidencia. " +
@@ -315,21 +341,44 @@ function RegistrarSituacionExcepcional() {
       }
 
       setFinalizado(true);
-    } catch (error) {
-      setErrorGeneral(
-        obtenerErrorSituacion(
-          error,
-          "No se pudo registrar la situación excepcional.",
-        ),
+      mostrarResultado(
+        "exito",
+        "¡Registro exitoso!",
+        `La situación ${identificador} se registró correctamente. ` +
+          "La fecha y hora se guardaron automáticamente." +
+          (archivo ? " La evidencia también fue adjuntada." : "")
       );
+    } catch (error) {
+      const mensaje = obtenerErrorSituacion(
+        error,
+        "No se pudo registrar la situación excepcional."
+      );
+
+      const estado = error.response?.status;
+      const resultadoIncierto = !estado || estado >= 500 || estado === 408;
+
+      if (resultadoIncierto) {
+        setRegistroSinIdentificador(true);
+        const advertencia =
+          "No se pudo confirmar el resultado del registro. Consulte el historial antes de volver a registrar.";
+
+        setErrorGeneral(advertencia);
+        mostrarResultado("aviso", "Registro no confirmado", advertencia);
+      } else {
+        setErrorGeneral(mensaje);
+        mostrarResultado("error", "Error de registro", mensaje);
+      }
     } finally {
+      registrandoRef.current = false;
       setGuardando(false);
     }
   };
 
   const nuevoRegistro = () => {
-    setDatos({ ...DATOS_INICIALES });
+    setDatos(obtenerDatosIniciales());
     setEstudiantes([]);
+    setBusquedaEstudiante("");
+    setMostrarOpciones(false);
     setArchivo(null);
     setClaveArchivo((anterior) => anterior + 1);
     setErrores({});
@@ -344,8 +393,45 @@ function RegistrarSituacionExcepcional() {
 
   return (
     <div className="situacion-pagina">
+      <dialog
+        ref={modalRef}
+        className="situacion-modal-resultado"
+        aria-labelledby="situacion-modal-titulo"
+        aria-describedby="situacion-modal-mensaje"
+        onClose={() => {
+          if (resultado?.tipo === "exito") {
+            nuevoRegistro();
+          }
+          setResultado(null);
+        }}
+      >
+        {resultado && (
+          <div className={`situacion-modal-contenido ${resultado.tipo}`}>
+            <div className="situacion-modal-icono" aria-hidden="true">
+              {resultado.tipo === "exito" ? (
+                <FiCheckCircle />
+              ) : resultado.tipo === "error" ? (
+                <FiXCircle />
+              ) : (
+                <FiAlertTriangle />
+              )}
+            </div>
+            <h2 id="situacion-modal-titulo">{resultado.titulo}</h2>
+            <p id="situacion-modal-mensaje">{resultado.mensaje}</p>
+            <button
+              type="button"
+              onClick={() => modalRef.current?.close()}
+            >
+              Aceptar
+            </button>
+          </div>
+        )}
+      </dialog>
+
       <header className="situacion-encabezado">
-        <h1>Registrar situación excepcional</h1>
+        <h1>
+          Registrar situación excepcional <FiInfo aria-hidden="true" />
+        </h1>
         <p>
           Registre una incidencia ocurrida durante un examen. Los campos
           marcados con * son obligatorios.
@@ -370,21 +456,6 @@ function RegistrarSituacionExcepcional() {
         </div>
       )}
 
-      {finalizado && (
-        <div className="situacion-exito" role="status">
-          <h2>Situación registrada correctamente</h2>
-          <p>Número de registro: {idRegistrado}</p>
-          <p>
-            {archivo
-              ? "La evidencia también fue adjuntada correctamente."
-              : "El registro se completó sin evidencia adjunta."}
-          </p>
-          <button type="button" onClick={nuevoRegistro}>
-            Registrar otra situación
-          </button>
-        </div>
-      )}
-
       {!finalizado && (
         <section className="situacion-tarjeta">
           <form onSubmit={registrar} noValidate>
@@ -395,7 +466,9 @@ function RegistrarSituacionExcepcional() {
 
               <div className="situacion-grid">
                 <div className="situacion-campo">
-                  <label htmlFor="situacion-examen">Examen *</label>
+                  <label htmlFor="situacion-examen">
+                    Examen <span className="situacion-requerido">*</span>
+                  </label>
 
                   <select
                     id="situacion-examen"
@@ -419,72 +492,32 @@ function RegistrarSituacionExcepcional() {
                     ))}
                   </select>
 
+                  {examenSeleccionado?.fechaExamen &&
+                    examenSeleccionado?.horaInicio &&
+                    examenSeleccionado?.horaFin && (
+                      <small>
+                        Fecha del examen:{" "}
+                        {examenSeleccionado.fechaExamen
+                          .split("-")
+                          .reverse()
+                          .join("/")}
+                        {" | "}
+                        Horario: {examenSeleccionado.horaInicio.slice(0, 5)}
+                        {" - "}
+                        {examenSeleccionado.horaFin.slice(0, 5)}
+                      </small>
+                    )}
+
                   {errores.idExamen && (
                     <span className="situacion-error">{errores.idExamen}</span>
                   )}
                 </div>
 
                 <div className="situacion-campo">
-                  <label htmlFor="situacion-estudiante">
-                    Estudiante (opcional)
+                  <label htmlFor="situacion-tipo">
+                    Tipo de situación{" "}
+                    <span className="situacion-requerido">*</span>
                   </label>
-
-                  <label htmlFor="situacion-buscar-estudiante">
-                    Buscar estudiante
-                  </label>
-
-                  <input
-                    id="situacion-buscar-estudiante"
-                    type="search"
-                    value={busquedaEstudiante}
-                    onChange={(e) => {
-                      setBusquedaEstudiante(e.target.value);
-                      actualizarCampo("idEstudiante", "");
-                    }}
-                    placeholder="Nombre, apellido, CI o código SIS"
-                    disabled={!datos.idExamen || cargandoEstudiantes}
-                  />
-
-                  <select
-                    id="situacion-estudiante"
-                    value={datos.idEstudiante}
-                    onChange={(e) =>
-                      actualizarCampo("idEstudiante", e.target.value)
-                    }
-                    disabled={!datos.idExamen || cargandoEstudiantes}
-                  >
-                    <option value="">
-                      {cargandoEstudiantes
-                        ? "Cargando estudiantes..."
-                        : "Sin estudiante específico"}
-                    </option>
-
-                    {estudiantesFiltrados.map((estudiante) => (
-                      <option
-                        key={estudiante.idEstudiante}
-                        value={estudiante.idEstudiante}
-                      >
-                        {estudiante.nombreEstudiante}
-                      </option>
-                    ))}
-                  </select>
-
-                  {textoBusquedaEstudiante &&
-                    !cargandoEstudiantes &&
-                    estudiantesFiltrados.length === 0 && (
-                      <small role="status">
-                        No se encontraron estudiantes que coincidan con la
-                        búsqueda.
-                      </small>
-                    )}
-
-                  <small>
-                    Déjelo vacío si la situación afectó a todo el examen.
-                  </small>
-                </div>
-
-                <div className="situacion-campo">
-                  <label htmlFor="situacion-tipo">Tipo de situación *</label>
 
                   <input
                     id="situacion-tipo"
@@ -505,51 +538,115 @@ function RegistrarSituacionExcepcional() {
                   )}
                 </div>
 
-                <div className="situacion-campo">
-                  <label htmlFor="situacion-fecha">Fecha de ocurrencia *</label>
-
-                  <input
-                    id="situacion-fecha"
-                    type="date"
-                    min={FECHA_MINIMA}
-                    max={FECHA_MAXIMA}
-                    value={datos.fechaOcurrencia}
-                    onChange={(e) =>
-                      actualizarCampo("fechaOcurrencia", e.target.value)
-                    }
-                    aria-invalid={Boolean(errores.fechaOcurrencia)}
-                  />
-
-                  {errores.fechaOcurrencia && (
-                    <span className="situacion-error">
-                      {errores.fechaOcurrencia}
-                    </span>
-                  )}
+                <div className="situacion-campo situacion-ancho">
+                  <small>
+                    La fecha y hora se registrarán automáticamente al guardar la situación.
+                  </small>
                 </div>
 
-                <div className="situacion-campo">
-                  <label htmlFor="situacion-hora">Hora de ocurrencia *</label>
-
-                  <input
-                    id="situacion-hora"
-                    type="time"
-                    value={datos.horaOcurrencia}
-                    onChange={(e) =>
-                      actualizarCampo("horaOcurrencia", e.target.value)
-                    }
-                    aria-invalid={Boolean(errores.horaOcurrencia)}
-                  />
-
-                  {errores.horaOcurrencia && (
+                <div className="situacion-campo situacion-ancho">
+                  <label htmlFor="situacion-buscar-estudiante">
+                    Estudiante (opcional)
+                  </label>
+                  <div
+                    className="situacion-buscador"
+                    onBlur={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget))
+                        setMostrarOpciones(false);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setMostrarOpciones(false);
+                      }
+                    }}
+                  >
+                    <FiSearch aria-hidden="true" />
+                    <input
+                      id="situacion-buscar-estudiante"
+                      type="search"
+                      autoComplete="off"
+                      value={busquedaEstudiante}
+                      onFocus={() => setMostrarOpciones(true)}
+                      onClick={() => setMostrarOpciones(true)}
+                      onChange={(e) => {
+                        setBusquedaEstudiante(e.target.value);
+                        actualizarCampo("idEstudiante", "");
+                        setMostrarOpciones(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (
+                          mostrarOpciones &&
+                          (e.key === "ArrowDown" || e.key === "Enter")
+                        ) {
+                          e.preventDefault();
+                          e.currentTarget.parentElement
+                            .querySelector("button")
+                            ?.focus();
+                        }
+                      }}
+                      placeholder={
+                        cargandoEstudiantes
+                          ? "Cargando estudiantes…"
+                          : "Buscar por nombre, apellido, CI o código SIS — Sin estudiante específico"
+                      }
+                      disabled={!datos.idExamen || cargandoEstudiantes}
+                      aria-invalid={Boolean(errores.idEstudiante)}
+                      aria-describedby="situacion-ayuda-estudiante"
+                    />
+                    {mostrarOpciones &&
+                      !datos.idEstudiante &&
+                      datos.idExamen &&
+                      !cargandoEstudiantes && (
+                        <div className="situacion-opciones">
+                          {estudiantesFiltrados.map((estudiante) => {
+                            const etiqueta = [
+                              estudiante.nombreEstudiante,
+                              estudiante.codigoSis ||
+                                estudiante.carnetIdentidad,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ");
+                            return (
+                              <button
+                                key={estudiante.idEstudiante}
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  actualizarCampo(
+                                    "idEstudiante",
+                                    estudiante.idEstudiante,
+                                  );
+                                  setBusquedaEstudiante(etiqueta);
+                                  setMostrarOpciones(false);
+                                }}
+                              >
+                                {etiqueta}
+                              </button>
+                            );
+                          })}
+                          {!estudiantesFiltrados.length && (
+                            <small role="status">
+                              No se encontraron estudiantes.
+                            </small>
+                          )}
+                        </div>
+                      )}
+                  </div>
+                  {errores.idEstudiante && (
                     <span className="situacion-error">
-                      {errores.horaOcurrencia}
+                      {errores.idEstudiante}
                     </span>
                   )}
+                  <small id="situacion-ayuda-estudiante">
+                    Déjelo vacío si la situación afectó a todo el examen.
+                  </small>
                 </div>
 
                 <div className="situacion-campo situacion-ancho">
                   <label htmlFor="situacion-descripcion">
-                    Descripción de lo ocurrido *
+                    Descripción de lo ocurrido{" "}
+                    <span className="situacion-requerido">*</span>
                   </label>
 
                   <textarea
@@ -577,16 +674,36 @@ function RegistrarSituacionExcepcional() {
                 Evidencia adjunta (opcional)
               </label>
 
-              <input
-                key={claveArchivo}
-                id="situacion-archivo"
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                onChange={seleccionarArchivo}
-                disabled={guardando || finalizado || registroSinIdentificador}
-              />
-
-              <small>PDF, JPG o PNG. Tamaño máximo: 5 MB.</small>
+              <div className="situacion-zona-archivo">
+                <input
+                  key={claveArchivo}
+                  id="situacion-archivo"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  onChange={seleccionarArchivo}
+                  aria-describedby="situacion-formatos"
+                  disabled={guardando || finalizado || registroSinIdentificador}
+                />
+                <span aria-live="polite">
+                  <FiUploadCloud aria-hidden="true" />{" "}
+                  {archivo?.name ||
+                    "Arrastra un archivo aquí o haz clic para seleccionar"}
+                </span>
+                <small id="situacion-formatos">PDF, JPG o PNG, máx. 5 MB</small>
+              </div>
+              {archivo && !guardando && !registroSinIdentificador && (
+                <button
+                  type="button"
+                  className="situacion-quitar"
+                  onClick={() => {
+                    setArchivo(null);
+                    setClaveArchivo((actual) => actual + 1);
+                    setErrores((actual) => ({ ...actual, archivo: "" }));
+                  }}
+                >
+                  Quitar archivo
+                </button>
+              )}
 
               {errores.archivo && (
                 <span className="situacion-error">{errores.archivo}</span>
@@ -617,6 +734,7 @@ function RegistrarSituacionExcepcional() {
                   guardando || cargandoExamenes || registroSinIdentificador
                 }
               >
+                <FiSave aria-hidden="true" />
                 {guardando
                   ? "Guardando..."
                   : registroCreado

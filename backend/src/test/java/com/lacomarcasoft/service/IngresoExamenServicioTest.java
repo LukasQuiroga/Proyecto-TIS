@@ -47,7 +47,8 @@ class IngresoExamenServicioTest {
             accesoExamenDocente,
             mock(IntentoIngresoNoAutorizadoServicio.class),
             correspondencia,
-            mock(IntentoFotoServicio.class)
+            mock(IntentoFotoServicio.class),
+            mock(org.springframework.context.ApplicationEventPublisher.class)
         );
     }
 
@@ -156,10 +157,10 @@ class IngresoExamenServicioTest {
 
         when(jdbc.update(
             anyString(),
-            eq(1L),
             eq(2L),
             eq(3L),
             eq(metodo),
+            ArgumentMatchers.isNull(),
             eq(1L)
         )).thenReturn(1);
 
@@ -169,17 +170,17 @@ class IngresoExamenServicioTest {
 
         verify(jdbc).update(
             sql.capture(),
-            eq(1L),
             eq(2L),
             eq(3L),
             eq(metodo),
+            ArgumentMatchers.isNull(),
             eq(1L)
         );
 
         assertTrue(sql.getValue().contains("metodo_registro"));
-        assertTrue(sql.getValue().contains("SELECT ?, ?, ?, ?"));
-        assertTrue(sql.getValue().contains("e.estado = 'ACTIVO'"));
-        assertTrue(sql.getValue().contains("e.hora_fin"));
+        assertTrue(sql.getValue().contains("FROM academico.examen_visible e"));
+        assertTrue(sql.getValue().contains("horario.inicio <= statement_timestamp() AND statement_timestamp() < horario.fin"));
+        assertTrue(sql.getValue().contains("t.fecha >= e.inicio AND t.fecha < e.fin"));
     }
 
     @Test
@@ -232,11 +233,10 @@ class IngresoExamenServicioTest {
 
         when(jdbc.update(
             anyString(),
-            eq(1L),
             eq(2L),
             eq(3L),
-            eq(fechaDispositivo),
             eq("QR"),
+            eq(fechaDispositivo),
             eq(1L)
         )).thenReturn(1);
 
@@ -246,18 +246,17 @@ class IngresoExamenServicioTest {
 
         verify(jdbc).update(
             sql.capture(),
-            eq(1L),
             eq(2L),
             eq(3L),
-            eq(fechaDispositivo),
             eq("QR"),
+            eq(fechaDispositivo),
             eq(1L)
         );
 
         assertTrue(sql.getValue().contains("fecha_hora_ingreso, metodo_registro"));
-        assertTrue(sql.getValue().contains("SELECT ?, ?, ?, ?, ?"));
-        assertTrue(sql.getValue().contains("e.estado = 'ACTIVO'"));
-        assertTrue(sql.getValue().contains("e.hora_fin"));
+        assertTrue(sql.getValue().contains("FROM academico.examen_visible e"));
+        assertTrue(sql.getValue().contains("horario.inicio <= statement_timestamp() AND statement_timestamp() < horario.fin"));
+        assertTrue(sql.getValue().contains("t.fecha >= e.inicio AND t.fecha < e.fin"));
     }
 
     @Test
@@ -278,7 +277,7 @@ class IngresoExamenServicioTest {
 
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertEquals(
-            "El examen no está activo o su horario ya finalizó",
+            "El examen está inactivo o fuera de horario",
             error.getReason()
         );
 

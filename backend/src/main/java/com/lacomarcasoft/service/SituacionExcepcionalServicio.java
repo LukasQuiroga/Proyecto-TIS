@@ -17,7 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -42,35 +42,7 @@ public class SituacionExcepcionalServicio {
 
     @Transactional
     public Long registrar(RegistrarSituacionExcepcionalSolicitud solicitud) {
-
-        Authentication autenticacion = SecurityContextHolder
-                .getContext()
-                .getAuthentication();
-
-        if (autenticacion == null
-                || !autenticacion.isAuthenticated()
-                || !(autenticacion.getDetails() instanceof Long idResponsable)) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Debe iniciar sesion"
-            );
-        }
-
-        Usuario responsable = usuarioRepositorio.findById(idResponsable)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Usuario autenticado no encontrado"
-                ));
-
-        if (!Boolean.TRUE.equals(responsable.getActivo())
-                || responsable.getRol() == null
-                || !"ADMINISTRADOR".equalsIgnoreCase(
-                        responsable.getRol().getNombreRol())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "No tiene permisos para registrar situaciones excepcionales"
-            );
-        }
+        Usuario responsable = obtenerDocenteAutenticado();
 
         if (solicitud == null) {
             throw new ResponseStatusException(
@@ -92,6 +64,11 @@ public class SituacionExcepcionalServicio {
                         "Examen no encontrado"
                 ));
 
+        validarExamenDelDocente(
+                examen.getIdExamen(),
+                responsable.getIdUsuario()
+        );
+
         String tipo = solicitud.tipoSituacion() == null
                 ? ""
                 : solicitud.tipoSituacion().trim();
@@ -111,24 +88,6 @@ public class SituacionExcepcionalServicio {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "La descripcion es obligatoria"
-            );
-        }
-
-        if (solicitud.fechaOcurrencia() == null
-                || solicitud.horaOcurrencia() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Debe indicar la fecha y hora de la situacion"
-            );
-        }
-
-        LocalDate fecha = solicitud.fechaOcurrencia();
-
-        if (fecha.isBefore(LocalDate.of(1900, 1, 1))
-                || fecha.isAfter(LocalDate.of(2100, 12, 31))) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "La fecha ingresada no es valida. Introduzca una fecha entre 1900 y 2100."
             );
         }
 
@@ -176,8 +135,9 @@ public class SituacionExcepcionalServicio {
         situacion.setRegistradoPor(responsable);
         situacion.setTipoSituacion(tipo);
         situacion.setDescripcion(descripcion);
-        situacion.setFechaOcurrencia(solicitud.fechaOcurrencia());
-        situacion.setHoraOcurrencia(solicitud.horaOcurrencia());
+        LocalDateTime registro = examenRepositorio.horaRegistroBolivia();
+        situacion.setFechaOcurrencia(registro.toLocalDate());
+        situacion.setHoraOcurrencia(registro.toLocalTime());
 
         SituacionExcepcional registrada = situacionRepositorio.save(situacion);
 
@@ -190,6 +150,7 @@ public class SituacionExcepcionalServicio {
             Long idEstudiante,
             String tipoSituacion
     ) {
+        Usuario docente = obtenerDocenteAutenticado();
         if (idExamen != null && idExamen <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -210,6 +171,7 @@ public class SituacionExcepcionalServicio {
                 : tipoSituacion.trim();
 
         return situacionRepositorio.buscarHistorial(
+                docente.getIdUsuario(),
                 idExamen,
                 idEstudiante,
                 tipoFiltrado
@@ -250,6 +212,7 @@ public class SituacionExcepcionalServicio {
     public SituacionExcepcionalDetalleRespuesta obtenerDetalle(
             Long idSituacion
     ) {
+        Usuario docente = obtenerDocenteAutenticado();
         if (idSituacion == null || idSituacion <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -263,6 +226,10 @@ public class SituacionExcepcionalServicio {
                         HttpStatus.NOT_FOUND,
                         "Situacion excepcional no encontrada"
                 ));
+                validarExamenDelDocente(
+                        situacion.getExamen().getIdExamen(),
+                        docente.getIdUsuario()
+                );
 
         Usuario estudiante = situacion.getEstudiante();
         Usuario responsable = situacion.getRegistradoPor();
@@ -291,4 +258,46 @@ public class SituacionExcepcionalServicio {
                 nombreResponsable
         );
     }
+
+    private Usuario obtenerDocenteAutenticado() {
+        Authentication autenticacion = SecurityContextHolder
+                .getContext()
+                .getAuthentication();
+
+        if (autenticacion == null
+                || !autenticacion.isAuthenticated()
+                || !(autenticacion.getDetails() instanceof Long idDocente)) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Debe iniciar sesion"
+                );
+        }
+
+        Usuario docente = usuarioRepositorio.findById(idDocente)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Usuario autenticado no encontrado"
+                ));
+
+        if (!Boolean.TRUE.equals(docente.getActivo())
+                || docente.getRol() == null
+                || !"DOCENTE".equalsIgnoreCase(
+                        docente.getRol().getNombreRol())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No tiene permisos para gestionar situaciones excepcionales"
+                );
+        }
+
+        return docente;
+        }
+
+        private void validarExamenDelDocente(Long idExamen, Long idDocente) {
+        if (!examenRepositorio.perteneceADocente(idExamen, idDocente)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "El examen no pertenece al docente autenticado"
+                );
+        }
+        }
 }

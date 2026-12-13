@@ -188,7 +188,11 @@ useEffect(() => {
   const abrirDetalle = (examen) => {
     setSeleccionado(examen);
 
-    if (incompleto(examen)) {
+    if (
+      !examen.fechaExamen ||
+      !examen.horaInicio ||
+      !examen.docente?.trim()
+    ) {
       setAviso("Algunos datos de este examen están por confirmar.");
     } else {
       setAviso("");
@@ -469,9 +473,6 @@ useEffect(() => {
 
               <dt>Hora de fin</dt>
               <dd>{horaTexto(seleccionado.horaFin)}</dd>
-
-              <dt>Aula</dt>
-              <dd>{texto(seleccionado.aula)}</dd>
 
               <dt>Docente</dt>
               <dd>{texto(seleccionado.docente)}</dd>

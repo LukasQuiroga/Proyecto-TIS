@@ -20,6 +20,8 @@ export const obtenerHorariosDisponibles = (
   return api.get(`${API}/horarios-disponibles`, { params });
 };
 
+export const eliminarExamen = (id) => api.delete(`${API}/${id}`);
+
 export const obtenerExamenPorId = (id) => {
   return api.get(`${API}/${id}`);
 };

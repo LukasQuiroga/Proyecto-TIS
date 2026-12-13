@@ -223,20 +223,12 @@ public class AccesoExamenDocenteServicio {
     }
 
     private boolean ventanaHabilitada(Examen examen) {
-        if (examen.getFechaExamen() == null
-                || examen.getHoraInicio() == null
-                || examen.getHoraFin() == null) {
-            return true;
-        }
+        LocalDateTime inicio = examen.inicioProgramado();
+        LocalDateTime fin = examen.finProgramado();
+        if (inicio == null || fin == null) return true;
 
         LocalDateTime ahora = LocalDateTime.now(ZONA_BOLIVIA);
-
-        LocalDateTime inicio = examen.getFechaExamen()
-            .atTime(examen.getHoraInicio())
-            .minusMinutes(MINUTOS_ANTES);
-
-        LocalDateTime fin = examen.getFechaExamen()
-            .atTime(examen.getHoraFin());
+        inicio = inicio.minusMinutes(MINUTOS_ANTES);
 
         if (fin.isBefore(inicio)) {
             fin = fin.plusDays(1);

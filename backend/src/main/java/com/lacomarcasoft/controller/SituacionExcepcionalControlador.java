@@ -51,7 +51,7 @@ public class SituacionExcepcionalControlador {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(new MensajeRespuesta(
-                        "Los datos enviados no son validos. Revise la fecha y el formato de los campos."
+                        "Los datos enviados no son validos. Revise el formato de los campos."
                 ));
     }
 

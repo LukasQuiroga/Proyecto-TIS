@@ -54,6 +54,10 @@ class IdentificacionQrServicioTest {
 
         Examen examen = new Examen();
         examen.setIdExamen(ID_EXAMEN);
+        examen.setEstado("ACTIVO");
+        examen.setFechaExamen(java.time.LocalDate.now(java.time.ZoneId.of("America/La_Paz")));
+        examen.setHoraInicio(java.time.LocalTime.MIN);
+        examen.setHoraFin(java.time.LocalTime.MAX);
 
         Materia materia = new Materia();
         materia.setIdMateria(ID_MATERIA);
@@ -114,6 +118,16 @@ class IdentificacionQrServicioTest {
         );
 
         assertEquals(estado, error.getStatusCode());
+    }
+
+    @Test
+    void debeResolverElExamenDelQrSinSeleccionPrevia() {
+        qr.getExamen().setNombreExamen("Final");
+        var lectura = servicio.identificarPorToken(TOKEN);
+        assertEquals("Final", lectura.nombreExamen());
+        assertEquals(ID_EXAMEN, lectura.estudiante().idExamen());
+        assertEquals(ID_ESTUDIANTE, lectura.estudiante().idEstudiante());
+        verify(accesoExamenDocente).verificarExamenActual(ID_EXAMEN);
     }
 
     @Test

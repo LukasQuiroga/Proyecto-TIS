@@ -71,6 +71,9 @@ function esEndpointPublico(config) {
 function esEndpointSensible(config) {
   const ruta = config?.url || "";
   return (
+    (config.method?.toLowerCase() === "delete" &&
+      /^\/examenes\/\d+$/.test(ruta)) ||
+    ruta === "/ingresos/examenes/identificar-qr" ||
     /(?:^|\/)auth\//i.test(ruta) ||
     /(?:^|\/)(?:contrasena|password)(?:\/|$)/i.test(ruta)
   );
@@ -128,7 +131,8 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   async (response) => {
-    await guardarRespuestaGet(response);
+    const guardado = guardarRespuestaGet(response);
+    if (!response.config.cacheEnSegundoPlano) await guardado;
     window.dispatchEvent(new Event("exampass:online-response"));
     return response;
   },

@@ -48,7 +48,7 @@ public class ConsultaPendientesServicio {
                          ON c.id_carrera = uc.id_carrera
                        WHERE uc.id_usuario = u.id_usuario
                    ) AS carrera
-            FROM academico.examen e
+            FROM academico.examen_visible e
             JOIN academico.materia_estudiante me
               ON me.id_materia = e.id_materia
             JOIN seguridad.usuario u
@@ -135,7 +135,7 @@ public class ConsultaPendientesServicio {
                 """
                 SELECT EXISTS (
                     SELECT 1
-                    FROM academico.examen
+                    FROM academico.examen_visible
                     WHERE id_examen = ?
                 )
                 """,

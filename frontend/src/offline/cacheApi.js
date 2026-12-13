@@ -228,9 +228,9 @@ export async function guardarCodigosQrOffline(idExamen, codigos) {
   });
 }
 
-export async function buscarCodigoQrOffline(idExamen, codigoQr) {
+export async function buscarCodigoQrOffline(codigoQr) {
   const idUsuario = idUsuarioActual();
-  if (!idUsuario || !idExamen || !codigoQr) return null;
+  if (!idUsuario || !codigoQr) return null;
 
   try {
     const bd = await abrirBd();
@@ -240,17 +240,16 @@ export async function buscarCodigoQrOffline(idExamen, codigoQr) {
       const solicitud = bd
         .transaction(ALMACEN_QR, "readonly")
         .objectStore(ALMACEN_QR)
-        .get(`${idUsuario}|${idExamen}`);
+        .openCursor(IDBKeyRange.bound(`${idUsuario}|`, `${idUsuario}|\uffff`));
       solicitud.onsuccess = () => {
-        const registro = solicitud.result;
-        if (!registro || registro.idUsuario !== String(idUsuario)) {
-          resolve(null);
-          return;
-        }
-        resolve(
-          registro.codigos.find((codigo) => codigo.codigoQr === codigoQr) ||
-            null,
+        const cursor = solicitud.result;
+        if (!cursor) return resolve(null);
+        const codigo = cursor.value.codigos.find(
+          (c) => c.codigoQr === codigoQr,
         );
+        if (codigo && cursor.value.idUsuario === String(idUsuario))
+          resolve(codigo);
+        else cursor.continue();
       };
       solicitud.onerror = () => reject(solicitud.error);
     });
@@ -500,6 +499,42 @@ export async function buscarEstudianteIdentificadoOffline(tipo, valor) {
   } catch (error) {
     console.warn("No se pudo buscar en el padrón local:", error);
     return null;
+  }
+}
+
+// Descarta listados y resúmenes sin borrar los QR de otros exámenes ni la cola de sincronización.
+export async function invalidarCacheExamen(idExamen) {
+  try {
+    const bd = await abrirBd();
+    if (!bd) return;
+    await new Promise((resolve, reject) => {
+      const tx = bd.transaction([ALMACEN, ALMACEN_QR], "readwrite");
+      const respuestas = tx.objectStore(ALMACEN);
+      const qr = tx.objectStore(ALMACEN_QR);
+      respuestas.openKeyCursor().onsuccess = (evento) => {
+        const cursor = evento.target.result;
+        if (!cursor) return;
+        const ruta = String(cursor.key).split("|")[2] || "";
+        if (
+          /\/(examenes|ingresos|reportes|expulsiones|habilitaciones|situaciones-excepcionales|intentos-no-autorizados)([/?]|$)/.test(
+            ruta,
+          )
+        ) {
+          respuestas.delete(cursor.key);
+        }
+        cursor.continue();
+      };
+      qr.openKeyCursor().onsuccess = (evento) => {
+        const cursor = evento.target.result;
+        if (!cursor) return;
+        if (String(cursor.key).endsWith(`|${idExamen}`)) qr.delete(cursor.key);
+        cursor.continue();
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch (error) {
+    console.warn("No se pudo actualizar la caché de exámenes:", error);
   }
 }
 

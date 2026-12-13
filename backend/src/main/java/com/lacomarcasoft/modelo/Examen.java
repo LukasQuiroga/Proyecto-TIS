@@ -3,11 +3,13 @@ package com.lacomarcasoft.modelo;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("eliminado_en IS NULL")
 @Table(name = "examen", schema = "academico")
 public class Examen {
 
@@ -154,6 +156,14 @@ public class Examen {
 
     public void setFechaExamen(LocalDate fechaExamen) {
         this.fechaExamen = fechaExamen;
+    }
+
+    public LocalDateTime inicioProgramado() {
+        return fechaExamen == null || horaInicio == null ? null : fechaExamen.atTime(horaInicio);
+    }
+
+    public LocalDateTime finProgramado() {
+        return fechaExamen == null || horaFin == null ? null : fechaExamen.atTime(horaFin);
     }
 
     public LocalTime getHoraInicio() {

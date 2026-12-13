@@ -43,6 +43,9 @@ function consultasInicialesOffline(usuario, permisos) {
   const consultas = [{ url: "/perfil/me" }];
   const rol = usuario?.nombreRol?.trim().toUpperCase();
 
+  if (rol === "DOCENTE" || permisos.includes("GENERAR_REPORTES")) {
+    consultas.push({ url: "/ingresos/historial/examenes" });
+  }
   if (permisos.includes("CONSULTAR_USUARIOS")) {
     consultas.push({
       url: "/usuarios/paginado",
@@ -98,10 +101,6 @@ function consultasInicialesOffline(usuario, permisos) {
       { url: "/ingresos/examenes/pendientes" },
       {
         url: "/ingresos/examenes/registrados/resumen/listado",
-        params: { tipo: "PENDIENTES" },
-      },
-      {
-        url: "/ingresos/examenes/registrados/resumen/listado",
         params: { tipo: "RECHAZADOS" },
       },
     );
@@ -109,8 +108,11 @@ function consultasInicialesOffline(usuario, permisos) {
   if (rol === "ESTUDIANTE") {
     consultas.push({ url: "/estudiante/examenes" });
   }
-  if (rol === "ADMINISTRADOR") {
-    consultas.push({ url: "/situaciones-excepcionales" });
+  if (rol === "DOCENTE") {
+    consultas.push(
+      { url: "/situaciones-excepcionales" },
+      { url: "/situaciones-excepcionales/catalogo/examenes" },
+    );
   }
   return consultas;
 }
@@ -194,6 +196,22 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
               consulta.params,
             );
             datosIniciales.set(consulta.url, datos);
+            if (
+              consulta.url === "/ingresos/historial/examenes" &&
+              Array.isArray(datos)
+            ) {
+              const idExamen =
+                rol === "DOCENTE"
+                  ? datos.find((e) => e.sugerido)?.id
+                  : undefined;
+              await obtenerYConfirmarCache("/ingresos/historial", {
+                idExamen,
+                q: "",
+                tipo: "Todos",
+                duplicados: false,
+                pagina: 1,
+              });
+            }
             if (
               consulta.url === "/reportes/asistencia/examenes" &&
               Array.isArray(datos)
@@ -464,7 +482,7 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
           }
         }
 
-        if (rol === "ADMINISTRADOR") {
+        if (rol === "DOCENTE") {
           try {
             const situaciones = await obtenerYConfirmarCache(
               "/situaciones-excepcionales",
@@ -636,10 +654,6 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
           { url: "/carreras" },
           {
             url: "/ingresos/examenes/registrados/resumen/listado",
-            params: { tipo: "PENDIENTES" },
-          },
-          {
-            url: "/ingresos/examenes/registrados/resumen/listado",
             params: { tipo: "RECHAZADOS" },
           },
           ...examenesParaConsulta.flatMap((examen) => {
@@ -660,10 +674,6 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
               },
               {
                 url: "/ingresos/examenes/registrados/resumen/listado",
-                params: { idExamen, tipo: "PENDIENTES" },
-              },
-              {
-                url: "/ingresos/examenes/registrados/resumen/listado",
                 params: { idExamen, tipo: "RECHAZADOS" },
               },
             ];
@@ -680,17 +690,6 @@ export function prepararDatosOfflineUsuario(usuario, permisos = []) {
             );
           }
         });
-      }
-
-      if (puedeUsarIngreso) {
-        try {
-          await obtenerYConfirmarCache(
-            "/ingresos/examenes/intentos-no-autorizados",
-          );
-        } catch (error) {
-          fallidos += 1;
-          console.warn("No se pudo descargar el historial de intentos:", error);
-        }
       }
 
       const pares = puedeUsarIngreso

@@ -13,6 +13,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+import com.lacomarcasoft.modelo.Examen;
+import com.lacomarcasoft.repository.ExamenRepositorio;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,17 +27,25 @@ class SituacionExcepcionalEvidenciaServicioTest {
 
     private SituacionExcepcionalRepositorio repositorio;
     private AlmacenamientoEvidenciaServicio almacenamiento;
+    private ExamenRepositorio examenRepositorio;
     private SituacionExcepcionalEvidenciaServicio servicio;
     private MockMultipartFile archivo;
 
     @BeforeEach
-    void preparar() {
+        void preparar() {
+        SecurityContextHolder.clearContext();
+
         repositorio = mock(SituacionExcepcionalRepositorio.class);
         almacenamiento = mock(AlmacenamientoEvidenciaServicio.class);
+        examenRepositorio = mock(ExamenRepositorio.class);
+
+        when(examenRepositorio.perteneceADocente(8L, 5L))
+                .thenReturn(true);
 
         servicio = new SituacionExcepcionalEvidenciaServicio(
                 repositorio,
-                almacenamiento
+                almacenamiento,
+                examenRepositorio
         );
 
         archivo = new MockMultipartFile(
@@ -46,10 +56,10 @@ class SituacionExcepcionalEvidenciaServicioTest {
         );
 
         var autenticacion = new UsernamePasswordAuthenticationToken(
-                "admin@ejemplo.com",
+                "docente@ejemplo.com",
                 null,
                 List.of(new SimpleGrantedAuthority(
-                        "ROLE_ADMINISTRADOR"
+                        "ROLE_DOCENTE"
                 ))
         );
 
@@ -57,7 +67,7 @@ class SituacionExcepcionalEvidenciaServicioTest {
 
         SecurityContextHolder.getContext()
                 .setAuthentication(autenticacion);
-    }
+        }
 
     @AfterEach
     void limpiar() {
@@ -67,6 +77,9 @@ class SituacionExcepcionalEvidenciaServicioTest {
     @Test
     void adjuntaEvidenciaCorrectamente() {
         SituacionExcepcional situacion = new SituacionExcepcional();
+        Examen examen = new Examen();
+        examen.setIdExamen(8L);
+        situacion.setExamen(examen);
         situacion.setIdSituacion(15L);
 
         String referencia = "situaciones/15/archivo.pdf";
@@ -90,6 +103,9 @@ class SituacionExcepcionalEvidenciaServicioTest {
     @Test
     void rechazaEvidenciaDuplicada() {
         SituacionExcepcional situacion = new SituacionExcepcional();
+        Examen examen = new Examen();
+        examen.setIdExamen(8L);
+        situacion.setExamen(examen);
         situacion.setEvidenciaReferencia("situaciones/15/existente.pdf");
 
         when(repositorio.bloquearParaAdjuntar(15L))
@@ -135,6 +151,9 @@ class SituacionExcepcionalEvidenciaServicioTest {
     @Test
     void permiteDescargarEvidenciaExistente() {
         SituacionExcepcional situacion = new SituacionExcepcional();
+        Examen examen = new Examen();
+        examen.setIdExamen(8L);
+        situacion.setExamen(examen);
         situacion.setEvidenciaReferencia("situaciones/15/archivo.pdf");
 
         when(repositorio.findById(15L))
@@ -167,4 +186,85 @@ class SituacionExcepcionalEvidenciaServicioTest {
 
         verifyNoInteractions(repositorio, almacenamiento);
     }
+
+    @Test
+        void rechazaAdjuntarEvidenciaDeExamenAjeno() {
+        Examen examen = new Examen();
+        examen.setIdExamen(9L);
+
+        SituacionExcepcional situacion = new SituacionExcepcional();
+        situacion.setIdSituacion(15L);
+        situacion.setExamen(examen);
+
+        when(repositorio.bloquearParaAdjuntar(15L))
+                .thenReturn(Optional.of(situacion));
+
+        when(examenRepositorio.perteneceADocente(9L, 5L))
+                .thenReturn(false);
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> servicio.adjuntar(15L, archivo)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verifyNoInteractions(almacenamiento);
+        verify(repositorio, never()).saveAndFlush(any());
+        }
+
+        @Test
+        void rechazaDescargarEvidenciaDeExamenAjeno() {
+        Examen examen = new Examen();
+        examen.setIdExamen(9L);
+
+        SituacionExcepcional situacion = new SituacionExcepcional();
+        situacion.setIdSituacion(15L);
+        situacion.setExamen(examen);
+        situacion.setEvidenciaReferencia("situaciones/15/archivo.pdf");
+
+        when(repositorio.findById(15L))
+                .thenReturn(Optional.of(situacion));
+
+        when(examenRepositorio.perteneceADocente(9L, 5L))
+                .thenReturn(false);
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> servicio.descargar(15L)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verifyNoInteractions(almacenamiento);
+        }
+
+        @Test
+        void rechazaAdministrador() {
+        var autenticacion = new UsernamePasswordAuthenticationToken(
+                "admin@ejemplo.com",
+                null,
+                List.of(new SimpleGrantedAuthority(
+                        "ROLE_ADMINISTRADOR"
+                ))
+        );
+
+        autenticacion.setDetails(6L);
+
+        SecurityContextHolder.getContext()
+                .setAuthentication(autenticacion);
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> servicio.adjuntar(15L, archivo)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+
+        verifyNoInteractions(
+                repositorio,
+                almacenamiento,
+                examenRepositorio
+        );
+        }
 }

@@ -2,6 +2,9 @@ package com.lacomarcasoft.service;
 
 import com.lacomarcasoft.modelo.QrExamenEstudiante;
 import com.lacomarcasoft.modelo.Usuario;
+import com.lacomarcasoft.modelo.Examen;
+import java.time.ZoneId;
+import java.time.LocalDateTime;
 import com.lacomarcasoft.repository.QrExamenEstudianteRepositorio;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -54,6 +57,17 @@ public class IdentificacionQrServicio {
             );
         }
 
+        return resolver(idExamen, token).estudiante();
+    }
+
+    public record LecturaQr(String nombreExamen, java.time.OffsetDateTime fin, ConsultaIngresoServicio.EstudianteIdentificado estudiante) {}
+
+    @Transactional(readOnly = true)
+    public LecturaQr identificarPorToken(String token) {
+        return resolver(null, token);
+    }
+
+    private LecturaQr resolver(Long idExamen, String token) {
         String tokenLimpio = token == null ? "" : token.strip();
 
         if (tokenLimpio.isEmpty()) {
@@ -70,7 +84,7 @@ public class IdentificacionQrServicio {
             );
         }
 
-        accesoExamenDocente.verificarExamenActual(idExamen);
+        if (idExamen != null) accesoExamenDocente.verificarExamenActual(idExamen);
 
         String hash = qrExamenServicio.calcularHash(tokenLimpio);
 
@@ -80,6 +94,13 @@ public class IdentificacionQrServicio {
                         "Codigo QR no registrado"
                 ));
 
+        if (idExamen == null) {
+            if (qr.getExamen() == null || qr.getExamen().getIdExamen() == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El QR no tiene examen asociado");
+            }
+            idExamen = qr.getExamen().getIdExamen();
+            accesoExamenDocente.verificarExamenActual(idExamen);
+        }
         if (!Boolean.FALSE.equals(qr.getRevocado())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -145,11 +166,21 @@ public class IdentificacionQrServicio {
             );
         }
 
+        Examen examen = qr.getExamen();
+        var inicio = examen.inicioProgramado();
+        var fin = examen.finProgramado();
+        var zona = ZoneId.of("America/La_Paz");
+        var ahora = LocalDateTime.now(zona);
+        if (!("ACTIVO".equals(examen.getEstado()) || "PROGRAMADO".equals(examen.getEstado()))
+                || inicio == null || fin == null || ahora.isBefore(inicio) || !ahora.isBefore(fin)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El examen está inactivo o fuera de horario");
+        }
+
         boolean asociadoAlExamen = Boolean.TRUE.equals(
                 jdbc.queryForObject("""
                     SELECT EXISTS (
                         SELECT 1
-                        FROM academico.examen e
+                        FROM academico.examen_visible e
                         JOIN academico.materia_estudiante me
                             ON me.id_materia = e.id_materia
                         WHERE e.id_examen = ?
@@ -168,7 +199,7 @@ public class IdentificacionQrServicio {
 
         String fotoPerfil = estudiante.getFotoPerfil();
 
-        return new ConsultaIngresoServicio.EstudianteIdentificado(
+        return new LecturaQr(qr.getExamen().getNombreExamen(), fin.atZone(zona).toOffsetDateTime(), new ConsultaIngresoServicio.EstudianteIdentificado(
                 idExamen,
                 estudiante.getIdUsuario(),
                 estudiante.getCarnetIdentidad(),
@@ -176,7 +207,7 @@ public class IdentificacionQrServicio {
                 nombreCompleto,
                 asociadoAlExamen,
                 fotoPerfil != null && !fotoPerfil.isBlank()
-        );
+        ));
     }
 
     @Transactional(readOnly = true)
@@ -198,7 +229,7 @@ public class IdentificacionQrServicio {
                         Boolean.TRUE.equals(jdbc.queryForObject("""
                             SELECT EXISTS (
                                 SELECT 1
-                                FROM academico.examen e
+                                FROM academico.examen_visible e
                                 JOIN academico.materia_estudiante me
                                     ON me.id_materia = e.id_materia
                                 WHERE e.id_examen = ?

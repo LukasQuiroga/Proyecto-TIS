@@ -91,7 +91,7 @@ private ValidacionHabilitacionRespuesta consultarEstado(
                     h.motivo_personalizado,
                     mi.motivo
                 ) AS motivo
-            FROM academico.examen e
+            FROM academico.examen_visible e
             JOIN academico.materia_estudiante me
                 ON me.id_materia = e.id_materia
                 AND me.id_estudiante = ?

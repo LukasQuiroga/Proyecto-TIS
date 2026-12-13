@@ -83,6 +83,8 @@ public class SecurityConfig {
                 )
             )
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, "/api/ingresos/historial", "/api/ingresos/historial/**")
+                .access(new WebExpressionAuthorizationManager("hasRole('DOCENTE') or hasAuthority('GENERAR_REPORTES')"))
                 .requestMatchers(
                     "/api/auth/login",
                     "/api/auth/recuperacion/**",
@@ -181,7 +183,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/situaciones-excepcionales",
                     "/api/situaciones-excepcionales/**"
-                ).hasRole("ADMINISTRADOR")
+                ).hasRole("DOCENTE")
 
                 .requestMatchers("/api/logs/**")
                 .hasAuthority("VER_AUDITORIA")

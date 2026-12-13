@@ -33,7 +33,7 @@ class IntentoIngresoNoAutorizadoServicioTest {
     void preparar() {
         jdbc = mock(JdbcTemplate.class);
         acceso = mock(AccesoExamenDocenteServicio.class);
-        servicio = new IntentoIngresoNoAutorizadoServicio(jdbc, acceso);
+        servicio = new IntentoIngresoNoAutorizadoServicio(jdbc, acceso, mock(org.springframework.context.ApplicationEventPublisher.class));
     }
 
     private IntentoIngresoNoAutorizadoServicio.Intento incidenciaPendiente() {

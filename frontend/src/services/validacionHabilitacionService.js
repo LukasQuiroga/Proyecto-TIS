@@ -2,7 +2,6 @@ import api from "./api";
 import {
   buscarCodigoQrOffline,
   buscarEstudianteIdentificadoOffline,
-  obtenerRespuestaGet,
 } from "../offline/cacheApi.js";
 
 export async function obtenerExamenesIngreso() {
@@ -10,7 +9,7 @@ export async function obtenerExamenesIngreso() {
   return data;
 }
 
-export async function obtenerEstudiantesIngreso(idExamen) {
+async function obtenerEstudiantesIngreso(idExamen) {
   const { data } = await api.get(
     "/ingresos/examenes/" + idExamen + "/estudiantes",
   );
@@ -24,16 +23,6 @@ export async function consultarHabilitacion(idExamen, idEstudiante) {
       "/estudiantes/" +
       idEstudiante +
       "/habilitacion",
-  );
-  return data;
-}
-
-export async function identificarEstudiantePorDocumento(idExamen, documento) {
-  const { data } = await api.get(
-    "/ingresos/examenes/" + idExamen + "/identificar-documento",
-    {
-      params: { documento: documento.trim() },
-    },
   );
   return data;
 }
@@ -58,48 +47,41 @@ export async function identificarEstudiantePorDocumentoSinExamen(documento) {
     data = await buscarEstudianteEnPadronOffline("documento", documento);
   }
 
-  await prepararIngresoOffline(data.idEstudiante);
+  void prepararIngresoOffline(data.idEstudiante);
 
   return data;
 }
 
-export async function identificarEstudiantePorCodigo(idExamen, codigo) {
-  const { data } = await api.get(
-    "/ingresos/examenes/" + idExamen + "/identificar-codigo",
-    {
-      params: { codigo: codigo.trim() },
-    },
-  );
-  return data;
-}
-
-export async function identificarEstudiantePorQr(idExamen, token) {
+export async function identificarEstudiantePorQr(token) {
   let data;
 
   if (!navigator.onLine) {
-    data = await identificarQrDesdeCache(idExamen, token);
+    data = await identificarQrDesdeCache(token);
   } else {
     try {
-      const respuesta = await api.post(
-        `/ingresos/examenes/${idExamen}/identificar-qr`,
-        { token },
-      );
-      data = respuesta.data;
+      const respuesta = await api.post("/ingresos/examenes/identificar-qr", {
+        token,
+      });
+      data = {
+        ...respuesta.data.estudiante,
+        nombreExamen: respuesta.data.nombreExamen,
+        fin: respuesta.data.fin,
+      };
     } catch (error) {
       if (!(error.code === "ERR_NETWORK" || error.response?.status >= 500)) {
         throw error;
       }
-      data = await identificarQrDesdeCache(idExamen, token);
+      data = await identificarQrDesdeCache(token);
     }
   }
 
   if (navigator.onLine)
-    await prepararIngresoOffline(data.idEstudiante, [idExamen]);
+    void prepararIngresoOffline(data.idEstudiante, [data.idExamen]);
   return data;
 }
 
-async function identificarQrDesdeCache(idExamen, token) {
-  const codigo = await buscarCodigoQrOffline(idExamen, token);
+async function identificarQrDesdeCache(token) {
+  const codigo = await buscarCodigoQrOffline(token);
   if (!codigo) {
     const error = new Error(
       "Este código QR no se descargó previamente en este dispositivo.",
@@ -109,7 +91,15 @@ async function identificarQrDesdeCache(idExamen, token) {
     throw error;
   }
 
+  const vigentes = await obtenerExamenesIdentificacionDocumento();
+  const examen = vigentes.find(
+    (e) => Number(e.idExamen) === Number(codigo.idExamen),
+  );
+  if (!examen) {
+    throw new Error("El examen está inactivo o fuera de horario.");
+  }
   return {
+    fin: examen.fin,
     idExamen: Number(codigo.idExamen),
     idEstudiante: Number(codigo.idEstudiante),
     nombreEstudiante: codigo.nombreEstudiante,
@@ -149,16 +139,6 @@ export async function consultarIngresoRegistrado(idExamen, idEstudiante) {
     "/ingresos/examenes/" + idExamen + "/estudiantes/" + idEstudiante,
   );
   return data;
-}
-
-export async function registrarIntentoIngresoDuplicado(idExamen, idEstudiante) {
-  await api.post(
-    "/ingresos/examenes/" +
-      idExamen +
-      "/estudiantes/" +
-      idEstudiante +
-      "/intentos-duplicados",
-  );
 }
 
 export async function registrarIntentoIngresoDuplicadoConFoto(
@@ -222,102 +202,8 @@ export async function registrarIngresoExamen(
   return data;
 }
 
-export async function listarIngresosRegistrados(filtros = {}) {
-  const { q, idExamen, fecha, metodoRegistro } = filtros;
-  const params = {};
-
-  if (q && q.trim() !== "") params.q = q.trim();
-
-  if (idExamen !== undefined && idExamen !== null && idExamen !== "")
-    params.idExamen = idExamen;
-
-  if (fecha) params.fecha = fecha;
-
-  if (metodoRegistro) params.metodoRegistro = metodoRegistro;
-
-  const url = "/ingresos/examenes/registrados";
-  if (!navigator.onLine) {
-    return obtenerIngresosRegistradosDesdeCache(url, params);
-  }
-
-  try {
-    const { data } = await api.get(url, { params });
-    return data;
-  } catch (error) {
-    const locales = await obtenerIngresosRegistradosDesdeCache(url, params);
-    if (locales) return locales;
-    throw error;
-  }
-}
-
-async function obtenerIngresosRegistradosDesdeCache(url, filtros) {
-  const paramsBase = filtros.idExamen ? { idExamen: filtros.idExamen } : {};
-  const respuesta = await obtenerRespuestaGet({
-    baseURL: api.defaults.baseURL,
-    url,
-    method: "get",
-    params: paramsBase,
-  });
-  if (!Array.isArray(respuesta?.data)) return null;
-
-  const normalizar = (valor) =>
-    String(valor ?? "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLocaleLowerCase();
-  const fechaLocal = (valor) => {
-    if (!valor) return "";
-    const fecha = new Date(valor);
-    if (Number.isNaN(fecha.getTime())) return "";
-    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
-    const dia = String(fecha.getDate()).padStart(2, "0");
-    return `${fecha.getFullYear()}-${mes}-${dia}`;
-  };
-  const busqueda = normalizar(filtros.q).trim();
-
-  return respuesta.data.filter((ingreso) => {
-    const coincideBusqueda =
-      !busqueda ||
-      [
-        ingreso.codigoUniversitario,
-        ingreso.nombreEstudiante,
-        ingreso.nombreExamen,
-        ingreso.ambiente,
-      ].some((campo) => normalizar(campo).includes(busqueda));
-    const coincideFecha =
-      !filtros.fecha || fechaLocal(ingreso.fechaHoraIngreso) === filtros.fecha;
-    const coincideMetodo =
-      !filtros.metodoRegistro ||
-      ingreso.metodoRegistro === filtros.metodoRegistro;
-    return coincideBusqueda && coincideFecha && coincideMetodo;
-  });
-}
-
-export async function registrarIngreso(idExamen, idEstudiante) {
-  const { data } = await api.post(
-    "/ingresos/examenes/" + idExamen + "/ingresos",
-    { idEstudiante },
-  );
-  return data;
-}
-
 export async function obtenerIngresoRegistrado(idIngreso) {
   const { data } = await api.get("/ingresos/examenes/registrados/" + idIngreso);
-  return data;
-}
-
-export async function actualizarIngresoRegistrado(idIngreso, payload) {
-  const { data } = await api.put(
-    "/ingresos/examenes/registrados/" + idIngreso,
-    payload,
-  );
-  return data;
-}
-
-export async function listarIntentosNoAutorizados(filtros = {}) {
-  const { data } = await api.get("/ingresos/examenes/intentos-no-autorizados", {
-    params: filtros,
-  });
   return data;
 }
 
@@ -335,17 +221,11 @@ export async function obtenerExamenesIdentificacionDocumento() {
   const { data } = await api.get(
     "/ingresos/examenes/identificar-documento/examenes",
   );
-  return data;
-}
-
-export async function consultarHabilitacionPorDocumento(
-  idExamen,
-  idEstudiante,
-) {
-  const { data } = await api.get(
-    `/ingresos/examenes/identificar-documento/${idExamen}/estudiantes/${idEstudiante}/habilitacion`,
+  const ahora = Date.now();
+  return data.filter(
+    (examen) =>
+      Date.parse(examen.inicio) <= ahora && ahora < Date.parse(examen.fin),
   );
-  return data;
 }
 
 export async function identificarEstudiantePorCodigoSinExamen(codigo) {
@@ -367,7 +247,7 @@ export async function identificarEstudiantePorCodigoSinExamen(codigo) {
     data = await buscarEstudianteEnPadronOffline("codigo", codigo);
   }
 
-  await prepararIngresoOffline(data.idEstudiante);
+  void prepararIngresoOffline(data.idEstudiante);
 
   return data;
 }

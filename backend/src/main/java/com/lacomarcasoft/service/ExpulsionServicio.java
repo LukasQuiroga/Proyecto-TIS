@@ -55,7 +55,6 @@ public class ExpulsionServicio {
                 || solicitud.idExamen() <= 0
                 || solicitud.idEstudiante() == null
                 || solicitud.idEstudiante() <= 0
-                || solicitud.fechaHoraExpulsion() == null
                 || solicitud.motivo() == null
                 || solicitud.motivo().isBlank()
                 || solicitud.motivo().length() > 200) {
@@ -79,32 +78,16 @@ public class ExpulsionServicio {
 
         Examen examen = examenes.getReferenceById(idExamen);
 
-        if (examen.getFechaExamen() == null
-                || examen.getHoraInicio() == null
-                || examen.getHoraFin() == null) {
-
+        LocalDateTime inicioExamen = examen.inicioProgramado();
+        LocalDateTime finExamen = examen.finProgramado();
+        if (inicioExamen == null || finExamen == null) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "El examen no tiene un horario configurado"
             );
         }
 
-        LocalDateTime inicioExamen = LocalDateTime.of(
-                examen.getFechaExamen(),
-                examen.getHoraInicio()
-        );
-
-        LocalDateTime finExamen = LocalDateTime.of(
-                examen.getFechaExamen(),
-                examen.getHoraFin()
-        );
-
-        LocalDateTime fechaHoraExpulsion =
-                solicitud.fechaHoraExpulsion()
-                        .atZoneSameInstant(
-                                ZoneId.of("America/La_Paz")
-                        )
-                        .toLocalDateTime();
+        LocalDateTime fechaHoraExpulsion = examenes.horaRegistroBolivia();
 
         if (!finExamen.isAfter(inicioExamen)
                 || fechaHoraExpulsion.isBefore(inicioExamen)
@@ -150,7 +133,7 @@ public class ExpulsionServicio {
         expulsion.setExamen(examen);
         expulsion.setEstudiante(usuarios.getReferenceById(idEstudiante));
         expulsion.setResponsable(usuarios.getReferenceById(idResponsable));
-        expulsion.setFechaHoraExpulsion(solicitud.fechaHoraExpulsion());
+        expulsion.setFechaHoraExpulsion(fechaHoraExpulsion.atZone(ZoneId.of("America/La_Paz")).toOffsetDateTime());
         expulsion.setMotivo(solicitud.motivo().trim());
 
         String observaciones = solicitud.observaciones();

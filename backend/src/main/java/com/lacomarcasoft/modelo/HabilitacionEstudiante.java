@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("id_examen IN (SELECT ev.id_examen FROM academico.examen_visible ev)")
 @Table(name = "habilitacion_estudiante", schema = "academico")
 public class HabilitacionEstudiante {
     @EmbeddedId

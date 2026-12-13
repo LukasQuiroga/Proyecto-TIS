@@ -6,8 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-import java.time.OffsetDateTime;
-
 public record RegistrarExpulsionSolicitud(
 
     @NotNull
@@ -17,9 +15,6 @@ public record RegistrarExpulsionSolicitud(
     @NotNull
     @Positive
     Long idEstudiante,
-
-    @NotNull
-    OffsetDateTime fechaHoraExpulsion,
 
     @NotBlank
     @Size(max = 200)

@@ -24,7 +24,7 @@ public class ConsultaIngresoServicio {
                 EXISTS (
                     SELECT 1
                     FROM academico.examen_auxiliar ea
-                    JOIN academico.examen e
+                    JOIN academico.examen_visible e
                         ON e.id_examen = ea.id_examen
                     JOIN academico.materia_estudiante me
                         ON me.id_materia = e.id_materia
@@ -33,7 +33,7 @@ public class ConsultaIngresoServicio {
                 )
                 OR EXISTS (
                     SELECT 1
-                    FROM academico.examen e2
+                    FROM academico.examen_visible e2
                     JOIN academico.materia_estudiante me2
                         ON me2.id_materia = e2.id_materia
                     WHERE e2.id_auxiliar = ?
@@ -59,6 +59,9 @@ public class ConsultaIngresoServicio {
             String materia,
             String estado
     ) {}
+
+    public record ExamenEnCurso(Long idExamen, String codigo, String nombreExamen, String materia,
+            java.time.OffsetDateTime inicio, java.time.OffsetDateTime fin) {}
 
     public record EstudianteDisponible(
             Long idEstudiante,
@@ -137,7 +140,7 @@ public class ConsultaIngresoServicio {
                         e.nombre_examen,
                         e.estado,
                         CONCAT(a.nombre_asignatura, ' - Grupo ', m.grupo) AS materia
-                    FROM academico.examen e
+                    FROM academico.examen_visible e
                     JOIN academico.materia m
                         ON m.id_materia = e.id_materia
                     JOIN academico.asignatura a
@@ -190,7 +193,7 @@ public class ConsultaIngresoServicio {
                         e.nombre_examen,
                         e.estado,
                         CONCAT(a.nombre_asignatura, ' - Grupo ', m.grupo) AS materia
-                    FROM academico.examen e
+                    FROM academico.examen_visible e
                     JOIN academico.materia m
                         ON m.id_materia = e.id_materia
                     JOIN academico.asignatura a
@@ -209,7 +212,7 @@ public class ConsultaIngresoServicio {
                     e.nombre_examen,
                     e.estado,
                     CONCAT(a.nombre_asignatura, ' - Grupo ', m.grupo) AS materia
-                FROM academico.examen e
+                FROM academico.examen_visible e
                 JOIN academico.materia m
                     ON m.id_materia = e.id_materia
                 JOIN academico.asignatura a
@@ -248,8 +251,21 @@ public class ConsultaIngresoServicio {
     }
 
     @Transactional(readOnly = true)
-    public List<ExamenDisponible> listarExamenesIdentificacionDocumento() {
-        return listarExamenes();
+    public List<ExamenEnCurso> listarExamenesIdentificacionDocumento() {
+        Long usuario = accesoExamenDocente.obtenerResponsableControlIngreso();
+        return jdbc.query("""
+            SELECT e.id_examen, e.codigo, e.nombre_examen,
+                   CONCAT(a.nombre_asignatura, ' - Grupo ', m.grupo) AS materia, e.inicio, e.fin
+            FROM %s e
+            JOIN academico.materia m USING (id_materia)
+            JOIN academico.asignatura a USING (id_asignatura)
+            WHERE m.id_docente = ? OR e.id_auxiliar = ? OR EXISTS (
+                SELECT 1 FROM academico.examen_auxiliar ea
+                WHERE ea.id_examen = e.id_examen AND ea.id_usuario = ?)
+            ORDER BY e.inicio DESC, e.id_examen DESC
+            """.formatted(HorarioAsistencia.EXAMENES_EN_CURSO), (rs, fila) -> new ExamenEnCurso(rs.getLong(1), rs.getString(2), rs.getString(3),
+                rs.getString(4), rs.getObject(5, java.time.OffsetDateTime.class),
+                rs.getObject(6, java.time.OffsetDateTime.class)), usuario, usuario, usuario);
     }
 
     @Transactional(readOnly = true)
@@ -266,7 +282,7 @@ public class ConsultaIngresoServicio {
         boolean existe = Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1
-                    FROM academico.examen
+                    FROM academico.examen_visible
                     WHERE id_examen = ?
                 )
                 """,
@@ -286,7 +302,7 @@ public class ConsultaIngresoServicio {
                     u.id_usuario,
                     u.codigo_sis,
                     TRIM(CONCAT(u.nombre, ' ', u.apellido)) AS nombre_estudiante
-                FROM academico.examen e
+                FROM academico.examen_visible e
                 JOIN academico.materia_estudiante me
                     ON me.id_materia = e.id_materia
                 JOIN seguridad.usuario u
@@ -327,7 +343,7 @@ public class ConsultaIngresoServicio {
                 jdbc.queryForObject("""
                         SELECT EXISTS (
                             SELECT 1
-                            FROM academico.examen
+                            FROM academico.examen_visible
                             WHERE id_examen = ?
                         )
                         """,
@@ -352,7 +368,7 @@ public class ConsultaIngresoServicio {
                         AS nombre_estudiante,
                     EXISTS (
                         SELECT 1
-                        FROM academico.examen e
+                        FROM academico.examen_visible e
                         JOIN academico.materia_estudiante me
                             ON me.id_materia = e.id_materia
                         WHERE e.id_examen = ?
@@ -530,7 +546,7 @@ public class ConsultaIngresoServicio {
         accesoExamenDocente.verificarExamenActual(idExamen);
 
         boolean existe = Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM academico.examen WHERE id_examen = ?)
+                SELECT EXISTS (SELECT 1 FROM academico.examen_visible WHERE id_examen = ?)
                 """, Boolean.class, idExamen));
 
         if (!existe) {
@@ -545,7 +561,7 @@ public class ConsultaIngresoServicio {
                        u.foto_perfil,
                        TRIM(CONCAT(u.nombre, ' ', u.apellido)) AS nombre_estudiante,
                        EXISTS (
-                           SELECT 1 FROM academico.examen e
+                           SELECT 1 FROM academico.examen_visible e
                            JOIN academico.materia_estudiante me
                              ON me.id_materia = e.id_materia
                            WHERE e.id_examen = ?
@@ -660,7 +676,7 @@ public class ConsultaIngresoServicio {
         boolean permitido = Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1
-                    FROM academico.examen e
+                    FROM academico.examen_visible e
                     JOIN academico.materia_estudiante me
                         ON me.id_materia = e.id_materia
                     JOIN seguridad.usuario u

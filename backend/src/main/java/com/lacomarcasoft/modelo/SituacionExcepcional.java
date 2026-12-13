@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("id_examen IN (SELECT ev.id_examen FROM academico.examen_visible ev)")
 @Table(name = "situacion_excepcional", schema = "academico")
 public class SituacionExcepcional {
 
