@@ -30,7 +30,7 @@ public class IdentificacionCodigoControlador {
             EXISTS (
                 SELECT 1
                 FROM academico.examen_auxiliar ea
-                JOIN academico.examen e
+                JOIN academico.examen_visible e
                     ON e.id_examen = ea.id_examen
                 JOIN academico.materia_estudiante me
                     ON me.id_materia = e.id_materia
@@ -39,7 +39,7 @@ public class IdentificacionCodigoControlador {
             )
             OR EXISTS (
                 SELECT 1
-                FROM academico.examen e2
+                FROM academico.examen_visible e2
                 JOIN academico.materia_estudiante me2
                     ON me2.id_materia = e2.id_materia
                 WHERE e2.id_auxiliar = ?

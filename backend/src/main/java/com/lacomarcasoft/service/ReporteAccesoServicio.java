@@ -48,6 +48,10 @@ public class ReporteAccesoServicio {
     public void validarAccesoExamen(Long idExamen) {
         Long idDocente = obtenerIdDocenteSiCorresponde();
 
+        if (idDocente == null && (idExamen == null || !examenRepositorio.existsById(idExamen))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Examen no encontrado");
+        }
+
         if (idDocente != null
                 && (idExamen == null
                 || !examenRepositorio.perteneceADocente(idExamen, idDocente))) {

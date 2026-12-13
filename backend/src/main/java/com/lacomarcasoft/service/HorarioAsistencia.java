@@ -9,7 +9,7 @@ final class HorarioAsistencia {
          FROM (
              SELECT e.*, (e.fecha_examen + e.hora_inicio) AT TIME ZONE 'America/La_Paz' AS inicio,
                     (e.fecha_examen + e.hora_fin) AT TIME ZONE 'America/La_Paz' AS fin
-             FROM academico.examen e
+             FROM academico.examen_visible e
              WHERE e.estado IN ('ACTIVO', 'PROGRAMADO')
          ) horario
          WHERE horario.inicio <= statement_timestamp() AND statement_timestamp() < horario.fin)

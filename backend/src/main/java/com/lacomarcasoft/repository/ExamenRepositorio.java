@@ -87,19 +87,20 @@ public interface ExamenRepositorio extends JpaRepository<Examen, Long> {
         """)
     Optional<Examen> obtenerDetalle(@Param("id") Long id);
 
-    @Query("""
-        SELECT COUNT(e) > 0
-        FROM Examen e
+    // El índice único también reserva los códigos de exámenes eliminados.
+    @Query(value = """
+        SELECT COUNT(*) > 0
+        FROM academico.examen e
         WHERE UPPER(TRIM(e.codigo)) = UPPER(TRIM(:codigo))
-        """)
+        """, nativeQuery = true)
     boolean existeCodigo(@Param("codigo") String codigo);
 
-    @Query("""
-        SELECT COUNT(e) > 0
-        FROM Examen e
+    @Query(value = """
+        SELECT COUNT(*) > 0
+        FROM academico.examen e
         WHERE UPPER(TRIM(e.codigo)) = UPPER(TRIM(:codigo))
-          AND e.idExamen <> :id
-        """)
+          AND e.id_examen <> :id
+        """, nativeQuery = true)
     boolean existeCodigoExcepto(
             @Param("codigo") String codigo,
             @Param("id") Long id

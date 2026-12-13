@@ -180,7 +180,7 @@ public class IdentificacionQrServicio {
                 jdbc.queryForObject("""
                     SELECT EXISTS (
                         SELECT 1
-                        FROM academico.examen e
+                        FROM academico.examen_visible e
                         JOIN academico.materia_estudiante me
                             ON me.id_materia = e.id_materia
                         WHERE e.id_examen = ?
@@ -229,7 +229,7 @@ public class IdentificacionQrServicio {
                         Boolean.TRUE.equals(jdbc.queryForObject("""
                             SELECT EXISTS (
                                 SELECT 1
-                                FROM academico.examen e
+                                FROM academico.examen_visible e
                                 JOIN academico.materia_estudiante me
                                     ON me.id_materia = e.id_materia
                                 WHERE e.id_examen = ?

@@ -18,7 +18,7 @@ public class EstadoAutomaticoExamenServicio {
     @Transactional
     public void finalizarExamenes() {
         jdbc.update("""
-                UPDATE academico.examen
+                UPDATE academico.examen_visible
                 SET estado = 'INACTIVO'
                 WHERE estado = 'ACTIVO'
                   AND fecha_examen IS NOT NULL

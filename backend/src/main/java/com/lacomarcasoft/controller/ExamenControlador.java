@@ -180,8 +180,7 @@ public class ExamenControlador {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id, Authentication authentication,
                                          HttpServletRequest request) {
-        eliminacion.eliminar(id, idDocenteEscritura(authentication));
-        auditoria.registrar(authentication, request, "ELIMINAR_EXAMEN", "Eliminación del examen #" + id);
+        eliminacion.eliminar(id, idDocenteEscritura(authentication), request);
         return ResponseEntity.noContent().build();
     }
 

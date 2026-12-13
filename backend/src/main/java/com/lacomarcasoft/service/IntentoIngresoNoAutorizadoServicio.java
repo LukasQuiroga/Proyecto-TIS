@@ -83,7 +83,7 @@ public class IntentoIngresoNoAutorizadoServicio {
                    u.carnet_identidad AS carnet_identidad,
                    u.codigo_sis AS codigo_sis
             FROM academico.intento_ingreso_no_autorizado i
-            JOIN academico.examen e ON e.id_examen = i.id_examen
+            JOIN academico.examen_visible e ON e.id_examen = i.id_examen
             JOIN academico.materia m ON m.id_materia = e.id_materia
             LEFT JOIN seguridad.usuario u ON u.id_usuario = i.id_estudiante
             LEFT JOIN academico.habilitacion_estudiante h
@@ -166,7 +166,7 @@ public class IntentoIngresoNoAutorizadoServicio {
                    u.carnet_identidad AS carnet_identidad,
                    u.codigo_sis AS codigo_sis
             FROM academico.intento_ingreso_no_autorizado i
-            JOIN academico.examen e ON e.id_examen = i.id_examen
+            JOIN academico.examen_visible e ON e.id_examen = i.id_examen
             JOIN academico.materia m ON m.id_materia = e.id_materia
             LEFT JOIN seguridad.usuario u ON u.id_usuario = i.id_estudiante
             LEFT JOIN academico.habilitacion_estudiante h

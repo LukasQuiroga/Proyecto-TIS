@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("eliminado_en IS NULL")
 @Table(name = "examen", schema = "academico")
 public class Examen {
 

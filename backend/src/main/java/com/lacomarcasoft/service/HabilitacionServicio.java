@@ -638,7 +638,7 @@ public class HabilitacionServicio {
 
         List<Long> ids = jdbc.queryForList("""
             SELECT id_examen
-            FROM academico.examen
+            FROM academico.examen_visible
             WHERE UPPER(TRIM(codigo)) = UPPER(TRIM(?))
             LIMIT 2
             """, Long.class, codigo.trim());
