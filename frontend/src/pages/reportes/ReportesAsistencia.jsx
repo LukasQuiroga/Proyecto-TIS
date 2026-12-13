@@ -1,3 +1,4 @@
+import api from '../../services/api'
 import { useEffect, useMemo, useState } from 'react'
 import {
   FiAlertCircle,
@@ -17,6 +18,8 @@ import {
   descargarReporteAusentesExcel,
   descargarReporteAusentesPdf,
   generarReporteAsistencia,
+  generarReporteAusentes,
+  mensajeErrorReporte,
   listarExamenesParaReporte,
   listarHistorialAusentes,
   listarHistorialReportes,
@@ -76,13 +79,33 @@ function descargarBlob(blob, nombre) {
   URL.revokeObjectURL(url)
 }
 
-function descargarAusentesCsv(reporte) {
+const rutaExpulsados = '/reportes/expulsados'
+const fechaExpulsion = (valor) => new Date(valor).toLocaleString('es-BO', {
+  timeZone: 'America/La_Paz'
+})
+
+async function archivoExpulsados(id, formato) {
+  const { data } = await api.get(`${rutaExpulsados}/${id}/${formato}`, { responseType: 'blob' })
+  return data
+}
+
+function descargarListadoCsv(reporte, expulsados) {
   const campo = (valor) => {
     const texto = String(valor ?? '')
     const seguro = /^[=+\-@]/.test(texto) ? `'${texto}` : texto
     return `"${seguro.replaceAll('"', '""')}"`
   }
-  const filas = [
+  const filas = expulsados ? [
+    ['Reporte de expulsados'],
+    ['Examen', reporte.nombreExamen, reporte.codigoExamen],
+    ['Asignatura', reporte.asignatura],
+    ['Total de expulsados', reporte.totalExpulsados],
+    [],
+    ['Código SIS', 'Estudiante', 'Fecha y hora', 'Motivo', 'Responsable'],
+    ...reporte.expulsados.map((fila) => [
+      fila.codigo, fila.estudiante, fechaExpulsion(fila.fecha), fila.motivo, fila.responsable
+    ])
+  ] : [
     ['Reporte de ausentes'],
     ['Examen', reporte.nombreExamen],
     ['Asignatura', reporte.asignatura],
@@ -100,7 +123,7 @@ function descargarAusentesCsv(reporte) {
   const contenido = `\uFEFF${filas.map((fila) => fila.map(campo).join(';')).join('\r\n')}`
   descargarBlob(
     new Blob([contenido], { type: 'text/csv;charset=utf-8' }),
-    `reporte-ausentes-${reporte.idReporte}.csv`
+    `reporte-${expulsados ? 'expulsados' : 'ausentes'}-${reporte.idReporte}.csv`
   )
 }
 
@@ -200,11 +223,7 @@ export default function ReportesAsistencia() {
         }
       } catch (err) {
         if (vigente) {
-          setError(
-            err.response?.data?.mensaje ||
-              err.response?.data?.message ||
-              'No se pudieron cargar los exámenes.'
-          )
+          setError(mensajeErrorReporte(err, 'No se pudieron cargar los exámenes.'))
           setExamenes([])
         }
       } finally {
@@ -223,48 +242,27 @@ export default function ReportesAsistencia() {
     let vigente = true
     async function cargar() {
       try {
-        const [reportesAsistencia, reportesHorarios, reportesAusentes, reportesAccesosIncorrectos
-        ] = await Promise.all([
-          listarHistorialReportes(solicitudHistorial.buscar),
-          listarHistorialReportesHorarios(solicitudHistorial.buscar),
-          listarHistorialAusentes(solicitudHistorial.buscar),
-          listarHistorialReportesAccesosIncorrectos(solicitudHistorial.buscar)
-        ])
-
+        const { buscar } = solicitudHistorial
+        const consultas = [
+          ['ASISTENCIA', 'asistencia', listarHistorialReportes(buscar)],
+          ['HORARIOS_INGRESO', 'horarios de ingreso', listarHistorialReportesHorarios(buscar)],
+          ['AUSENTES', 'ausentes', listarHistorialAusentes(buscar)],
+          ['ACCESOS_INCORRECTOS', 'accesos incorrectos', listarHistorialReportesAccesosIncorrectos(buscar)],
+          ['EXPULSADOS', 'expulsados', api.get(`${rutaExpulsados}/historial`, { params: { buscar } })
+            .then(({ data }) => data)]
+        ]
+        const resultados = await Promise.allSettled(consultas.map((consulta) => consulta[2]))
         if (!vigente) return
 
-        const asistencia = (Array.isArray(reportesAsistencia)
-          ? reportesAsistencia
-          : []
-        ).map((item) => ({
-          ...item,
-          tipoReporte: 'ASISTENCIA'
-        }))
-
-        const horarios = (Array.isArray(reportesHorarios)
-          ? reportesHorarios
-          : []
-        ).map((item) => ({
-          ...item,
-          tipoReporte: 'HORARIOS_INGRESO'
-        }))
-
-        const ausentes = (Array.isArray(reportesAusentes)
-          ? reportesAusentes
-          : []
-        ).map((item) => ({ ...item, tipoReporte: 'AUSENTES' }))
-
-        const accesosIncorrectos = (
-          Array.isArray(reportesAccesosIncorrectos)
-            ? reportesAccesosIncorrectos
-            : []
-        ).map((item) => ({
-          ...item,
-          tipoReporte: 'ACCESOS_INCORRECTOS'
-        }))
-
-        const todos = [...asistencia, ...horarios, ...ausentes, ...accesosIncorrectos
-        ].sort((a, b) => {
+        const fallidos = []
+        const todos = resultados.flatMap((resultado, indice) => {
+          const [tipoReporte, nombre] = consultas[indice]
+          if (resultado.status === 'rejected' || !Array.isArray(resultado.value)) {
+            fallidos.push(nombre)
+            return []
+          }
+          return resultado.value.map((item) => ({ ...item, tipoReporte }))
+        }).sort((a, b) => {
           const fechaA = new Date(a.fechaGeneracion).getTime()
           const fechaB = new Date(b.fechaGeneracion).getTime()
 
@@ -272,15 +270,16 @@ export default function ReportesAsistencia() {
         })
 
         setHistorial(todos)
-        setError('')
+        setError(fallidos.length === consultas.length
+          ? 'No se pudo cargar el historial de reportes. Vuelve a intentarlo.'
+          : fallidos.length
+            ? `No se pudo cargar el historial de ${fallidos.join(', ')}. Vuelve a intentarlo.`
+            : '')
+
       } catch (err) {
         if (!vigente) return
 
-        setError(
-          err.response?.data?.mensaje ||
-            err.response?.data?.message ||
-            'No se pudo cargar el historial de reportes.'
-        )
+        setError(mensajeErrorReporte(err, 'No se pudo cargar el historial de reportes.'))
 
         setHistorial([])
       } finally {
@@ -343,12 +342,20 @@ export default function ReportesAsistencia() {
       let data
 
       switch (tipoSeleccionado) {
+        case 'AUSENTES':
+          data = await generarReporteAusentes(idExamen)
+          break
+
         case 'ASISTENCIA':
           data = await generarReporteAsistencia(idExamen)
           break
 
         case 'HORARIOS_INGRESO':
           data = await generarReporteHorarios(idExamen)
+          break
+
+        case 'EXPULSADOS':
+          data = (await api.post(`${rutaExpulsados}/examenes/${idExamen}`)).data
           break
 
         case 'ACCESOS_INCORRECTOS':
@@ -383,12 +390,7 @@ export default function ReportesAsistencia() {
         })
       })
     } catch (err) {
-      setError(
-        err.response?.data?.mensaje ||
-          err.response?.data?.message ||
-          err.message ||
-          'No se pudo generar el reporte.'
-      )
+      setError(mensajeErrorReporte(err, 'No se pudo generar el reporte.'))
     } finally {
       setGenerandoId(null)
     }
@@ -416,6 +418,10 @@ export default function ReportesAsistencia() {
         case 'AUSENTES':
           data = await obtenerReporteAusentes(item.idReporte)
           data = { ...data, idReporte: item.idReporte }
+          break
+
+        case 'EXPULSADOS':
+          data = (await api.get(`${rutaExpulsados}/${item.idReporte}`)).data
           break
 
         case 'ACCESOS_INCORRECTOS':
@@ -448,12 +454,7 @@ export default function ReportesAsistencia() {
         })
       })
     } catch (err) {
-      setError(
-        err.response?.data?.mensaje ||
-          err.response?.data?.message ||
-          err.message ||
-          'No se pudo abrir el reporte.'
-      )
+      setError(mensajeErrorReporte(err, 'No se pudo abrir el reporte.'))
     } finally {
       setAbriendoReporte(false)
     }
@@ -464,8 +465,8 @@ export default function ReportesAsistencia() {
     setDescargando(true)
     setError('')
     try {
-      if (tipoReporteVisualizado === 'AUSENTES') {
-        descargarAusentesCsv(reporte)
+      if (['AUSENTES', 'EXPULSADOS'].includes(tipoReporteVisualizado)) {
+        descargarListadoCsv(reporte, tipoReporteVisualizado === 'EXPULSADOS')
       } else {
         let blob
         let nombreArchivo
@@ -496,12 +497,7 @@ export default function ReportesAsistencia() {
         descargarBlob(blob, nombreArchivo)
       }
     } catch (err) {
-      setError(
-        err.response?.data?.mensaje ||
-          err.response?.data?.message ||
-          err.message ||
-          'No se pudo descargar el reporte.'
-      )
+      setError(mensajeErrorReporte(err, 'No se pudo descargar el reporte.'))
     } finally {
       setDescargando(false)
     }
@@ -538,6 +534,11 @@ export default function ReportesAsistencia() {
           nombreArchivo = `reporte-horarios-${reporte.idReporte}.xlsx`;
           break;
 
+        case "EXPULSADOS":
+          blob = await archivoExpulsados(reporte.idReporte, "excel");
+          nombreArchivo = `reporte-expulsados-${reporte.idReporte}.xlsx`;
+          break;
+
         case "ACCESOS_INCORRECTOS":
           blob = await descargarReporteAccesosIncorrectosExcel(reporte.idReporte);
           nombreArchivo = `reporte-accesos-incorrectos-${reporte.idReporte}.xlsx`;
@@ -549,12 +550,7 @@ export default function ReportesAsistencia() {
 
       descargarBlob(blob, nombreArchivo);
     } catch (err) {
-      setError(
-        err.response?.data?.mensaje ||
-          err.response?.data?.message ||
-          err.message ||
-          "No se pudo exportar el reporte a Excel.",
-      );
+      setError(mensajeErrorReporte(err, "No se pudo exportar el reporte a Excel."));
     } finally {
       setDescargandoExcel(false);
     }
@@ -591,6 +587,11 @@ export default function ReportesAsistencia() {
           nombreArchivo = `reporte-horarios-${reporte.idReporte}.pdf`;
           break;
 
+        case "EXPULSADOS":
+          blob = await archivoExpulsados(reporte.idReporte, "pdf");
+          nombreArchivo = `reporte-expulsados-${reporte.idReporte}.pdf`;
+          break;
+
         case "ACCESOS_INCORRECTOS":
           blob = await descargarReporteAccesosIncorrectosPdf(reporte.idReporte);
           nombreArchivo = `reporte-accesos-incorrectos-${reporte.idReporte}.pdf`;
@@ -602,12 +603,7 @@ export default function ReportesAsistencia() {
 
       descargarBlob(blob, nombreArchivo);
     } catch (err) {
-      setError(
-        err.response?.data?.mensaje ||
-          err.response?.data?.message ||
-          err.message ||
-          "No se pudo exportar el reporte a PDF.",
-      );
+      setError(mensajeErrorReporte(err, "No se pudo exportar el reporte a PDF."));
     } finally {
       setDescargandoPdf(false);
     }
@@ -783,6 +779,7 @@ export default function ReportesAsistencia() {
               </option>
 
               <option value="AUSENTES">Reporte de ausentes</option>
+              <option value="EXPULSADOS">Reporte de expulsados</option>
 
               <option value="ACCESOS_INCORRECTOS">
                 Reporte de accesos incorrectos
@@ -796,10 +793,11 @@ export default function ReportesAsistencia() {
                   ? 'Consulta las fechas y horas de ingreso de los estudiantes.'
                   : tipoReporte === 'AUSENTES'
                     ? 'Consulta los estudiantes del padrón que no registraron su ingreso.'
-                    : 'Consulta los intentos de ingreso rechazados durante los exámenes.'}
+                    : tipoReporte === 'EXPULSADOS'
+                      ? 'Consulta los estudiantes expulsados, la hora, el motivo y el responsable.'
+                      : 'Consulta los intentos de ingreso rechazados durante los exámenes.'}
             </p>
           </div>
-          {tipoReporte === 'AUSENTES' ? <ReporteAusentes /> : <>
           <form
             className="ra-filtros"
             noValidate
@@ -888,7 +886,7 @@ export default function ReportesAsistencia() {
                     </td>
                   </tr>
                 ))}
-                {!cargandoExamenes && examenes.length === 0 && (
+                {!error && !cargandoExamenes && examenes.length === 0 && (
                   <tr>
                     <td colSpan="6" className="ra-vacio">
                       No se encontraron exámenes para los filtros seleccionados.
@@ -908,7 +906,6 @@ export default function ReportesAsistencia() {
           <p className="ra-conteo">
             Mostrando {examenes.length} de {examenes.length} exámenes
           </p>
-          </>}
         </section>
       ) : (
         <section className="ra-panel">
@@ -941,6 +938,7 @@ export default function ReportesAsistencia() {
               </option>
 
               <option value="AUSENTES">Reportes de ausentes</option>
+              <option value="EXPULSADOS">Reportes de expulsados</option>
 
               <option value="ACCESOS_INCORRECTOS">
                 Reportes de accesos incorrectos
@@ -1001,7 +999,7 @@ export default function ReportesAsistencia() {
                             ? 'Ausentes'
                             : item.tipoReporte === 'HORARIOS_INGRESO'
                               ? 'Horarios de ingreso'
-                              : 'Accesos incorrectos'}
+                              : item.tipoReporte === 'EXPULSADOS' ? 'Expulsados' : 'Accesos incorrectos'}
                       </span>
                     </td>
 
@@ -1016,7 +1014,7 @@ export default function ReportesAsistencia() {
                           ? item.totalAusentes
                           : item.tipoReporte === 'HORARIOS_INGRESO'
                             ? item.totalIngresos
-                            : item.totalRechazados}
+                            : item.tipoReporte === 'EXPULSADOS' ? item.totalExpulsados : item.totalRechazados}
                     </td>
 
                     <td>
@@ -1032,7 +1030,7 @@ export default function ReportesAsistencia() {
                     </td>
                   </tr>
                 ))}
-                {!cargandoHistorial && historialFiltrado.length === 0 && (
+                {!error && !cargandoHistorial && historialFiltrado.length === 0 && (
                   <tr>
                     <td colSpan="8" className="ra-vacio">
                       {solicitudHistorial.buscar.trim()
@@ -1232,6 +1230,72 @@ export default function ReportesAsistencia() {
         </section>
       )}
 
+      {reporte && tipoReporteVisualizado === 'EXPULSADOS' && (
+        <section className="ra-panel ra-reporte" id="reporte-asistencia-vista-previa">
+          <div className="ra-reporte-encabezado">
+            <div>
+              <span className="ra-etiqueta">REPORTE GUARDADO · RPT-{String(reporte.idReporte).padStart(3, '0')}</span>
+              <h2>Reporte de expulsados</h2>
+              <p>{reporte.nombreExamen} · {reporte.codigoExamen} · {reporte.asignatura}</p>
+            </div>
+            <div className="ra-acciones-exportacion">
+              <button
+                type="button"
+                className="ra-boton-excel"
+                onClick={descargarExcel}
+                disabled={descargandoExcel || !reporte?.idReporte}
+              >
+                <FiDownload />
+                {descargandoExcel ? 'Exportando...' : 'Exportar Excel'}
+              </button>
+
+              <button
+                type="button"
+                className="ra-boton-pdf"
+                onClick={descargarPdf}
+                disabled={descargandoPdf || !reporte?.idReporte}
+              >
+                <FiFileText />
+                {descargandoPdf ? 'Exportando...' : 'Exportar PDF'}
+              </button>
+
+              <button
+                type="button"
+                className="ra-boton-csv"
+                onClick={descargar}
+                disabled={descargando}
+              >
+                <FiDownload />
+                {descargando ? 'Descargando...' : 'Descargar CSV'}
+              </button>
+            </div>
+          </div>
+          <p className="ra-conteo">Total de expulsados: {reporte.totalExpulsados}</p>
+          {reporte.expulsados.length === 0 ? (
+            <div className="ra-vacio-grande"><FiCheckCircle /><h3>No hay expulsiones registradas para este examen.</h3></div>
+          ) : (
+            <div className="ra-tabla-contenedor">
+              <table className="ra-tabla">
+                <thead>
+                  <tr><th>Código SIS</th><th>Estudiante</th><th>Fecha y hora</th><th>Motivo</th><th>Responsable</th></tr>
+                </thead>
+                <tbody>
+                  {reporte.expulsados.map((fila, indice) => (
+                    <tr key={indice}>
+                      <td>{fila.codigo || '—'}</td>
+                      <td className="ra-texto-fuerte">{fila.estudiante}</td>
+                      <td>{fechaExpulsion(fila.fecha)}</td>
+                      <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{fila.motivo}</td>
+                      <td>{fila.responsable}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
       {reporte && tipoReporteVisualizado === 'AUSENTES' && (
         <section className="ra-panel ra-reporte" id="reporte-asistencia-vista-previa">
           <div className="ra-reporte-encabezado">
@@ -1281,25 +1345,7 @@ export default function ReportesAsistencia() {
             <div className="ra-resumen-contador"><span>Total de asistentes</span><strong>{reporte.totalAsistentes}</strong></div>
             <div className="ra-resumen-contador ra-total-padron"><span>Total en padrón</span><strong>{reporte.totalPadron}</strong></div>
           </div>
-          {reporte.totalPadron === 0 ? (
-            <div className="ra-vacio-grande"><FiAlertCircle /><h3>No hay estudiantes asociados al examen</h3></div>
-          ) : (reporte.estudiantesAusentes || []).length === 0 ? (
-            <div className="ra-vacio-grande ra-ausentes-vacio"><FiCheckCircle /><h3>No hay estudiantes ausentes</h3></div>
-          ) : (
-            <div className="ra-tabla-contenedor">
-              <table className="ra-tabla">
-                <thead><tr><th>#</th><th>Código</th><th>Nombre completo</th><th>Estado</th></tr></thead>
-                <tbody>{reporte.estudiantesAusentes.map((estudiante, indice) => (
-                  <tr key={estudiante.idEstudiante}>
-                    <td>{indice + 1}</td><td>{estudiante.codigoEstudiante || '—'}</td>
-                    <td className="ra-texto-fuerte">{estudiante.nombreCompleto}</td>
-                    <td><span className="ra-estado ra-estado-ausente">Ausente</span></td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          )}
-          <p className="ra-conteo">{reporte.totalAusentes} estudiantes ausentes</p>
+          <ReporteAusentes reporte={reporte} />
         </section>
       )}
 

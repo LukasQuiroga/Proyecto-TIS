@@ -8,6 +8,7 @@ import com.lacomarcasoft.repository.ExamenRepositorio;
 import com.lacomarcasoft.repository.ExpulsionRepositorio;
 import com.lacomarcasoft.repository.UsuarioRepositorio;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,11 +28,15 @@ public class ExpulsionServicio {
     private final UsuarioRepositorio usuarios;
     private final ConsultaExamenEstudianteRepositorio inscripciones;
 
+    private final ApplicationEventPublisher eventos;
+
     public ExpulsionServicio(
             ExpulsionRepositorio expulsiones,
             ExamenRepositorio examenes,
             UsuarioRepositorio usuarios,
-            ConsultaExamenEstudianteRepositorio inscripciones) {
+            ConsultaExamenEstudianteRepositorio inscripciones,
+            ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.expulsiones = expulsiones;
         this.examenes = examenes;
         this.usuarios = usuarios;
@@ -144,7 +149,9 @@ public class ExpulsionServicio {
                 : observaciones.trim()
         );
 
-        return expulsiones.save(expulsion);
+        var guardada = expulsiones.save(expulsion);
+        eventos.publishEvent(new AvisosHistorial.Cambio(solicitud.idExamen()));
+        return guardada;
     }
 
 

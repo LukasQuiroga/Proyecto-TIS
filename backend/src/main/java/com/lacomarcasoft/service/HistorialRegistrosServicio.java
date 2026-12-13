@@ -78,6 +78,10 @@ public class HistorialRegistrosServicio {
                   WHERE ingreso.id_examen = ex.id_examen AND ingreso.id_estudiante = me.id_estudiante
               )
               AND NOT EXISTS (
+                  SELECT 1 FROM academico.expulsion x
+                  WHERE x.id_examen = ex.id_examen AND x.id_estudiante = me.id_estudiante
+              )
+              AND NOT EXISTS (
                   SELECT 1 FROM academico.situacion_excepcional licencia
                   WHERE licencia.id_examen = ex.id_examen AND licencia.id_estudiante = me.id_estudiante
               )

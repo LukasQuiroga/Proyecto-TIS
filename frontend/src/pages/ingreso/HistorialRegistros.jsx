@@ -9,6 +9,8 @@ import DetalleHistorial from './DetalleHistorial'
 import { fechaHistorial } from './fechaHistorial'
 import './HistorialRegistros.css'
 
+const etiquetaTipo = (tipo) => tipo === 'Licencia' ? 'Justificado' : tipo
+
 const metodos = {
   QR: 'Código QR',
   CODIGO: 'Código universitario',
@@ -98,7 +100,7 @@ export default function HistorialRegistros() {
             </article>
             <article className="hr-licencias">
               <FiCalendar />
-              <div>Licencias<strong>{datos?.licencias ?? '—'}</strong></div>
+              <div>Justificados<strong>{datos?.licencias ?? '—'}</strong></div>
             </article>
           </>
         )}
@@ -121,7 +123,7 @@ export default function HistorialRegistros() {
                 aria-pressed={filtros?.tipo === t || !verIncidentes}
                 onClick={() => aplicar(t)}
               >
-                {t}
+                {etiquetaTipo(t)}
               </button>
             ))}
           </div>
@@ -203,7 +205,7 @@ export default function HistorialRegistros() {
                     <td>{r.examen}</td>
                     <td>
                       <span className={'hr-' + r.tipo.toLowerCase()}>
-                        {r.tipo}
+                        {etiquetaTipo(r.tipo)}
                       </span>
                     </td>
                     <td>

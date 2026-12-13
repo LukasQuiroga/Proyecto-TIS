@@ -710,13 +710,6 @@ function RegistrarSituacionExcepcional() {
               )}
             </div>
 
-            {registroCreado && (
-              <div className="situacion-aviso">
-                El registro {idRegistrado} ya existe. Solo se reintentará
-                adjuntar la evidencia.
-              </div>
-            )}
-
             <div className="situacion-acciones">
               <button
                 type="button"
