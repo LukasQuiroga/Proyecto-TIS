@@ -6,4 +6,5 @@ ALTER TABLE academico.examen
 CREATE OR REPLACE VIEW academico.examen_visible AS
 SELECT *
 FROM academico.examen
-WHERE eliminado_en IS NULL;
+WHERE eliminado_en IS NULL
+  AND id_materia IN (SELECT id_materia FROM academico.materia_visible);

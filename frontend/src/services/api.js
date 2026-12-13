@@ -71,6 +71,8 @@ function esEndpointPublico(config) {
 function esEndpointSensible(config) {
   const ruta = config?.url || "";
   return (
+    (["put", "delete"].includes(config.method?.toLowerCase()) &&
+      /^\/asignaturas\/\d+$/.test(ruta)) ||
     (config.method?.toLowerCase() === "delete" &&
       /^\/examenes\/\d+$/.test(ruta)) ||
     ruta === "/ingresos/examenes/identificar-qr" ||

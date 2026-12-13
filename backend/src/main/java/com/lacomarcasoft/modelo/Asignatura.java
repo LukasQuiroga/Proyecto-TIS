@@ -3,6 +3,7 @@ package com.lacomarcasoft.modelo;
 import jakarta.persistence.*;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("eliminado_en IS NULL")
 @Table(name = "asignatura", schema = "academico")
 public class Asignatura {
 

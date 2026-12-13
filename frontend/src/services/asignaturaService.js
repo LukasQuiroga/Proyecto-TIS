@@ -35,3 +35,9 @@ export const obtenerDocentesActivos = (idFacultad) => {
 export const obtenerCodigoAsignaturaDisponible = () => {
   return api.get("/asignaturas/codigo-disponible");
 };
+
+export const obtenerEdicionAsignatura = (id) =>
+  api.get(`/asignaturas/${id}/edicion`);
+export const editarAsignatura = (id, datos) =>
+  api.put(`/asignaturas/${id}`, datos);
+export const eliminarAsignatura = (id) => api.delete(`/asignaturas/${id}`);

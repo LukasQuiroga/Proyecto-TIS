@@ -262,6 +262,19 @@ public class SecurityConfig {
                 )
                 .hasAuthority("GESTIONAR_ROLES")
 
+                .requestMatchers("/api/asignaturas/*/edicion")
+                .access(new WebExpressionAuthorizationManager(
+                    "hasRole('ADMINISTRADOR') and hasAuthority('GESTIONAR_MATERIAS')"
+                ))
+                .requestMatchers(HttpMethod.PUT, "/api/asignaturas/*")
+                .access(new WebExpressionAuthorizationManager(
+                    "hasRole('ADMINISTRADOR') and hasAuthority('GESTIONAR_MATERIAS')"
+                ))
+                .requestMatchers(HttpMethod.DELETE, "/api/asignaturas/*")
+                .access(new WebExpressionAuthorizationManager(
+                    "hasRole('ADMINISTRADOR') and hasAuthority('GESTIONAR_MATERIAS')"
+                ))
+
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/asignaturas",
