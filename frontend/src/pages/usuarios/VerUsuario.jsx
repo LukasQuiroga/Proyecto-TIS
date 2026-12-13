@@ -1,10 +1,13 @@
 import {useEffect,useState} from "react";
 import {useNavigate,useParams} from "react-router-dom";
+import {useAuth} from "../../context/useAuth";
 import {obtenerUsuario} from "../../services/usuarioService";
 import "./VerUsuario.css";
 
 function VerUsuario(){
     const {id}=useParams();
+    const { usuario: sesionUsuario } = useAuth();
+    const puedeEditarUsuarios = sesionUsuario?.permisos?.includes("EDITAR_USUARIOS") ?? false;
     const navigate=useNavigate();
     const [usuario,setUsuario]=useState(null);
     const [error,setError]=useState("");
@@ -95,12 +98,14 @@ function VerUsuario(){
                     <p>{usuario.correo||"Sin correo registrado"}</p>
                 </div>
 
-                <button
-                    className="ver-boton-editar"
-                    onClick={()=>navigate(`/usuarios/${id}/editar`)}
-                >
-                    Editar usuario
-                </button>
+                {puedeEditarUsuarios && (
+                    <button
+                        className="ver-boton-editar"
+                        onClick={()=>navigate(`/usuarios/${id}/editar`)}
+                    >
+                        Editar usuario
+                    </button>
+                )}
             </section>
 
             <div className="ver-usuario-grid">

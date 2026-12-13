@@ -502,6 +502,42 @@ export async function buscarEstudianteIdentificadoOffline(tipo, valor) {
   }
 }
 
+// Descarta listados y resúmenes sin borrar los QR de otros exámenes ni la cola de sincronización.
+export async function invalidarCacheExamen(idExamen) {
+  try {
+    const bd = await abrirBd();
+    if (!bd) return;
+    await new Promise((resolve, reject) => {
+      const tx = bd.transaction([ALMACEN, ALMACEN_QR], "readwrite");
+      const respuestas = tx.objectStore(ALMACEN);
+      const qr = tx.objectStore(ALMACEN_QR);
+      respuestas.openKeyCursor().onsuccess = (evento) => {
+        const cursor = evento.target.result;
+        if (!cursor) return;
+        const ruta = String(cursor.key).split("|")[2] || "";
+        if (
+          /\/(examenes|ingresos|reportes|expulsiones|habilitaciones|situaciones-excepcionales|intentos-no-autorizados)([/?]|$)/.test(
+            ruta,
+          )
+        ) {
+          respuestas.delete(cursor.key);
+        }
+        cursor.continue();
+      };
+      qr.openKeyCursor().onsuccess = (evento) => {
+        const cursor = evento.target.result;
+        if (!cursor) return;
+        if (String(cursor.key).endsWith(`|${idExamen}`)) qr.delete(cursor.key);
+        cursor.continue();
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch (error) {
+    console.warn("No se pudo actualizar la caché de exámenes:", error);
+  }
+}
+
 export async function limpiarCacheOffline() {
   try {
     const bd = await abrirBd();

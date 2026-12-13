@@ -19,6 +19,7 @@ public class ConsultaExamenEstudianteRepositorio {
         return jdbc.queryForList("""
             SELECT DISTINCT id_examen
             FROM academico.examen_estudiante
+            JOIN academico.examen_visible USING (id_examen)
             WHERE id_estudiante = ?
             ORDER BY id_examen
             """, Long.class, idEstudiante);
@@ -33,6 +34,7 @@ public class ConsultaExamenEstudianteRepositorio {
                 SELECT EXISTS (
                     SELECT 1
                     FROM academico.examen_estudiante
+                    JOIN academico.examen_visible USING (id_examen)
                     WHERE id_examen = ?
                       AND id_estudiante = ?
                 )

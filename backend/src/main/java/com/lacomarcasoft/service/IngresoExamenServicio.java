@@ -328,7 +328,7 @@ public class IngresoExamenServicio {
                 ie.motivo_reincorporacion,
                 ie.metodo_registro
             FROM academico.ingreso_examen ie
-            JOIN academico.examen e ON e.id_examen = ie.id_examen
+            JOIN academico.examen_visible e ON e.id_examen = ie.id_examen
             JOIN academico.materia m ON m.id_materia = e.id_materia
             JOIN seguridad.usuario u ON u.id_usuario = ie.id_estudiante
             WHERE 1=1
@@ -428,7 +428,7 @@ public class IngresoExamenServicio {
                 ie.motivo_suspension,
                 ie.motivo_reincorporacion
             FROM academico.ingreso_examen ie
-            JOIN academico.examen e ON e.id_examen = ie.id_examen
+            JOIN academico.examen_visible e ON e.id_examen = ie.id_examen
             JOIN academico.materia m ON m.id_materia = e.id_materia
             JOIN seguridad.usuario u ON u.id_usuario = ie.id_estudiante
             WHERE ie.id_ingreso = ?
@@ -532,7 +532,7 @@ public class IngresoExamenServicio {
             SELECT 
                 (e.fecha_examen + e.hora_fin) AT TIME ZONE 'America/La_Paz' AS fecha_hora_final
             FROM academico.ingreso_examen ie
-            JOIN academico.examen e ON e.id_examen = ie.id_examen
+            JOIN academico.examen_visible e ON e.id_examen = ie.id_examen
             WHERE ie.id_ingreso = ?
             """,
             (rs, i) -> {

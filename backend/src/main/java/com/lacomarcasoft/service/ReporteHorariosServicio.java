@@ -221,7 +221,7 @@ public class ReporteHorariosServicio {
                 FROM seguridad.log_actividad l
                 LEFT JOIN seguridad.usuario u
                     ON u.id_usuario = l.id_usuario
-                LEFT JOIN academico.examen e
+                JOIN academico.examen_visible e
                     ON e.id_examen =
                         substring(l.descripcion FROM 'idExamen=([0-9]+)')::BIGINT
                 LEFT JOIN academico.materia m
@@ -334,7 +334,7 @@ public class ReporteHorariosServicio {
                             a.nombre_asignatura,
                             e.fecha_examen,
                             e.hora_inicio
-                        FROM academico.examen e
+                        FROM academico.examen_visible e
                         JOIN academico.materia m
                             ON m.id_materia = e.id_materia
                         JOIN academico.asignatura a

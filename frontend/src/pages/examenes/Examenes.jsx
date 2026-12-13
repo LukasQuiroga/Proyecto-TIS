@@ -1,3 +1,4 @@
+import { invalidarCacheExamen } from "../../offline/cacheApi";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -46,12 +47,17 @@ function Examenes() {
   const [eliminando, setEliminando] = useState(null);
   const [errorEliminar, setErrorEliminar] = useState("");
   async function eliminar(examen) {
-    if (!window.confirm(`¿Eliminar «${examen.nombreExamen}» y sus códigos QR?`))
+    if (
+      !window.confirm(
+        `¿Eliminar «${examen.nombreExamen}»? Dejará de aparecer en el sistema y sus códigos QR dejarán de funcionar. Los datos se conservarán para auditoría.`,
+      )
+    )
       return;
     setEliminando(examen.idExamen);
     setErrorEliminar("");
     try {
       await eliminarExamen(examen.idExamen);
+      await invalidarCacheExamen(examen.idExamen);
       setExamenes((lista) =>
         lista.filter((e) => e.idExamen !== examen.idExamen),
       );

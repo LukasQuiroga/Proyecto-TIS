@@ -121,6 +121,11 @@ public class AuditoriaAccionesServicio {
         );
     }
 
+    // Propaga el fallo para revertir la operación si no pudo auditarse.
+    public void registrarObligatorio(Long idUsuario, HttpServletRequest request, String accion, String descripcion) {
+        logActividadServicio.registrar(idUsuario, accion, descripcion, obtenerIp(request), true);
+    }
+
     private Long obtenerIdUsuario(Authentication authentication) {
         if (authentication != null
                 && authentication.getDetails() instanceof Long idUsuario) {

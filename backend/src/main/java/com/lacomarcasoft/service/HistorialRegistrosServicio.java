@@ -29,7 +29,7 @@ public class HistorialRegistrosServicio {
                        e.fecha_examen + e.hora_inicio AS inicio,
                        e.fecha_examen + e.hora_fin AS fin,
                        CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz' AS ahora
-                FROM academico.examen e JOIN academico.materia m USING (id_materia)
+                FROM academico.examen_visible e JOIN academico.materia m USING (id_materia)
                 WHERE CAST(:docente AS bigint) IS NULL OR m.id_docente = :docente
             ), cercano AS (
                 SELECT id_examen FROM opciones
@@ -67,7 +67,7 @@ public class HistorialRegistrosServicio {
             SELECT me.id_estudiante, 'Faltante',
                    (ex.fecha_examen + ex.hora_inicio) AT TIME ZONE 'America/La_Paz',
                    ex.id_examen, me.id_estudiante, 'Sin asistencia registrada', NULL, NULL
-            FROM academico.examen ex
+            FROM academico.examen_visible ex
             JOIN academico.materia_estudiante me ON me.id_materia = ex.id_materia
             JOIN seguridad.usuario alumno ON alumno.id_usuario = me.id_estudiante
             JOIN seguridad.rol rol ON rol.id_rol = alumno.id_rol
@@ -85,7 +85,7 @@ public class HistorialRegistrosServicio {
             SELECT v.*, e.nombre_examen,
                    COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.nombre, u.apellido)), ''), CASE WHEN v.tipo = 'Licencia' THEN 'Todo el examen' ELSE 'No identificado' END) AS estudiante,
                    COALESCE(u.codigo_sis, v.identificador, '') AS codigo
-            FROM movimientos v JOIN academico.examen e USING (id_examen)
+            FROM movimientos v JOIN academico.examen_visible e USING (id_examen)
             JOIN academico.materia m USING (id_materia)
             LEFT JOIN seguridad.usuario u ON u.id_usuario = v.id_estudiante
             WHERE (CAST(:docente AS bigint) IS NULL OR m.id_docente = :docente)

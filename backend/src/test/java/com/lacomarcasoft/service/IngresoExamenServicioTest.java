@@ -178,7 +178,7 @@ class IngresoExamenServicioTest {
         );
 
         assertTrue(sql.getValue().contains("metodo_registro"));
-        assertTrue(sql.getValue().contains("FROM academico.examen e"));
+        assertTrue(sql.getValue().contains("FROM academico.examen_visible e"));
         assertTrue(sql.getValue().contains("horario.inicio <= statement_timestamp() AND statement_timestamp() < horario.fin"));
         assertTrue(sql.getValue().contains("t.fecha >= e.inicio AND t.fecha < e.fin"));
     }
@@ -254,7 +254,7 @@ class IngresoExamenServicioTest {
         );
 
         assertTrue(sql.getValue().contains("fecha_hora_ingreso, metodo_registro"));
-        assertTrue(sql.getValue().contains("FROM academico.examen e"));
+        assertTrue(sql.getValue().contains("FROM academico.examen_visible e"));
         assertTrue(sql.getValue().contains("horario.inicio <= statement_timestamp() AND statement_timestamp() < horario.fin"));
         assertTrue(sql.getValue().contains("t.fecha >= e.inicio AND t.fecha < e.fin"));
     }
