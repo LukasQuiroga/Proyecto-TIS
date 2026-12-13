@@ -44,6 +44,7 @@ function Asignaturas() {
     const [mostrarExito, setMostrarExito] = useState(false);
 
     const [gestion, setGestion] = useState(null);
+    const puedeGestionar = usuario?.permisos?.includes("GESTIONAR_MATERIAS");
     const esAdministrador =
         usuario?.nombreRol === "ADMINISTRADOR";
 
@@ -482,7 +483,7 @@ function Asignaturas() {
                                                 <FiEye />
                                                 Ver
                                             </button>
-                                            {esAdministrador && usuario?.permisos?.includes("GESTIONAR_MATERIAS") && (
+                                            {puedeGestionar && (
                                                 <>
                                                     <button type="button" className="asignaturas-boton-ver"
                                                         title="Editar asignatura" aria-label={`Editar ${asignatura.nombreAsignatura}`}
@@ -558,7 +559,7 @@ function Asignaturas() {
                 />
             )}
 
-            {gestion && (
+            {puedeGestionar && gestion && (
                 <GestionAsignatura {...gestion}
                     cerrar={() => setGestion(null)}
                     confirmar={() => {

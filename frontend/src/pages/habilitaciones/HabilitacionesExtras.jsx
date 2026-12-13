@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   actualizarHabilitacionesMasivas,
-  consultarHistorialHabilitacion,
   listarMotivos,
   mensajeErrorHabilitacion
 } from "../../services/habilitacionService";
 
-export default function HabilitacionesExtras({
+export default function HabilitacionesMasivas({
   idExamen,
   estudiantes,
-  onActualizar
+  onActualizar,
+  onGuardando
 }) {
   const [seleccionados, setSeleccionados] = useState([]);
   const [estado, setEstado] = useState("INHABILITADO");
@@ -18,9 +18,6 @@ export default function HabilitacionesExtras({
   const [tipoMotivo, setTipoMotivo] = useState("PERSONALIZADO");
   const [idMotivo, setIdMotivo] = useState("");
   const [motivosDisponibles, setMotivosDisponibles] = useState([]);
-  const [historialId, setHistorialId] = useState("");
-  const [historial, setHistorial] = useState([]);
-  const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
   const [resultado, setResultado] = useState(null);
@@ -101,6 +98,7 @@ export default function HabilitacionesExtras({
     }
 
     setProcesando(true);
+    onGuardando(true);
     setError("");
     setResultado(null);
 
@@ -153,46 +151,14 @@ export default function HabilitacionesExtras({
       setError(mensajeErrorHabilitacion(err));
     } finally {
       setProcesando(false);
+      onGuardando(false);
     }
   };
-
-  useEffect(() => {
-    if (!historialId) return;
-
-    let activo = true;
-
-    const actualizarHistorial = async () => {
-      try {
-        const datos = await consultarHistorialHabilitacion(
-          idExamen,
-          historialId
-        );
-
-        if (activo) {
-          setHistorial(Array.isArray(datos) ? datos : []);
-        }
-      } catch (err) {
-        if (activo) {
-          setError(mensajeErrorHabilitacion(err));
-        }
-      } finally {
-        if (activo) {
-          setCargandoHistorial(false);
-        }
-      }
-    };
-
-    actualizarHistorial();
-
-    return () => {
-      activo = false;
-    };
-  }, [idExamen, historialId, estudiantes]);
 
   return (
     <section className="hab-extras">
       <div className="hab-panel hab-extra-panel">
-        <h2>Gestión masiva de habilitaciones</h2>
+        <h2>Estudiantes del examen</h2>
         <p>Selecciona estudiantes del examen y aplica un mismo cambio.</p>
 
         <div className="hab-extra-herramientas">
@@ -323,51 +289,6 @@ export default function HabilitacionesExtras({
         </div>
 
 
-      </div>
-
-      <div className="hab-panel hab-extra-panel">
-        <h2>Historial de habilitaciones</h2>
-        <p>Consulta las modificaciones anteriores de un estudiante.</p>
-
-        <label className="hab-extra-historial-selector">
-          Estudiante
-          <select
-            value={historialId}
-            onChange={(e) => {
-              setHistorialId(e.target.value);
-              setHistorial([]);
-              setCargandoHistorial(Boolean(e.target.value));
-              setError("");
-            }}
-          >
-            <option value="">Selecciona un estudiante</option>
-            {estudiantesValidos.map((e) => (
-              <option key={e.idEstudiante} value={e.idEstudiante}>
-                {e.nombreEstudiante}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {cargandoHistorial ? (
-          <p>Cargando historial...</p>
-        ) : historialId && !historial.length ? (
-          <p>No existen modificaciones registradas.</p>
-        ) : (
-          <div className="hab-extra-historial">
-            {historial.map((registro) => (
-              <article key={registro.idLog}>
-                <div className="hab-extra-historial-encabezado">
-                  <strong>{registro.nombreResponsable}</strong>
-                  <time>
-                    {new Date(registro.fecha).toLocaleString("es-BO")}
-                  </time>
-                </div>
-                <p>{registro.descripcion}</p>
-              </article>
-            ))}
-          </div>
-        )}
       </div>
 
       {error && <p className="hab-error" role="alert">{error}</p>}
