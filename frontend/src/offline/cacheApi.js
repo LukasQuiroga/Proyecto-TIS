@@ -69,6 +69,7 @@ function serializarParametros(parametros) {
   if (!parametros) return "";
 
   return Object.keys(parametros)
+    .filter((nombre) => parametros[nombre] != null && parametros[nombre] !== "")
     .sort()
     .map(
       (nombre) =>
@@ -115,6 +116,7 @@ export async function guardarRespuestaGet(response) {
   if (
     !idUsuario ||
     (config.method || "get").toLowerCase() !== "get" ||
+    response.desdeCacheOffline ||
     !response.status ||
     response.status < 200 ||
     response.status >= 300 ||
@@ -268,10 +270,37 @@ export async function obtenerRespuestaGet(config) {
     const bd = await abrirBd();
     if (!bd) return null;
 
-    const ruta = new URL(
-      (config.url || "").replace(/^\/+/, ""),
-      new URL(config.baseURL || "/", window.location.origin),
-    ).pathname;
+    const ruta =
+      crearClave(config, idUsuario).split("|GET|")[1]?.split("?")[0] || "";
+    if (
+      !navigator.onLine &&
+      ruta.endsWith("/ingresos/historial") &&
+      !config.paginaLocal
+    ) {
+      const historial = await filtrarHistorial(config, idUsuario);
+      if (historial) return historial;
+    }
+    if (
+      !navigator.onLine &&
+      ruta.endsWith("/reportes/asistencia/examenes") &&
+      (config.params?.buscar || config.params?.fecha)
+    ) {
+      const copia = await obtenerRespuestaGet({ ...config, params: {} });
+      if (Array.isArray(copia?.data)) {
+        const { buscar, fecha } = config.params;
+        return {
+          ...copia,
+          config,
+          data: copia.data.filter(
+            (e) =>
+              (!fecha || e.fechaExamen === fecha) &&
+              [e.nombreExamen, e.codigoExamen, e.asignatura].some((valor) =>
+                normalizarTexto(valor).includes(normalizarTexto(buscar)),
+              ),
+          ),
+        };
+      }
+    }
     if (ruta.endsWith("/usuarios/paginado")) {
       const listadoCompleto = await obtenerListadoUsuariosOffline(
         bd,
@@ -313,6 +342,75 @@ export async function obtenerRespuestaGet(config) {
     console.warn("No se pudo leer la consulta guardada offline:", error);
     return null;
   }
+}
+
+function normalizarTexto(valor) {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+// No calcular totales parciales si faltan páginas o si los registros cambiaron entre descargas.
+async function filtrarHistorial(config, idUsuario) {
+  const { idExamen, q, tipo = "Todos", pagina = 1 } = config.params || {};
+  if (!q && tipo === "Todos" && !idExamen) return null;
+  const leer = (numero) =>
+    obtenerRespuestaGet({
+      ...config,
+      paginaLocal: true,
+      params: { tipo: "Todos", pagina: numero },
+    });
+  const primera = await leer(1);
+  const paginas = primera?.data?.paginas;
+  if (!Number.isInteger(paginas) || paginas < 1 || paginas > 100) return null;
+  const partes = await Promise.all(
+    Array.from({ length: paginas }, (_, i) => (i ? leer(i + 1) : primera)),
+  );
+  if (
+    idUsuarioActual() !== idUsuario ||
+    partes.some(
+      (p, i) =>
+        p?.data?.pagina !== i + 1 || p.data.total !== primera.data.total,
+    )
+  )
+    return null;
+  const todos = partes.flatMap((p) => p.data.registros);
+  if (
+    todos.length !== primera.data.total ||
+    new Set(todos.map((r) => [r.tipo, r.idExamen, r.id].join("-"))).size !==
+      todos.length
+  )
+    return null;
+  const grupo = todos.filter(
+    (r) =>
+      (!idExamen || String(r.idExamen) === String(idExamen)) &&
+      [r.codigo, r.estudiante].some((valor) =>
+        normalizarTexto(valor).includes(normalizarTexto(q)),
+      ),
+  );
+  const filas = grupo.filter((r) => tipo === "Todos" || r.tipo === tipo);
+  const contar = (clase) => grupo.filter((r) => r.tipo === clase).length;
+  const cantidad = Math.max(1, Math.ceil(filas.length / 10));
+  const actual = Math.min(cantidad, Math.max(1, Number(pagina)));
+  return {
+    ...primera,
+    config,
+    data: {
+      asistencias: contar("Asistencia"),
+      incidentes: contar("Incidente"),
+      faltantes: contar("Faltante"),
+      licencias: contar("Licencia"),
+      duplicados: grupo.filter(
+        (r) => r.tipo === "Incidente" && r.detalle === "Ingreso duplicado",
+      ).length,
+      registros: filas.slice((actual - 1) * 10, actual * 10),
+      total: filas.length,
+      paginas: cantidad,
+      pagina: actual,
+    },
+  };
 }
 
 async function obtenerListadoUsuariosOffline(
@@ -460,7 +558,11 @@ async function obtenerListadoUsuariosOffline(
 export async function buscarEstudianteIdentificadoOffline(tipo, valor) {
   const idUsuario = idUsuarioActual();
   const campo =
-    tipo === "documento" ? "documentoIdentidad" : "codigoUniversitario";
+    tipo === "id"
+      ? "idEstudiante"
+      : tipo === "documento"
+        ? "documentoIdentidad"
+        : "codigoUniversitario";
   const buscado = String(valor ?? "")
     .trim()
     .toLocaleLowerCase();

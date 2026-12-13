@@ -24,6 +24,8 @@ import java.util.Map;
 @RequestMapping("/api/ingresos/examenes")
 public class IngresoExamenControlador {
 
+    private final com.lacomarcasoft.service.AccesoExamenDocenteServicio acceso;
+
     private final IngresoExamenServicio servicio;
     private final IdentificacionQrServicio identificacionQr;
     private final AuditoriaAccionesServicio auditoria;
@@ -31,7 +33,9 @@ public class IngresoExamenControlador {
     public IngresoExamenControlador(
             IngresoExamenServicio servicio,
             IdentificacionQrServicio identificacionQr,
-            AuditoriaAccionesServicio auditoria) {
+            AuditoriaAccionesServicio auditoria,
+            com.lacomarcasoft.service.AccesoExamenDocenteServicio acceso) {
+        this.acceso = acceso;
         this.servicio = servicio;
         this.identificacionQr = identificacionQr;
         this.auditoria = auditoria;
@@ -129,6 +133,9 @@ public class IngresoExamenControlador {
             Authentication auth,
             HttpServletRequest request) {
 
+        if (solicitud.comprobanteOffline() != null) {
+            acceso.validarCaptura(idExamen, solicitud.fechaHoraDispositivo(), solicitud.comprobanteOffline());
+        }
         if ("QR".equals(solicitud.metodoRegistro())) {
             if (solicitud.codigoQr() == null || solicitud.codigoQr().isBlank()) {
                 throw new ResponseStatusException(
@@ -174,6 +181,7 @@ public class IngresoExamenControlador {
             "Registro de ingreso del estudiante "
                     + solicitud.idEstudiante()
                     + " al examen " + idExamen
+                    + (solicitud.comprobanteOffline() == null ? "" : " (sin conexión, hora declarada " + solicitud.fechaHoraDispositivo() + ")")
         );
 
         return respuesta;

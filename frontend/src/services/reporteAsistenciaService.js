@@ -1,6 +1,8 @@
 import api from "./api";
 
 export function mensajeErrorReporte(error, mensaje) {
+  if (error.isOfflineQueued)
+    return "Solicitud guardada en el dispositivo. Consulta el historial cuando se sincronice.";
   const estado = error.response?.status;
   if (estado === 401) return "Tu sesión terminó. Inicia sesión nuevamente.";
   if (estado === 403) return "No tienes permiso para consultar este reporte.";

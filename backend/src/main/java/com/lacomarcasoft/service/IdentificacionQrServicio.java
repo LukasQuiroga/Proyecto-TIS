@@ -168,7 +168,8 @@ public class IdentificacionQrServicio {
         Examen examen = qr.getExamen();
         var fin = examen.finProgramado();
         var zona = HorarioAsistencia.ZONA;
-        var ahora = LocalDateTime.now(zona);
+        var captura = accesoExamenDocente.capturaPara(idExamen);
+        var ahora = captura == null ? LocalDateTime.now(zona) : captura.atZoneSameInstant(zona).toLocalDateTime();
         if (!("ACTIVO".equals(examen.getEstado()) || "PROGRAMADO".equals(examen.getEstado()))
                 || !HorarioAsistencia.enHorario(examen, ahora)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El examen está inactivo o fuera de horario");

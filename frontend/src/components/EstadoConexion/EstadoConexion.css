@@ -100,3 +100,20 @@
     flex-direction: column;
   }
 }
+
+.estado-conexion-resumen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 auto 12px;
+  max-width: 1240px;
+  color: #153c71;
+  font-size: 13px;
+}
+
+.estado-conexion-resumen button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}

@@ -299,7 +299,7 @@ function RegistrarSituacionExcepcional() {
           idEstudiante: datos.idEstudiante ? Number(datos.idEstudiante) : null,
           tipoSituacion: datos.tipoSituacion.trim(),
           descripcion: datos.descripcion.trim(),
-        });
+        }, archivo);
 
         identificador = Number(respuesta.data?.idSituacion);
 
@@ -325,6 +325,7 @@ function RegistrarSituacionExcepcional() {
         try {
           await adjuntarEvidenciaSituacion(identificador, archivo);
         } catch (error) {
+          if (error.isOfflineQueued) throw error;
           mostrarResultado(
             "aviso",
             "Registro guardado sin evidencia confirmada",
@@ -349,6 +350,13 @@ function RegistrarSituacionExcepcional() {
           (archivo ? " La evidencia también fue adjuntada." : "")
       );
     } catch (error) {
+      if (error.isOfflineQueued) {
+        setFinalizado(true);
+        mostrarResultado("aviso", "Pendiente de sincronización",
+          "Los datos quedaron guardados en este dispositivo. Se enviarán cuando vuelva la conexión."
+        );
+        return;
+      }
       const mensaje = obtenerErrorSituacion(
         error,
         "No se pudo registrar la situación excepcional."

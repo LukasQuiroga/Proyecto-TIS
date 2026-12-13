@@ -30,6 +30,30 @@ class IngresoExamenServicioTest {
     private ComprobacionCorrespondenciaServicio correspondencia;
     private IngresoExamenServicio servicio;
 
+    @Test
+    void sincronizaDespuesDelFinSoloConHorarioYResponsableOriginales() {
+        var examen = new com.lacomarcasoft.modelo.Examen();
+        var inicio = OffsetDateTime.parse("2026-12-13T15:25:00-04:00");
+        var fin = inicio.plusMinutes(110);
+        examen.setIdExamen(5L);
+        examen.setFechaExamen(inicio.toLocalDate());
+        examen.setHoraInicio(inicio.plusMinutes(20).toLocalTime());
+        examen.setHoraFin(fin.toLocalTime());
+        var emisor = new HorarioAsistencia("prueba", java.time.Clock.fixed(inicio.toInstant(), HorarioAsistencia.ZONA));
+        var firma = emisor.emitir(8L, 5L, inicio, fin);
+        var receptor = new HorarioAsistencia("prueba", java.time.Clock.fixed(fin.plusHours(2).toInstant(), HorarioAsistencia.ZONA));
+        assertThrows(ResponseStatusException.class, () -> receptor.validar(9L, examen, inicio, firma));
+        assertThrows(ResponseStatusException.class, () -> receptor.validar(8L, examen, fin, firma));
+        assertThrows(ResponseStatusException.class, () -> receptor.validar(8L, examen, inicio.minusSeconds(1), firma));
+        assertThrows(ResponseStatusException.class, () -> receptor.validar(8L, examen, inicio, firma + "x"));
+        assertNull(receptor.capturaPara(5L));
+        receptor.validar(8L, examen, inicio, firma);
+        assertEquals(inicio, receptor.capturaPara(5L));
+        assertNull(receptor.capturaPara(7L));
+        examen.setHoraFin(fin.plusMinutes(5).toLocalTime());
+        assertThrows(ResponseStatusException.class, () -> receptor.validar(8L, examen, inicio, firma));
+    }
+
     @BeforeEach
     void preparar() {
         jdbc = mock(JdbcTemplate.class);

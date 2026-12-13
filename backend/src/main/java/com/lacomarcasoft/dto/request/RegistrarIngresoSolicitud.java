@@ -18,5 +18,6 @@ public record RegistrarIngresoSolicitud(
     )
     String metodoRegistro,
 
-    String codigoQr
+    String codigoQr,
+    @jakarta.validation.constraints.Size(max = 100) String comprobanteOffline
 ) {}

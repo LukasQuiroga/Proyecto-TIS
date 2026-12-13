@@ -15,6 +15,29 @@ import java.time.LocalDateTime;
 @Service
 public class AccesoExamenDocenteServicio {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private HorarioAsistencia horario;
+
+    public void validarCaptura(Long id, java.time.OffsetDateTime fecha, String comprobante) {
+        var responsable = obtenerResponsableControlIngreso();
+        var examen = examenes.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Examen no encontrado"));
+        if (examen.inicioProgramado() == null || examen.finProgramado() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Examen sin horario");
+        }
+        horario.validar(responsable, examen, fecha, comprobante);
+    }
+
+    java.time.OffsetDateTime capturaPara(Long id) {
+        return horario.capturaPara(id);
+    }
+
+    LocalDateTime horaControl(Long id) {
+        var fecha = capturaPara(id);
+        return fecha == null ? LocalDateTime.now(HorarioAsistencia.ZONA)
+                : fecha.atZoneSameInstant(HorarioAsistencia.ZONA).toLocalDateTime();
+    }
+
     private final ExamenRepositorio examenes;
     private final UsuarioRepositorio usuarios;
 
@@ -165,7 +188,7 @@ public class AccesoExamenDocenteServicio {
         }
 
         if (examenes.esAuxiliarDeExamen(examenId, idUsuario)) {
-            if (HorarioAsistencia.enHorario(examen, LocalDateTime.now(HorarioAsistencia.ZONA))) {
+            if (HorarioAsistencia.enHorario(examen, horaControl(examenId))) {
                 return examen;
             }
 

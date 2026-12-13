@@ -98,13 +98,19 @@ async function identificarQrDesdeCache(token) {
   if (!examen) {
     throw new Error("El examen está inactivo o fuera de horario.");
   }
+  const perfil = await buscarEstudianteIdentificadoOffline(
+    "id",
+    codigo.idEstudiante,
+  );
   return {
+    ...perfil,
+    nombreExamen: examen.nombreExamen,
     fin: examen.fin,
     idExamen: Number(codigo.idExamen),
     idEstudiante: Number(codigo.idEstudiante),
     nombreEstudiante: codigo.nombreEstudiante,
     asociadoAlExamen: codigo.asociadoAlExamen,
-    tieneFoto: false,
+    tieneFoto: Boolean(perfil?.tieneFoto),
   };
 }
 
@@ -112,6 +118,21 @@ export async function obtenerFotoEstudianteIdentificado(
   idExamen,
   idEstudiante,
 ) {
+  if (!navigator.onLine) {
+    const perfil = await buscarEstudianteIdentificadoOffline(
+      "id",
+      idEstudiante,
+    );
+    if (
+      perfil?.codigoUniversitario &&
+      Number(perfil.idEstudiante) === Number(idEstudiante)
+    ) {
+      return obtenerFotoEstudiantePorCodigo(
+        idEstudiante,
+        perfil.codigoUniversitario,
+      );
+    }
+  }
   const { data } = await api.get(
     "/ingresos/examenes/" + idExamen + "/estudiantes/" + idEstudiante + "/foto",
     { responseType: "blob" },
@@ -123,6 +144,21 @@ export async function obtenerFotoEstudiantePorDocumento(
   idEstudiante,
   documento,
 ) {
+  if (!navigator.onLine) {
+    const perfil = await buscarEstudianteIdentificadoOffline(
+      "documento",
+      documento,
+    );
+    if (
+      perfil?.codigoUniversitario &&
+      Number(perfil.idEstudiante) === Number(idEstudiante)
+    ) {
+      return obtenerFotoEstudiantePorCodigo(
+        idEstudiante,
+        perfil.codigoUniversitario,
+      );
+    }
+  }
   const { data } = await api.get(
     `/ingresos/examenes/identificar-documento/${idEstudiante}/foto`,
     {
@@ -192,8 +228,22 @@ export async function registrarIngresoExamen(
   const solicitud = { idEstudiante, metodoRegistro };
   if (metodoRegistro === "QR" && codigoQr) solicitud.codigoQr = codigoQr;
 
-  if (!navigator.onLine)
-    solicitud.fechaHoraDispositivo = new Date().toISOString();
+  if (!navigator.onLine) {
+    const fecha = new Date();
+    const examenes = await obtenerExamenesIdentificacionDocumento();
+    const examen = examenes.find(
+      (e) => Number(e.idExamen) === Number(idExamen),
+    );
+    if (!examen?.comprobanteOffline) {
+      const mensaje =
+        "No hay una preparación vigente para este examen. Actualice con conexión antes de registrar.";
+      throw Object.assign(new Error(mensaje), {
+        response: { data: { mensaje } },
+      });
+    }
+    solicitud.fechaHoraDispositivo = fecha.toISOString();
+    solicitud.comprobanteOffline = examen.comprobanteOffline;
+  }
 
   const { data } = await api.post(
     "/ingresos/examenes/" + idExamen + "/ingresos",
@@ -328,9 +378,12 @@ async function buscarEstudianteEnPadronOffline(tipo, valor) {
   if (perfilLocal) return perfilLocal;
 
   const examenes = await obtenerExamenesIdentificacionDocumento();
-  const listas = await Promise.all(
+  const resultados = await Promise.allSettled(
     examenes.map((examen) => obtenerEstudiantesIngreso(examen.idExamen)),
   );
+  const listas = resultados
+    .filter((r) => r.status === "fulfilled")
+    .map((r) => r.value);
   const estudiantes = new Map();
 
   listas.flat().forEach((estudiante) => {

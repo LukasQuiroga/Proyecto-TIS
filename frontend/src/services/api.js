@@ -3,6 +3,7 @@ import {
   guardarRespuestaGet,
   obtenerRespuestaGet,
   limpiarCacheOffline,
+  obtenerIdUsuarioActual,
 } from "../offline/cacheApi.js";
 import { encolarOperacion, sincronizarCola } from "../offline/outbox.js";
 
@@ -91,9 +92,21 @@ api.interceptors.request.use(async (config) => {
     return config;
   }
   const token = tokenActual();
+  const idUsuario = String(obtenerIdUsuarioActual());
+  if (config.usuarioOffline && config.usuarioOffline !== idUsuario) {
+    throw new Error("La sesión cambió durante la sincronización.");
+  }
+  config.usuarioOffline = idUsuario;
   if (token) config.headers.Authorization = `Bearer ${token}`;
 
   const metodo = (config.method || "get").toLowerCase();
+  if (token && metodo === "get" && !navigator.onLine) {
+    config.adapter = async (peticion) => {
+      const local = await obtenerRespuestaGet(peticion);
+      if (local) return local;
+      throw new axios.AxiosError("Sin conexión", "ERR_NETWORK", peticion);
+    };
+  }
   if (
     token &&
     metodo !== "get" &&
@@ -133,12 +146,24 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   async (response) => {
+    if (
+      response.config.usuarioOffline &&
+      response.config.usuarioOffline !== String(obtenerIdUsuarioActual())
+    ) {
+      throw new Error("La sesión cambió durante la consulta.");
+    }
+    if (response.desdeCacheOffline) return response;
     const guardado = guardarRespuestaGet(response);
     if (!response.config.cacheEnSegundoPlano) await guardado;
     window.dispatchEvent(new Event("exampass:online-response"));
     return response;
   },
   async (error) => {
+    if (
+      error.config?.usuarioOffline &&
+      error.config.usuarioOffline !== String(obtenerIdUsuarioActual())
+    )
+      throw error;
     normalizarErrorHtml(error);
     if (
       !error.response &&

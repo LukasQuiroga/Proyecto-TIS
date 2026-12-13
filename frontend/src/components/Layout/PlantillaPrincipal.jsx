@@ -104,7 +104,6 @@ function PlantillaPrincipal(){
             >
 
                 <Navbar abrirLogin={abrirLogin}/>
-                <EstadoConexion />
 
                 <ModalInicioSesion
                     abierto={loginAbierto}
@@ -112,6 +111,7 @@ function PlantillaPrincipal(){
                 />
 
                 <main className="plantilla-contenido">
+                    <EstadoConexion />
                     <Outlet/>
                 </main>
 
