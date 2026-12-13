@@ -261,6 +261,23 @@
   font-size: 15px;
 }
 
+.hab-acciones .hab-ver-historial {
+  width: auto;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+dialog.hab-modal {
+  border: 0;
+  padding: 0;
+  margin: auto;
+  width: min(560px, 94vw);
+}
+
+dialog.hab-modal::backdrop {
+  background: rgba(15, 35, 65, 0.45);
+}
+
 .hab-acciones button:hover {
   background: #eaf2ff;
 }
@@ -708,8 +725,7 @@
   color: #17365d;
 }
 
-.hab-extra-formulario select,
-.hab-extra-historial-selector select {
+.hab-extra-formulario select {
   width: 100%;
   min-width: 0;
   padding: 11px 12px;
@@ -720,8 +736,7 @@
   font-size: 13px;
 }
 
-.hab-extra-formulario select:focus,
-.hab-extra-historial-selector select:focus {
+.hab-extra-formulario select:focus {
   outline: none;
   border-color: #0057f5;
 }
@@ -749,16 +764,6 @@
   font-size: 13px;
 }
 
-.hab-extra-historial-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 440px;
-  margin-bottom: 18px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #17365d;
-}
 
 .hab-extra-historial {
   display: grid;
@@ -853,9 +858,6 @@
     gap: 5px;
   }
 
-  .hab-extra-historial-selector {
-    max-width: none;
-  }
 }
 
 .hab-extra-formulario textarea,

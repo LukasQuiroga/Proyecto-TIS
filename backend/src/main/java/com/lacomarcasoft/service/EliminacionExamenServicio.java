@@ -31,6 +31,7 @@ public class EliminacionExamenServicio {
                 SELECT e.nombre_examen, e.codigo FROM academico.examen e
                 JOIN academico.materia m USING (id_materia)
                 WHERE e.id_examen = ? AND m.id_docente = ? AND e.eliminado_en IS NULL
+                AND e.id_materia IN (SELECT id_materia FROM academico.materia_visible)
                 FOR UPDATE OF e, m
                 """, examen, docente);
         if (datos.isEmpty()) {

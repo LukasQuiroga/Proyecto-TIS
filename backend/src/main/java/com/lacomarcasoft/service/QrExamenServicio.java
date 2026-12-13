@@ -28,6 +28,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.EnumMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -115,42 +116,49 @@ public class QrExamenServicio {
                 idEstudiante
         );
 
-        String token = crearToken(
-                idExamen,
-                idEstudiante,
-                examen.getMateria().getIdMateria()
-        );
+        QrExamenEstudiante qr = existente.orElseGet(QrExamenEstudiante::new);
+        asignarCodigo(qr, examen, estudiante);
+        return Optional.of(qrRepositorio.save(qr));
+    }
 
-        QrExamenEstudiante qr = existente.orElseGet(
-                QrExamenEstudiante::new
-        );
-
+    private void asignarCodigo(QrExamenEstudiante qr, Examen examen, Usuario estudiante) {
+        String token = crearToken(examen.getIdExamen(), estudiante.getIdUsuario(), examen.getMateria().getIdMateria());
         qr.setExamen(examen);
         qr.setEstudiante(estudiante);
         qr.setMateria(examen.getMateria());
         qr.setTokenCifrado(token);
         qr.setTokenHash(calcularHash(token));
         qr.setEstadoEnvio("PENDIENTE");
+        qr.setFechaEnvio(null);
         qr.setIntentosEnvio(0);
         qr.setUltimoError(null);
         qr.setRevocado(false);
-
-        return Optional.of(qrRepositorio.save(qr));
     }
 
     @Transactional
-    public void marcarPendientesParaReenvio(Long idExamen) {
-        List<QrExamenEstudiante> codigos = qrRepositorio
-                .findByExamen_IdExamen(idExamen);
+    public void renovarParaExamen(Examen examen) {
+        validarExamenProgramado(examen);
+        var inscritos = new LinkedHashMap<Long, Usuario>();
+        for (var estudiante : materiaEstudianteRepositorio
+                .listarEstudiantesActivosPorMateria(examen.getMateria().getIdMateria())) {
+            inscritos.put(estudiante.getIdUsuario(), estudiante);
+        }
 
-        codigos.stream()
-                .filter(qr -> !Boolean.TRUE.equals(qr.getRevocado()))
-                .forEach(qr -> {
-                    qr.setEstadoEnvio("PENDIENTE");
-                    qr.setUltimoError(null);
-                });
-
-        qrRepositorio.saveAll(codigos);
+        // Hay una sola fila por examen y estudiante. Reemplazar el hash invalida el QR anterior.
+        var existentes = qrRepositorio.findByExamen_IdExamen(examen.getIdExamen());
+        for (var qr : existentes) {
+            Usuario estudiante = inscritos.remove(qr.getEstudiante().getIdUsuario());
+            if (Boolean.TRUE.equals(qr.getRevocado())) continue;
+            if (estudiante == null) {
+                qr.setRevocado(true);
+            } else {
+                asignarCodigo(qr, examen, estudiante);
+            }
+        }
+        qrRepositorio.saveAll(existentes);
+        for (var estudiante : inscritos.values()) {
+            generarParaEstudiante(examen, estudiante);
+        }
     }
 
     public String crearToken(

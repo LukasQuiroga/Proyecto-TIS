@@ -117,33 +117,7 @@ public class AsignaturaServicio {
         );
         validarCarrerasFacultad(solicitud.idFacultad(), carreras);
 
-        Long idDocente = solicitud.idDocente();
-
-        if (idDocente == null || idDocente <= 0) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Debe seleccionar un docente válido"
-        );
-        }
-
-        Usuario docente = usuarioRepositorio.bloquearDocente(idDocente)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "El docente seleccionado no existe"
-                ));
-
-        if (!Boolean.TRUE.equals(docente.getActivo())
-                || docente.getRol() == null
-                || !"DOCENTE".equalsIgnoreCase(
-                        docente.getRol().getNombreRol()
-                )) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "El usuario seleccionado no es un docente activo"
-        );
-        }
-
-        validarFacultadDocente(idDocente, solicitud.idFacultad());
+        Usuario docente = validarDocente(solicitud.idDocente(), solicitud.idFacultad());
 
         String grupo = solicitud.grupo() == null
                 ? ""
@@ -464,7 +438,7 @@ public class AsignaturaServicio {
         return valor == null ? "" : valor.trim();
     }
 
-    private List<String> normalizarCarreras(List<String> carreras) {
+    List<String> normalizarCarreras(List<String> carreras) {
 
         if (carreras == null || carreras.isEmpty()) {
             throw new ResponseStatusException(
@@ -508,7 +482,7 @@ public class AsignaturaServicio {
         return new ArrayList<>(unicas.values());
     }
 
-    private void validarCarrerasFacultad(
+    void validarCarrerasFacultad(
                 Long idFacultad,
                 List<String> nombresCarreras
         ) {
@@ -608,4 +582,46 @@ public class AsignaturaServicio {
 
                 return facultades;
         }
+
+    Usuario validarDocente(Long idDocente, Long idFacultad) {
+
+        if (idDocente == null || idDocente <= 0) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Debe seleccionar un docente válido"
+        );
+        }
+
+        Usuario docente = usuarioRepositorio.bloquearDocente(idDocente)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El docente seleccionado no existe"
+                ));
+
+        if (!Boolean.TRUE.equals(docente.getActivo())
+                || docente.getRol() == null
+                || !"DOCENTE".equalsIgnoreCase(
+                        docente.getRol().getNombreRol()
+                )) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El usuario seleccionado no es un docente activo"
+        );
+        }
+
+        if (idFacultad != null) validarFacultadDocente(idDocente, idFacultad);
+
+        return docente;
+    }
+
+    Long facultadDe(List<String> nombres) {
+        var ids = new HashSet<Long>();
+        for (var carrera : carreraRepositorio.findByNombreIn(nombres)) {
+            ids.add(carrera.getFacultad().getIdFacultad());
+        }
+        if (ids.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La asignatura pertenece a varias facultades");
+        }
+        return ids.isEmpty() ? null : ids.iterator().next();
+    }
 }

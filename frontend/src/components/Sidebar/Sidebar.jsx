@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   FiBarChart2,
   FiBookOpen,
@@ -36,6 +36,10 @@ function Opcion({ to, icono, children, exacta = false }) {
   );
 }
 function Sidebar({ sidebarAbierto, cambiarSidebar }) {
+  const { pathname } = useLocation();
+  const [habilitacionesAbierto, setHabilitacionesAbierto] = useState(
+    pathname.startsWith("/habilitaciones")
+  );
   const [usuariosAbierto, setUsuariosAbierto] = useState(false);
   const [ingresoAbierto, setIngresoAbierto] = useState(false);
   const [situacionesAbierto, setSituacionesAbierto] = useState(false);
@@ -184,9 +188,39 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
 
             {(rolActual === "DOCENTE" || esRolPersonalizado) &&
               tienePermiso("GESTIONAR_HABILITACIONES") && (
-                <Opcion to="/habilitaciones" icono={<FiGrid />}>
-                  Habilitaciones
-                </Opcion>
+                <>
+                  <button
+                    type="button"
+                    className="sidebar-opcion sidebar-desplegable"
+                    aria-expanded={habilitacionesAbierto}
+                    onClick={() => setHabilitacionesAbierto((abierto) => !abierto)}
+                  >
+                    <span className="sidebar-icono"><FiGrid /></span>
+                    <span className="sidebar-texto">Habilitaciones</span>
+                    <span className="sidebar-flecha">
+                      {habilitacionesAbierto ? <FiChevronUp /> : <FiChevronDown />}
+                    </span>
+                  </button>
+                  {habilitacionesAbierto && (
+                    <div className="sidebar-submenu">
+                      {[
+                        ["/habilitaciones", "Habilitaciones de estudiantes"],
+                        ["/habilitaciones/masivas", "Gestión masiva"],
+                      ].map(([ruta, texto]) => (
+                        <NavLink
+                          key={ruta}
+                          to={ruta}
+                          end
+                          className={({ isActive }) =>
+                            isActive ? "sidebar-subopcion sidebar-subopcion-activa" : "sidebar-subopcion"
+                          }
+                        >
+                          {texto}
+                        </NavLink>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
 
             {(puedeIdentificarDocumento || puedeConsultarIngresos) && (

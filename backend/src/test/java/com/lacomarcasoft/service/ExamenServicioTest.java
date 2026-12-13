@@ -715,6 +715,9 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
 
         Examen examen = new Examen();
         examen.setIdExamen(31L);
+        examen.setFechaExamen(fecha.minusDays(1));
+        examen.setHoraInicio(LocalTime.of(6, 45));
+        examen.setHoraFin(LocalTime.of(8, 15));
         examen.setMateria(materiaOriginal);
 
         when(examenRepositorio.obtenerDetalle(31L))
@@ -753,6 +756,10 @@ void debeRechazarExamenQueTerminaExactamenteEnMedianoche() {
 
         assertSame(materiaOriginal, examen.getMateria());
 
+        verify(qrExamenServicio).renovarParaExamen(examen);
+        verify(eventPublisher).publishEvent(new QrExamenEnvioSolicitadoEvento(31L,
+                new QrExamenEnvioSolicitadoEvento.Horario(fecha.minusDays(1),
+                        LocalTime.of(6, 45), LocalTime.of(8, 15))));
         verify(examenRepositorio).save(examen);
     }
 

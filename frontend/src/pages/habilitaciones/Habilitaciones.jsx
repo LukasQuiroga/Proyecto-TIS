@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { obtenerExamenes } from '../../services/examenService'
 import {
@@ -13,13 +13,14 @@ import {
 import {
   actualizarHabilitacion,
   consultarHabilitacion,
+  consultarHistorialHabilitacion,
   listarHabilitaciones,
   listarHabilitacionesPaginadas,
   listarMotivos,
   mensajeErrorHabilitacion
 } from '../../services/habilitacionService'
 import './Habilitaciones.css'
-import HabilitacionesExtras from './HabilitacionesExtras'
+import HabilitacionesMasivas from './HabilitacionesExtras'
 
 const POR_PAGINA = 30
 const fecha = (valor) => (valor ? new Date(valor).toLocaleString('es-BO') : 'Sin modificaciones')
@@ -310,7 +311,67 @@ function ModalHabilitacion({
   )
 }
 
-export default function Habilitaciones() {
+function HistorialEstudiante({ idExamen, estudiante, cerrar }) {
+  const dialogo = useRef(null)
+  const [historial, setHistorial] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const elemento = dialogo.current
+    elemento.showModal()
+    let vigente = true
+    consultarHistorialHabilitacion(idExamen, estudiante.idEstudiante)
+      .then((datos) => {
+        if (vigente) setHistorial(datos)
+      })
+      .catch((err) => {
+        if (vigente) setError(mensajeErrorHabilitacion(err))
+      })
+    return () => {
+      vigente = false
+      elemento.close()
+    }
+  }, [idExamen, estudiante.idEstudiante])
+
+  return (
+    <dialog ref={dialogo} className="hab-modal" aria-labelledby="hab-historial" onCancel={cerrar}>
+      <header className="hab-modal-header">
+        <div>
+          <h2 id="hab-historial">Historial de habilitaciones</h2>
+          <p>{estudiante.nombreEstudiante} · {estudiante.codigoUniversitario}</p>
+        </div>
+      </header>
+      <div className="hab-modal-body" aria-live="polite">
+        {error ? (
+          <p className="hab-error" role="alert">{error}</p>
+        ) : historial === null ? (
+          <p>Cargando historial…</p>
+        ) : !historial.length ? (
+          <p>No existen modificaciones registradas.</p>
+        ) : (
+          <div className="hab-extra-historial">
+            {historial.map((registro) => (
+              <article key={registro.idLog}>
+                <div className="hab-extra-historial-encabezado">
+                  <strong>{registro.nombreResponsable}</strong>
+                  <time>
+                    {new Date(registro.fecha).toLocaleString("es-BO")}
+                  </time>
+                </div>
+                <p>{registro.descripcion}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+      <footer className="hab-modal-footer">
+        <button type="button" className="hab-btn hab-btn-sec" onClick={cerrar}>Cerrar</button>
+      </footer>
+    </dialog>
+  )
+}
+
+export default function Habilitaciones({ masiva = false }) {
   const [params, setParams] = useSearchParams()
   const codigoInicial = params.get('codigo') || ''
   const [examenes, setExamenes] = useState([])
@@ -329,8 +390,7 @@ export default function Habilitaciones() {
   const [modal, setModal] = useState(null)
   const [resultadoExitoso, setResultadoExitoso] = useState(null)
   const [motivosDisponibles, setMotivosDisponibles] = useState([])
-  const [extras, setExtras] = useState(null)
-  const [cargandoExtras, setCargandoExtras] = useState(false)
+  const [estudianteHistorial, setEstudianteHistorial] = useState(null)
   const [revisionExamenes, setRevisionExamenes] = useState(0)
 
   useEffect(() => {
@@ -383,7 +443,7 @@ export default function Habilitaciones() {
   const reiniciar = () => {
     setDatos(null)
     setCargando(false)
-    setExtras(null)
+    setEstudianteHistorial(null)
     setBusqueda('')
     setFiltro('')
     setPagina(1)
@@ -398,7 +458,9 @@ export default function Habilitaciones() {
       setCargando(true)
       setError('')
       try {
-        const respuesta = await listarHabilitacionesPaginadas(
+        const respuesta = masiva
+          ? await listarHabilitaciones(idExamen)
+          : await listarHabilitacionesPaginadas(
           idExamen,
           pagina - 1,
           busqueda,
@@ -413,12 +475,12 @@ export default function Habilitaciones() {
       } finally {
         if (vigente) setCargando(false)
       }
-    }, 250)
+    }, masiva ? 0 : 250)
     return () => {
       vigente = false
       clearTimeout(timer)
     }
-  }, [idExamen, pagina, busqueda, filtro, revision])
+  }, [idExamen, pagina, busqueda, filtro, revision, masiva])
 
   const cargarMotivos = async () => {
     try {
@@ -426,16 +488,6 @@ export default function Habilitaciones() {
       setMotivosDisponibles(Array.isArray(motivos) ? motivos : [])
     } catch {
       setMotivosDisponibles([])
-    }
-  }
-  const cargarExtras = async () => {
-    setCargandoExtras(true)
-    try {
-      setExtras(await listarHabilitaciones(idExamen))
-    } catch (err) {
-      setError(mensajeErrorHabilitacion(err))
-    } finally {
-      setCargandoExtras(false)
     }
   }
   const vista = datos?.estudiantes ?? []
@@ -477,7 +529,6 @@ export default function Habilitaciones() {
       })
 
       cargar()
-      if (extras) await cargarExtras()
     } finally {
       setGuardando(false)
     }
@@ -487,8 +538,8 @@ export default function Habilitaciones() {
     <main className="hab-pagina">
       <header className="hab-encabezado">
         <div>
-          <h1>Habilitaciones de estudiantes</h1>
-          <p>Gestiona el estado de cada estudiante para un examen de tu materia y grupo.</p>
+          <h1>{masiva ? "Gestión masiva de habilitaciones" : "Habilitaciones de estudiantes"}</h1>
+          <p>{masiva ? 'Aplica un mismo cambio a varios estudiantes del examen.' : 'Consulta el historial y modifica la habilitación de cada estudiante.'}</p>
         </div>
       </header>
 
@@ -498,7 +549,7 @@ export default function Habilitaciones() {
             Asignatura
             <select
               value={asignatura}
-              disabled={cargandoExamenes || cargandoExtras || guardando}
+              disabled={cargandoExamenes || guardando}
               onChange={(e) => {
                 setAsignatura(e.target.value)
                 setGrupo('')
@@ -519,7 +570,7 @@ export default function Habilitaciones() {
             Grupo
             <select
               value={grupo}
-              disabled={!asignatura || cargandoExtras || guardando}
+              disabled={!asignatura || guardando}
               onChange={(e) => {
                 setGrupo(e.target.value)
                 setIdExamen('')
@@ -538,7 +589,7 @@ export default function Habilitaciones() {
             Examen
             <select
               value={idExamen}
-              disabled={!grupo || !disponibles.length || cargandoExtras || guardando}
+              disabled={!grupo || !disponibles.length || guardando}
               onChange={(e) => {
                 setIdExamen(e.target.value)
                 reiniciar()
@@ -564,11 +615,10 @@ export default function Habilitaciones() {
           <button
             className="hab-btn hab-btn-sec"
             type="button"
-            disabled={cargando || cargandoExamenes || cargandoExtras || guardando}
+            disabled={cargando || cargandoExamenes || guardando}
             onClick={() => {
               if (idExamen) {
                 cargar()
-                if (extras) cargarExtras()
               } else {
                 setCargandoExamenes(true)
                 setRevisionExamenes((v) => v + 1)
@@ -580,7 +630,7 @@ export default function Habilitaciones() {
           <button
             className="hab-btn hab-btn-sec"
             type="button"
-            disabled={cargandoExtras || guardando}
+            disabled={guardando}
             onClick={() => {
               setAsignatura('')
               setGrupo('')
@@ -606,7 +656,7 @@ export default function Habilitaciones() {
         </p>
       )}
 
-      {idExamen && (
+      {idExamen && !masiva && (
         <section className="hab-panel">
           <div className="hab-resumen">
             <div>
@@ -695,6 +745,14 @@ export default function Habilitaciones() {
                       <td>
                         <div className="hab-acciones">
                           <button
+                            className="hab-ver-historial"
+                            type="button"
+                            aria-label={`Ver historial de ${e.nombreEstudiante}`}
+                            onClick={() => setEstudianteHistorial(e)}
+                          >
+                            Historial
+                          </button>
+                          <button
                             type="button"
                             title="Modificar habilitación"
                             aria-label={`Editar ${e.nombreEstudiante}`}
@@ -709,7 +767,7 @@ export default function Habilitaciones() {
                 ) : (
                   <tr>
                     <td colSpan="6" className="hab-vacio">
-                      No hay estudiantes inhabilitados para este examen.
+                      No se encontraron estudiantes con estos filtros.
                     </td>
                   </tr>
                 )}
@@ -762,29 +820,24 @@ export default function Habilitaciones() {
         </section>
       )}
 
-      {idExamen &&
-        (extras ? (
-          <HabilitacionesExtras
-            key={idExamen}
-            idExamen={idExamen}
-            estudiantes={extras}
-            onActualizar={async () => {
-              cargar()
-              await cargarExtras()
-            }}
-          />
-        ) : (
-          <section className="hab-panel">
-            <button
-              className="hab-btn hab-btn-sec"
-              type="button"
-              disabled={cargandoExtras}
-              onClick={cargarExtras}
-            >
-              {cargandoExtras ? 'Cargando…' : 'Abrir gestión masiva e historial'}
-            </button>
-          </section>
-        ))}
+      {estudianteHistorial && (
+        <HistorialEstudiante
+          estudiante={estudianteHistorial}
+          idExamen={idExamen}
+          cerrar={() => setEstudianteHistorial(null)}
+        />
+      )}
+
+      {masiva && idExamen && cargando && <p role="status">Cargando estudiantes…</p>}
+      {masiva && idExamen && datos && (
+        <HabilitacionesMasivas
+          key={idExamen}
+          idExamen={idExamen}
+          estudiantes={datos}
+          onActualizar={cargar}
+          onGuardando={setGuardando}
+        />
+      )}
 
       {!idExamen && (
         <div className="hab-inicial">

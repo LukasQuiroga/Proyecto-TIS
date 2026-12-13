@@ -420,16 +420,20 @@
     background:#f6fafe;
 }
 
-tbody .import-fila-error{
-    background:#fdeaec;
+.import-tabla td.import-celda-error {
+    color: #a51e30;
+    background: #fdeaec;
+    font-weight: 600;
 }
 
-tbody .import-fila-error:hover{
-    background:#fbd6d8;
+.import-tabla td.import-observacion {
+    white-space: normal;
+    min-width: 175px;
+    overflow-wrap: anywhere;
 }
 
-.import-observacion{
-    color:#b02a2a;
+.import-tabla tr:has(.import-chip-rojo) .import-observacion {
+    color: #b02a2a;
 }
 
 .import-tarjeta-opciones{

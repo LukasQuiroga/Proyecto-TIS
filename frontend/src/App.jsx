@@ -429,7 +429,15 @@ function App() {
               path="/habilitaciones"
               element={
                 <AccesoSoloDocenteHabilitaciones>
-                  <Habilitaciones />
+                  <Habilitaciones key="individual" />
+                </AccesoSoloDocenteHabilitaciones>
+              }
+            />
+            <Route
+              path="/habilitaciones/masivas"
+              element={
+                <AccesoSoloDocenteHabilitaciones>
+                  <Habilitaciones key="masiva" masiva />
                 </AccesoSoloDocenteHabilitaciones>
               }
             />
