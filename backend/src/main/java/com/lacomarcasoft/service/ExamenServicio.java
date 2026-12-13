@@ -8,7 +8,6 @@ import com.lacomarcasoft.modelo.AsignaturaCarrera;
 import com.lacomarcasoft.modelo.Carrera;
 import com.lacomarcasoft.modelo.Examen;
 import com.lacomarcasoft.modelo.Materia;
-import com.lacomarcasoft.modelo.QrExamenEstudiante;
 import com.lacomarcasoft.modelo.Usuario;
 import com.lacomarcasoft.repository.AsignaturaCarreraRepositorio;
 import com.lacomarcasoft.repository.CarreraRepositorio;
@@ -286,29 +285,7 @@ public class ExamenServicio {
 
         Examen guardado = examenRepositorio.save(examen);
 
-        List<QrExamenEstudiante> nuevos =
-                qrExamenServicio.generarFaltantesParaExamen(guardado);
-
-        boolean programacionCambiada =
-                !Objects.equals(fechaAnterior, guardado.getFechaExamen())
-                        || !Objects.equals(
-                                inicioAnterior,
-                                guardado.getHoraInicio()
-                        )
-                        || !Objects.equals(
-                                finAnterior,
-                                guardado.getHoraFin()
-                        );
-
-        if (programacionCambiada) {
-            qrExamenServicio.marcarPendientesParaReenvio(id);
-        }
-
-        if (programacionCambiada || !nuevos.isEmpty()) {
-            eventPublisher.publishEvent(
-                    new QrExamenEnvioSolicitadoEvento(id)
-            );
-        }
+        actualizarCodigos(guardado, fechaAnterior, inicioAnterior, finAnterior);
 
         return convertir(guardado);
 }
@@ -382,32 +359,23 @@ public ExamenRespuesta configurar(
 
         Examen guardado = examenRepositorio.save(examen);
 
-        List<QrExamenEstudiante> nuevos =
-                qrExamenServicio.generarFaltantesParaExamen(guardado);
-
-        boolean programacionCambiada =
-                !Objects.equals(fechaAnterior, guardado.getFechaExamen())
-                        || !Objects.equals(
-                                inicioAnterior,
-                                guardado.getHoraInicio()
-                        )
-                        || !Objects.equals(
-                                finAnterior,
-                                guardado.getHoraFin()
-                        );
-
-        if (programacionCambiada) {
-            qrExamenServicio.marcarPendientesParaReenvio(id);
-        }
-
-        if (programacionCambiada || !nuevos.isEmpty()) {
-            eventPublisher.publishEvent(
-                    new QrExamenEnvioSolicitadoEvento(id)
-            );
-        }
+        actualizarCodigos(guardado, fechaAnterior, inicioAnterior, finAnterior);
 
         return convertir(guardado);
 }
+
+    private void actualizarCodigos(Examen examen, LocalDate fecha, LocalTime inicio, LocalTime fin) {
+        boolean cambio = !Objects.equals(fecha, examen.getFechaExamen())
+                || !Objects.equals(inicio, examen.getHoraInicio())
+                || !Objects.equals(fin, examen.getHoraFin());
+        if (cambio) {
+            qrExamenServicio.renovarParaExamen(examen);
+        } else if (qrExamenServicio.generarFaltantesParaExamen(examen).isEmpty()) {
+            return;
+        }
+        eventPublisher.publishEvent(QrExamenEnvioSolicitadoEvento.paraEdicion(
+                examen.getIdExamen(), cambio, fecha, inicio, fin));
+    }
 
     @Transactional(readOnly = true)
     public List<ExamenRespuesta> listar(String buscar) {

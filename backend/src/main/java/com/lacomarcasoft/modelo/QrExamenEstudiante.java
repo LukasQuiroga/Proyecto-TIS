@@ -5,6 +5,8 @@ import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
+@org.hibernate.annotations.OptimisticLocking(type = org.hibernate.annotations.OptimisticLockType.ALL)
 @org.hibernate.annotations.SQLRestriction("id_examen IN (SELECT ev.id_examen FROM academico.examen_visible ev)")
 @Table(
         name = "qr_examen_estudiante",

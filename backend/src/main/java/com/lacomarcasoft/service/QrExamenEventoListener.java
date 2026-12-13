@@ -24,6 +24,6 @@ public class QrExamenEventoListener {
     public void manejarEnvioSolicitado(
             QrExamenEnvioSolicitadoEvento evento
     ) {
-        envioServicio.enviarPendientesAsync(evento.idExamen());
+        envioServicio.enviarPendientesAsync(evento);
     }
 }

@@ -1,5 +1,6 @@
 package com.lacomarcasoft.service;
 
+import com.lacomarcasoft.service.evento.QrExamenEnvioSolicitadoEvento;
 import com.lacomarcasoft.modelo.Examen;
 import com.lacomarcasoft.modelo.Materia;
 import com.lacomarcasoft.modelo.QrExamenEstudiante;
@@ -46,8 +47,8 @@ public class QrExamenEnvioServicio {
 
     @Async("qrTaskExecutor")
     @Transactional
-    public void enviarPendientesAsync(Long idExamen) {
-        procesarPendientes(idExamen);
+    public void enviarPendientesAsync(QrExamenEnvioSolicitadoEvento evento) {
+        procesarPendientes(evento);
     }
 
     @Transactional
@@ -59,12 +60,12 @@ public class QrExamenEnvioServicio {
             );
         }
 
-        return procesarPendientes(idExamen);
+        return procesarPendientes(new QrExamenEnvioSolicitadoEvento(idExamen));
     }
 
-    private ResultadoEnvioQr procesarPendientes(Long idExamen) {
+    private ResultadoEnvioQr procesarPendientes(QrExamenEnvioSolicitadoEvento evento) {
         List<QrExamenEstudiante> pendientes = qrRepositorio
-                .listarPendientesPorExamen(idExamen);
+                .listarPendientesPorExamen(evento.idExamen());
 
         int enviados = 0;
         int fallidos = 0;
@@ -77,7 +78,7 @@ public class QrExamenEnvioServicio {
             );
 
             try {
-                enviar(qr);
+                enviar(qr, evento.anterior());
                 qr.setEstadoEnvio("ENVIADO");
                 qr.setFechaEnvio(
                         OffsetDateTime.now(ZoneOffset.UTC)
@@ -101,7 +102,7 @@ public class QrExamenEnvioServicio {
         );
     }
 
-    private void enviar(QrExamenEstudiante qr) {
+    private void enviar(QrExamenEstudiante qr, QrExamenEnvioSolicitadoEvento.Horario anterior) {
         Usuario estudiante = qr.getEstudiante();
         Examen examen = qr.getExamen();
         Materia materia = examen.getMateria();
@@ -128,6 +129,7 @@ public class QrExamenEnvioServicio {
                 examen.getFechaExamen(),
                 examen.getHoraInicio(),
                 examen.getHoraFin(),
+                anterior,
                 imagen
         );
     }

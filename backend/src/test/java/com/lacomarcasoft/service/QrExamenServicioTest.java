@@ -125,6 +125,44 @@ class QrExamenServicioTest {
     }
 
     @Test
+    void reprogramarSustituyeTokenYHashSinDuplicarInscripcion() {
+        Usuario alumno = crearEstudiante(1L, true);
+        var qr = qrExamenServicio.generarParaEstudiante(examen, alumno).orElseThrow();
+        String anterior = qr.getTokenCifrado();
+        String hashAnterior = qr.getTokenHash();
+        qr.setEstadoEnvio("ENVIADO");
+        qr.setFechaEnvio(java.time.OffsetDateTime.now());
+        qr.setIntentosEnvio(2);
+        when(qrRepositorio.findByExamen_IdExamen(ID_EXAMEN)).thenReturn(List.of(qr));
+        when(materiaEstudianteRepositorio.listarEstudiantesActivosPorMateria(ID_MATERIA))
+                .thenReturn(List.of(alumno));
+        examen.setFechaExamen(examen.getFechaExamen().plusDays(1));
+        qrExamenServicio.renovarParaExamen(examen);
+        assertNotEquals(anterior, qr.getTokenCifrado());
+        assertNotEquals(hashAnterior, qr.getTokenHash());
+        assertEquals(qrExamenServicio.calcularHash(qr.getTokenCifrado()), qr.getTokenHash());
+        assertEquals(1L, qrExamenServicio.leerContenido(qr.getTokenCifrado()).idEstudiante());
+        assertEquals("PENDIENTE", qr.getEstadoEnvio());
+        assertNull(qr.getFechaEnvio());
+        assertEquals(0, qr.getIntentosEnvio());
+        verify(examenEstudianteRepositorio, times(1)).insertarSiNoExiste(ID_EXAMEN, 1L);
+    }
+
+    @Test
+    void reprogramarNoReactivaRevocadosNiEnviaABajas() {
+        var alumno = crearEstudiante(1L, true);
+        var revocado = qrExamenServicio.generarParaEstudiante(examen, alumno).orElseThrow();
+        revocado.setRevocado(true);
+        var baja = qrExamenServicio.generarParaEstudiante(examen, crearEstudiante(2L, true)).orElseThrow();
+        when(qrRepositorio.findByExamen_IdExamen(ID_EXAMEN)).thenReturn(List.of(revocado, baja));
+        when(materiaEstudianteRepositorio.listarEstudiantesActivosPorMateria(ID_MATERIA))
+                .thenReturn(List.of(alumno));
+        qrExamenServicio.renovarParaExamen(examen);
+        assertTrue(revocado.getRevocado());
+        assertTrue(baja.getRevocado());
+    }
+
+    @Test
     void debeReutilizarQrExistenteNoRevocado() {
         QrExamenEstudiante existente = new QrExamenEstudiante();
         existente.setRevocado(false);

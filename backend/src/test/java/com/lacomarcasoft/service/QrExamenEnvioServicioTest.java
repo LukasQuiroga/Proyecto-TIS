@@ -117,6 +117,7 @@ class QrExamenEnvioServicioTest {
                         any(),
                         any(),
                         any(),
+                        isNull(),
                         any(byte[].class)
                 );
 
