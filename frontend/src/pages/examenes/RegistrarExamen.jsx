@@ -1,3 +1,4 @@
+import { invalidarCacheExamen } from "../../offline/cacheApi.js";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -730,6 +731,13 @@ function RegistrarExamen() {
     try {
       if (modoEdicion) {
         await actualizarExamen(id, cuerpo);
+        if (
+          ["fechaExamen", "horaInicio", "horaFin"].some(
+            (campo) => datosOriginales?.[campo] !== cuerpo[campo],
+          )
+        ) {
+          await invalidarCacheExamen(id);
+        }
       } else {
         await registrarExamen(cuerpo);
       }

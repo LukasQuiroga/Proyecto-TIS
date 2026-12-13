@@ -262,6 +262,11 @@ public class SecurityConfig {
                 )
                 .hasAuthority("GESTIONAR_ROLES")
 
+                .requestMatchers(HttpMethod.PUT, "/api/asignaturas/*")
+                .hasAuthority("GESTIONAR_MATERIAS")
+                .requestMatchers(HttpMethod.DELETE, "/api/asignaturas/*")
+                .hasAuthority("GESTIONAR_MATERIAS")
+
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/asignaturas",

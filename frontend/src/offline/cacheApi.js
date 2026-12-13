@@ -504,6 +504,7 @@ export async function buscarEstudianteIdentificadoOffline(tipo, valor) {
 
 // Descarta listados y resúmenes sin borrar los QR de otros exámenes ni la cola de sincronización.
 export async function invalidarCacheExamen(idExamen) {
+  const ids = new Set([].concat(idExamen).map(String));
   try {
     const bd = await abrirBd();
     if (!bd) return;
@@ -516,7 +517,7 @@ export async function invalidarCacheExamen(idExamen) {
         if (!cursor) return;
         const ruta = String(cursor.key).split("|")[2] || "";
         if (
-          /\/(examenes|ingresos|reportes|expulsiones|habilitaciones|situaciones-excepcionales|intentos-no-autorizados)([/?]|$)/.test(
+          /\/(asignaturas|materias|inscripciones-qr|examenes|ingresos|reportes|expulsiones|habilitaciones|situaciones-excepcionales|intentos-no-autorizados)([/?]|$)/.test(
             ruta,
           )
         ) {
@@ -527,7 +528,7 @@ export async function invalidarCacheExamen(idExamen) {
       qr.openKeyCursor().onsuccess = (evento) => {
         const cursor = evento.target.result;
         if (!cursor) return;
-        if (String(cursor.key).endsWith(`|${idExamen}`)) qr.delete(cursor.key);
+        if (ids.has(String(cursor.key).split("|")[1])) qr.delete(cursor.key);
         cursor.continue();
       };
       tx.oncomplete = resolve;

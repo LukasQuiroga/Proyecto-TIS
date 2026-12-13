@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("id_materia IN (SELECT mv.id_materia FROM academico.materia_visible mv)")
 @Table(name = "qr_inscripcion", schema = "academico")
 public class QrInscripcion {
 

@@ -16,24 +16,20 @@ public interface AsignaturaRepositorio
     // Verificar si existe un codigo de asignatura
     // sin distinguir mayusculas, minusculas ni espacios externos.
 
-    @Query("""
-        SELECT COUNT(a) > 0
-        FROM Asignatura a
-        WHERE UPPER(TRIM(a.codigoAsignatura)) =
-              UPPER(TRIM(:codigo))
-        """)
+    @Query(value = """
+        SELECT COUNT(*) > 0 FROM academico.asignatura
+        WHERE UPPER(TRIM(codigo_asignatura)) = UPPER(TRIM(:codigo))
+        """, nativeQuery = true)
     boolean existeCodigo(@Param("codigo") String codigo);
 
 
     // Verificar si existe una asignatura con el mismo
     // nombre (sin distinguir mayusculas ni espacios externos).
 
-    @Query("""
-        SELECT COUNT(a) > 0
-        FROM Asignatura a
-        WHERE LOWER(TRIM(a.nombreAsignatura)) =
-              LOWER(TRIM(:nombre))
-        """)
+    @Query(value = """
+        SELECT COUNT(*) > 0 FROM academico.asignatura
+        WHERE LOWER(TRIM(nombre_asignatura)) = LOWER(TRIM(:nombre))
+        """, nativeQuery = true)
     boolean existeNombre(@Param("nombre") String nombre);
 
 

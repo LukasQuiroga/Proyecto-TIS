@@ -3,6 +3,7 @@ package com.lacomarcasoft.modelo;
 import jakarta.persistence.*;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("id_materia IN (SELECT mv.id_materia FROM academico.materia_visible mv)")
 @Table(name="materia",schema="academico")
 public class Materia {
 

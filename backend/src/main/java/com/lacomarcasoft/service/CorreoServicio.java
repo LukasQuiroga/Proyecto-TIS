@@ -1,5 +1,6 @@
 package com.lacomarcasoft.service;
 
+import com.lacomarcasoft.service.evento.QrExamenEnvioSolicitadoEvento.Horario;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -106,6 +107,7 @@ public class CorreoServicio {
             LocalDate fechaExamen,
             LocalTime horaInicio,
             LocalTime horaFin,
+            Horario anterior,
             byte[] imagenQr
     ){
 
@@ -144,51 +146,46 @@ public class CorreoServicio {
                 ? ""
                 : horaFin.format(FORMATO_HORA);
 
+        boolean modificado = anterior != null;
+        String asunto = modificado ? "Examen reprogramado: " : "QR para el examen de ";
         Map<String,Object> correo = construirCorreoBase(
-                destinatario,
-                "QR para el examen de " + nombreAsignaturaTexto
-                        + " - " + fecha + " " + inicio
+                destinatario, asunto + nombreAsignaturaTexto + " - " + fecha + " " + inicio
         );
 
-        correo.put(
-                "htmlContent",
-                """
-                <html>
+        String horarioAnterior = modificado
+                ? "<p><strong>Horario anterior:</strong> %s de %s a %s</p>".formatted(
+                        anterior.fecha().format(FORMATO_FECHA),
+                        anterior.inicio().format(FORMATO_HORA),
+                        anterior.fin().format(FORMATO_HORA))
+                : "";
+        String horarioActual = modificado
+                ? "<p><strong>Nuevo horario:</strong> %s de %s a %s (hora de Bolivia)</p>".formatted(fecha, inicio, fin)
+                : "<p><strong>Fecha:</strong> %s<br><strong>Hora:</strong> %s a %s</p>".formatted(fecha, inicio, fin);
+
+        correo.put("htmlContent", """
+                <html lang="es">
                     <body>
-                        <h2>QR para tu examen</h2>
-
+                        <h2>%s</h2>
                         <p>Hola %s,</p>
-
-                        <p>
-                        Se generó tu código QR para el examen
-                        <strong>%s</strong> (%s).
-                        </p>
-
-                        <p>
-                        <strong>Materia:</strong> %s - Grupo %s<br>
-                        <strong>Fecha:</strong> %s<br>
-                        <strong>Hora:</strong> %s a %s
-                        </p>
-
-                        <p>
-                        Descarga el archivo <strong>QR.png</strong> adjunto y preséntalo al momento de ingresar al examen. 
-                        El código es único para ti y no debe ser compartido.
-                        </p>
-
+                        <p>%s <strong>%s</strong> (%s).</p>
+                        <p><strong>Materia:</strong> %s - Grupo %s</p>
+                        %s
+                        %s
+                        %s
+                        <p>Descarga el archivo <strong>QR.png</strong> adjunto y preséntalo al ingresar al examen.
+                        El código es único para ti y no debes compartirlo.</p>
                         <p>ExamPass</p>
                     </body>
                 </html>
                 """.formatted(
+                        modificado ? "Tu examen se ha reprogramado" : "QR para tu examen",
                         nombreEstudianteSeguro,
-                        nombreExamenSeguro,
-                        codigoExamenSeguro,
-                        nombreAsignaturaSeguro,
-                        grupoSeguro,
-                        fecha,
-                        inicio,
-                        fin
-                )
-        );
+                        modificado ? "Se modificó el horario del examen" : "Se generó tu código QR para el examen",
+                        nombreExamenSeguro, codigoExamenSeguro, nombreAsignaturaSeguro, grupoSeguro,
+                        horarioAnterior, horarioActual,
+                        modificado ? "<p><strong>El código QR anterior quedó inhabilitado.</strong> "
+                                + "Usa únicamente el nuevo QR adjunto a este correo.</p>" : ""
+                ));
 
         Map<String,Object> attachment = new HashMap<>();
         attachment.put("content", Base64.getEncoder().encodeToString(imagenQr));

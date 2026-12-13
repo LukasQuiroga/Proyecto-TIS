@@ -4,10 +4,13 @@ import {
     FiChevronLeft,
     FiChevronRight,
     FiEye,
+    FiEdit2,
+    FiTrash2,
     FiPlus,
     FiRefreshCw,
     FiSearch
 } from "react-icons/fi";
+import GestionAsignatura from "./GestionAsignatura.jsx";
 import RegistrarAsignatura from "./RegistrarAsignatura.jsx";
 import DetalleAsignatura from "./DetalleAsignatura.jsx";
 
@@ -40,6 +43,8 @@ function Asignaturas() {
     const [mostrarRegistro, setMostrarRegistro] = useState(false);
     const [mostrarExito, setMostrarExito] = useState(false);
 
+    const [gestion, setGestion] = useState(null);
+    const puedeGestionar = usuario?.permisos?.includes("GESTIONAR_MATERIAS");
     const esAdministrador =
         usuario?.nombreRol === "ADMINISTRADOR";
 
@@ -467,6 +472,7 @@ function Asignaturas() {
                                         </td>
 
                                         <td>
+                                          <div className="asignatura-acciones">
                                             <button
                                                 type="button"
                                                 className="asignaturas-boton-ver"
@@ -477,6 +483,21 @@ function Asignaturas() {
                                                 <FiEye />
                                                 Ver
                                             </button>
+                                            {puedeGestionar && (
+                                                <>
+                                                    <button type="button" className="asignaturas-boton-ver"
+                                                        title="Editar asignatura" aria-label={`Editar ${asignatura.nombreAsignatura}`}
+                                                        onClick={() => setGestion({ asignatura, eliminar: false })}>
+                                                        <FiEdit2 />
+                                                    </button>
+                                                    <button type="button" className="asignaturas-boton-ver asignatura-borrar"
+                                                        title="Eliminar asignatura" aria-label={`Eliminar ${asignatura.nombreAsignatura}`}
+                                                        onClick={() => setGestion({ asignatura, eliminar: true })}>
+                                                        <FiTrash2 />
+                                                    </button>
+                                                </>
+                                            )}
+                                          </div>
                                         </td>
 
                                     </tr>
@@ -535,6 +556,16 @@ function Asignaturas() {
                 <DetalleAsignatura
                     asignatura={asignaturaDetalle}
                     onCerrar={() => setAsignaturaDetalle(null)}
+                />
+            )}
+
+            {puedeGestionar && gestion && (
+                <GestionAsignatura {...gestion}
+                    cerrar={() => setGestion(null)}
+                    confirmar={() => {
+                        setGestion(null);
+                        cargarAsignaturas();
+                    }}
                 />
             )}
 
