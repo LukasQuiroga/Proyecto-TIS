@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FiCalendar,
   FiClock,
-  FiMapPin,
   FiRefreshCw,
   FiSearch,
   FiInfo,
@@ -52,7 +51,6 @@ const horaTexto = (valor) =>
 const incompleto = (examen) =>
   !examen.fechaExamen ||
   !examen.horaInicio ||
-  !examen.aula?.trim() ||
   !examen.docente?.trim();
   
 const obtenerEstadoTemporal = (examen) => {
@@ -229,7 +227,7 @@ useEffect(() => {
         <div>
           <h1>Mis exámenes programados</h1>
           <p>
-            Consulta las fechas, horarios, aulas y docentes de tus evaluaciones.
+            Consulta las fechas, horarios y docentes de tus evaluaciones.
           </p>
         </div>
 
@@ -246,7 +244,7 @@ useEffect(() => {
       <section className="mis-examenes-panel">
         <div className="mis-examenes-panel-cabecera">
           <h2>Exámenes inscritos</h2>
-          <span>{examenes.length} examen(es)</span>
+          <span>{visibles.length} examen(es)</span>
         </div>
 
         <div className="mis-examenes-filtros">
@@ -331,7 +329,6 @@ useEffect(() => {
                   <th>Asignatura y examen</th>
                   <th>Fecha</th>
                   <th>Horario</th>
-                  <th>Aula</th>
                   <th>Docente</th>
                   <th>Estado</th>
                   <th>Acción</th>
@@ -355,10 +352,6 @@ useEffect(() => {
 
                     <td>
                       <FiClock /> {horaTexto(examen.horaInicio)}
-                    </td>
-
-                    <td>
-                      <FiMapPin /> {texto(examen.aula)}
                     </td>
 
                    <td>{texto(examen.docente)}</td>

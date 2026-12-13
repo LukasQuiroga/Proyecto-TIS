@@ -11,15 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 @Service
 public class AccesoExamenDocenteServicio {
-
-    private static final ZoneId ZONA_BOLIVIA =
-            ZoneId.of("America/La_Paz");
-
-    private static final long MINUTOS_ANTES = 20;
 
     private final ExamenRepositorio examenes;
     private final UsuarioRepositorio usuarios;
@@ -171,14 +165,14 @@ public class AccesoExamenDocenteServicio {
         }
 
         if (examenes.esAuxiliarDeExamen(examenId, idUsuario)) {
-            if (ventanaHabilitada(examen)) {
+            if (HorarioAsistencia.enHorario(examen, LocalDateTime.now(HorarioAsistencia.ZONA))) {
                 return examen;
             }
 
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "El control de ingreso de este examen solo esta habilitado "
-                    + "desde 20 minutos antes del inicio y hasta su finalizacion"
+                    + "desde " + HorarioAsistencia.MINUTOS_ANTES + " minutos antes del inicio y hasta su finalizacion"
             );
         }
 
@@ -220,20 +214,5 @@ public class AccesoExamenDocenteServicio {
             && idUsuario.equals(
                 examen.getMateria().getDocente().getIdUsuario()
             );
-    }
-
-    private boolean ventanaHabilitada(Examen examen) {
-        LocalDateTime inicio = examen.inicioProgramado();
-        LocalDateTime fin = examen.finProgramado();
-        if (inicio == null || fin == null) return true;
-
-        LocalDateTime ahora = LocalDateTime.now(ZONA_BOLIVIA);
-        inicio = inicio.minusMinutes(MINUTOS_ANTES);
-
-        if (fin.isBefore(inicio)) {
-            fin = fin.plusDays(1);
-        }
-
-        return !ahora.isBefore(inicio) && !ahora.isAfter(fin);
     }
 }

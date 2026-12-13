@@ -3,7 +3,6 @@ package com.lacomarcasoft.service;
 import com.lacomarcasoft.modelo.QrExamenEstudiante;
 import com.lacomarcasoft.modelo.Usuario;
 import com.lacomarcasoft.modelo.Examen;
-import java.time.ZoneId;
 import java.time.LocalDateTime;
 import com.lacomarcasoft.repository.QrExamenEstudianteRepositorio;
 import org.springframework.http.HttpStatus;
@@ -167,12 +166,11 @@ public class IdentificacionQrServicio {
         }
 
         Examen examen = qr.getExamen();
-        var inicio = examen.inicioProgramado();
         var fin = examen.finProgramado();
-        var zona = ZoneId.of("America/La_Paz");
+        var zona = HorarioAsistencia.ZONA;
         var ahora = LocalDateTime.now(zona);
         if (!("ACTIVO".equals(examen.getEstado()) || "PROGRAMADO".equals(examen.getEstado()))
-                || inicio == null || fin == null || ahora.isBefore(inicio) || !ahora.isBefore(fin)) {
+                || !HorarioAsistencia.enHorario(examen, ahora)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El examen está inactivo o fuera de horario");
         }
 
