@@ -110,3 +110,110 @@
         margin-bottom:0;
     }
 }
+
+.plantilla-contenido table {
+    overflow-wrap:normal;
+}
+
+.plantilla-contenido table :is(th, button) {
+    word-break:normal;
+    overflow-wrap:normal;
+}
+
+.tabla-fichas .ficha-acciones button,
+.expulsiones-tabla .ficha-breve {
+    white-space:nowrap;
+}
+
+@media (max-width:1050px) {
+    .plantilla-contenido :where(table:not(.tabla-fichas)) {
+        width:max-content;
+        min-width:100%;
+    }
+
+    .plantilla-contenido table:not(.tabla-fichas) :is(th, td) {
+        max-width:22rem;
+        overflow-wrap:break-word;
+    }
+}
+
+@media (max-width:900px) {
+    .plantilla-contenido .tabla-fichas,
+    .tabla-fichas tbody {
+        display:block;
+        width:100%;
+    }
+
+    .tabla-fichas thead {
+        display:block;
+        position:absolute;
+        width:1px;
+        height:1px;
+        overflow:hidden;
+        clip-path:inset(50%);
+    }
+
+    .tabla-fichas tbody tr {
+        display:grid;
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+        gap:12px;
+        padding:14px;
+        border-bottom:1px solid #cddaea;
+        background:white;
+    }
+
+    .tabla-fichas tbody tr + tr {
+        border-top:8px solid #f1f5fa;
+    }
+
+    .tabla-fichas tbody tr td {
+        display:block;
+        grid-column:1 / -1;
+        padding:0;
+        border:0;
+        font-size:14px;
+        line-height:1.4;
+        white-space:normal;
+        overflow-wrap:break-word;
+    }
+
+    .tabla-fichas tbody tr .ficha-breve {
+        grid-column:span 1;
+    }
+
+    .tabla-fichas td[data-campo]::before {
+        content:attr(data-campo);
+        display:block;
+        margin-bottom:2px;
+        color:#526780;
+        font-size:12px;
+        font-weight:600;
+    }
+
+    .tabla-fichas td small {
+        display:block;
+    }
+
+    .tabla-fichas tbody tr .ficha-acciones {
+        padding-top:6px;
+    }
+
+    .tabla-fichas .ficha-acciones button {
+        min-height:44px;
+        min-width:44px;
+    }
+
+    .tabla-fichas .ficha-acciones > button {
+        width:100%;
+    }
+
+    .tabla-fichas .asignatura-acciones {
+        flex-wrap:wrap;
+        justify-content:flex-end;
+    }
+
+    .hr-lista footer,
+    .hr-lista footer div {
+        flex-wrap:wrap;
+    }
+}

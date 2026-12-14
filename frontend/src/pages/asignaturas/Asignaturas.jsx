@@ -390,7 +390,7 @@ function Asignaturas() {
 
                 <div className="asignaturas-tabla-contenedor">
 
-                    <table className="asignaturas-tabla">
+                    <table className="asignaturas-tabla tabla-fichas">
 
                         <thead>
                             <tr>
@@ -440,24 +440,24 @@ function Asignaturas() {
 
                                     <tr key={asignatura.idAsignatura}>
 
-                                        <td className="asignaturas-codigo">
+                                        <td data-campo="Código" className="asignaturas-codigo">
                                             {asignatura.codigoAsignatura}
                                         </td>
 
-                                        <td>
+                                        <td data-campo="Asignatura">
                                             {asignatura.nombreAsignatura}
                                         </td>
 
-                                        <td>
+                                        <td data-campo="Carreras">
                                             {(asignatura.carreras || [])
                                                 .join(", ") || "—"}
                                         </td>
 
-                                        <td>
+                                        <td data-campo="Semestre" className="ficha-breve">
                                             {asignatura.semestre}
                                         </td>
 
-                                        <td>
+                                        <td data-campo="Estado" className="ficha-breve">
                                             <span
                                                 className={
                                                     asignatura.activo
@@ -471,7 +471,7 @@ function Asignaturas() {
                                             </span>
                                         </td>
 
-                                        <td>
+                                        <td className="ficha-acciones">
                                           <div className="asignatura-acciones">
                                             <button
                                                 type="button"
