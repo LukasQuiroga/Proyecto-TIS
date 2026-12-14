@@ -499,7 +499,7 @@ function Auditoria() {
             </div>
 
             <div className="auditoria-tabla-contenedor">
-              <table className="auditoria-tabla">
+              <table className="auditoria-tabla tabla-fichas">
                 <thead>
                   <tr>
                     <th>Fecha y hora</th>
@@ -515,9 +515,9 @@ function Auditoria() {
                 <tbody>
                   {datos.logs.map((log) => (
                     <tr key={log.idLog}>
-                      <td className="auditoria-fecha">{formatearFecha(log.fecha)}</td>
+                      <td data-campo="Fecha y hora" className="auditoria-fecha">{formatearFecha(log.fecha)}</td>
 
-                      <td>
+                      <td data-campo="Usuario responsable">
                         <div className="auditoria-usuario">
                           <span>{log.nombreUsuario || 'Usuario no identificado'}</span>
 
@@ -525,17 +525,17 @@ function Auditoria() {
                         </div>
                       </td>
 
-                      <td>
+                      <td data-campo="Tipo de acción">
                         <span className="auditoria-tipo">
                           {formatearTipoAccion(log.tipoAccion)}
                         </span>
                       </td>
 
-                      <td className="auditoria-descripcion">{descripcionLegibleAuditoria(log)}</td>
+                      <td data-campo="Descripción" className="auditoria-descripcion">{descripcionLegibleAuditoria(log)}</td>
 
-                      <td className="auditoria-ip">{log.ipOrigen || '—'}</td>
+                      <td data-campo="IP de origen" className="auditoria-ip">{log.ipOrigen || '—'}</td>
 
-                      <td>
+                      <td data-campo="Estado">
                         <span
                           className={`auditoria-estado ${
                             log.exitosa ? 'auditoria-estado-exitosa' : 'auditoria-estado-noexitosa'
@@ -545,7 +545,7 @@ function Auditoria() {
                         </span>
                       </td>
 
-                      <td>
+                      <td className="ficha-acciones">
                         <button
                           type="button"
                           className="auditoria-boton-ver"
