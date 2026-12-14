@@ -427,6 +427,9 @@
 }
 
 .auditoria-boton-ver {
+  white-space: nowrap;
+  justify-content: center;
+  min-width: 68px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -446,6 +449,7 @@
 }
 
 .auditoria-boton-ver svg {
+  flex-shrink: 0;
   width: 14px;
   height: 14px;
   fill: none;
@@ -789,5 +793,21 @@
   .auditoria-detalle-descripcion {
     margin-left: 16px;
     margin-right: 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .auditoria-tabla.tabla-fichas {
+    min-width: 0;
+  }
+
+  .auditoria-tabla .auditoria-descripcion {
+    max-width: none;
+  }
+
+  .auditoria-tabla .auditoria-tipo {
+    white-space: normal;
+    max-width: 100%;
+    font-size: 12px;
   }
 }

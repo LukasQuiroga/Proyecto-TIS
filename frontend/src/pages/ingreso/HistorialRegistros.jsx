@@ -171,7 +171,7 @@ export default function HistorialRegistros() {
       {aviso && <p role="status">{aviso}</p>}
       <section className="hr-lista" aria-label="Registros">
         <div className="hr-scroll">
-          <table>
+          <table className="tabla-fichas">
             <thead>
               <tr>
                 {[
@@ -197,18 +197,18 @@ export default function HistorialRegistros() {
                   r.detalle === 'Ingreso duplicado'
                 return (
                   <tr key={[r.tipo, r.idExamen, r.id].join('-')}>
-                    <td>{fechaHistorial(r.fecha)}</td>
-                    <td>
+                    <td data-campo="Fecha y hora">{fechaHistorial(r.fecha)}</td>
+                    <td data-campo="Estudiante">
                       {r.estudiante}
                       <small>{r.codigo}</small>
                     </td>
-                    <td>{r.examen}</td>
-                    <td>
+                    <td data-campo="Examen">{r.examen}</td>
+                    <td data-campo="Tipo de registro">
                       <span className={'hr-' + r.tipo.toLowerCase()}>
                         {etiquetaTipo(r.tipo)}
                       </span>
                     </td>
-                    <td>
+                    <td data-campo="Detalle">
                       {asistencia
                         ? metodos[r.detalle] || r.detalle || 'Ingreso registrado'
                         : r.detalle}
@@ -216,7 +216,7 @@ export default function HistorialRegistros() {
                         <small>{r.estado}</small>
                       )}
                     </td>
-                    <td>
+                    <td className="ficha-acciones">
                       <button className="hr-accion" onClick={() => setDetalle(r)}>
                         {resolver ? 'Resolver' : 'Ver'}
                       </button>

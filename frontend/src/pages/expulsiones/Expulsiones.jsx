@@ -373,7 +373,7 @@ function Expulsiones() {
             <p role="status">Cargando exámenes...</p>
           ) : (
             <div className="expulsiones-tabla-contenedor">
-              <table className="expulsiones-tabla">
+              <table className="expulsiones-tabla tabla-fichas">
                 <thead>
                   <tr>
                     <th>Código</th>
@@ -387,12 +387,12 @@ function Expulsiones() {
                 <tbody>
                   {examenesFiltrados.map((examen) => (
                     <tr key={examen.idExamen ?? examen.id}>
-                      <td>{examen.codigo || "—"}</td>
-                      <td>{examen.nombreExamen || "—"}</td>
-                      <td>{obtenerNombreAsignatura(examen)}</td>
-                      <td>{examen.fechaExamen || "—"}</td>
-                      <td>{examen.horaInicio || "—"}</td>
-                      <td>
+                      <td data-campo="Código">{examen.codigo || "—"}</td>
+                      <td data-campo="Examen">{examen.nombreExamen || "—"}</td>
+                      <td data-campo="Asignatura">{obtenerNombreAsignatura(examen)}</td>
+                      <td data-campo="Fecha" className="ficha-breve">{examen.fechaExamen || "—"}</td>
+                      <td data-campo="Hora" className="ficha-breve">{examen.horaInicio || "—"}</td>
+                      <td className="ficha-acciones">
                         <button
                           type="button"
                           className="expulsiones-boton-principal"
@@ -465,7 +465,7 @@ function Expulsiones() {
               <p>No existen expulsiones registradas para este examen.</p>
             ) : (
               <div className="expulsiones-tabla-contenedor">
-                <table className="expulsiones-tabla">
+                <table className="expulsiones-tabla tabla-fichas">
                   <thead>
                     <tr>
                       <th>Código</th>
@@ -481,17 +481,17 @@ function Expulsiones() {
                   <tbody>
                     {historial.map((registro) => (
                       <tr key={registro.idExpulsion}>
-                        <td>{registro.codigoUniversitario || "—"}</td>
-                        <td>{registro.nombreCompleto || "—"}</td>
-                        <td>
+                        <td data-campo="Código">{registro.codigoUniversitario || "—"}</td>
+                        <td data-campo="Estudiante">{registro.nombreCompleto || "—"}</td>
+                        <td data-campo="Fecha de expulsión">
                           {formatearFechaHora(registro.fechaHoraExpulsion)}
                         </td>
-                        <td>
+                        <td data-campo="Fecha de registro">
                           {formatearFechaHora(registro.fechaHoraRegistro)}
                         </td>
-                        <td>{registro.motivo || "—"}</td>
-                        <td>{registro.observaciones || "—"}</td>
-                        <td>{registro.idResponsable ?? "—"}</td>
+                        <td data-campo="Motivo">{registro.motivo || "—"}</td>
+                        <td data-campo="Observaciones">{registro.observaciones || "—"}</td>
+                        <td data-campo="Responsable (ID)">{registro.idResponsable ?? "—"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -532,7 +532,7 @@ function Expulsiones() {
                 <p role="status">Cargando estudiantes...</p>
               ) : (
                 <div className="expulsiones-tabla-contenedor">
-                  <table className="expulsiones-tabla">
+                  <table className="expulsiones-tabla tabla-fichas">
                     <thead>
                       <tr>
                         <th>Código</th>
@@ -544,9 +544,9 @@ function Expulsiones() {
                     <tbody>
                       {estudiantesFiltrados.map((estudiante) => (
                         <tr key={estudiante.idEstudiante}>
-                          <td>{estudiante.codigoUniversitario || "—"}</td>
-                          <td>{estudiante.nombreCompleto || "—"}</td>
-                          <td>
+                          <td data-campo="Código">{estudiante.codigoUniversitario || "—"}</td>
+                          <td data-campo="Estudiante">{estudiante.nombreCompleto || "—"}</td>
+                          <td data-campo="Estado">
                             <span
                               className={
                                 estudiante.expulsado
@@ -559,7 +559,7 @@ function Expulsiones() {
                                 : "Sin expulsión"}
                             </span>
                           </td>
-                          <td>
+                          <td className="ficha-acciones">
                             <button
                               type="button"
                               className="expulsiones-boton-principal"
