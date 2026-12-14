@@ -686,3 +686,36 @@ select.registrar-examen-control {
 .registrar-examen-horario-boton:disabled {
   cursor: not-allowed;
 }
+@media (max-width: 560px) {
+  .registrar-examen-horario-boton {
+    height: auto;
+    min-height: 45px;
+    padding-block: 8px;
+  }
+
+  .registrar-examen-horario-boton span:first-child {
+    white-space: normal;
+  }
+
+  .registrar-examen-modal {
+    padding: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .registrar-examen-modal-buscar-por,
+  .registrar-examen-modal-info,
+  .registrar-examen-modal-acciones {
+    flex-wrap: wrap;
+  }
+
+  .registrar-examen-modal-select,
+  .registrar-examen-modal-acciones {
+    width: 100%;
+  }
+
+  .registrar-examen-modal-acciones button {
+    flex: 1 1 120px;
+    min-height: 40px;
+    height: auto;
+  }
+}

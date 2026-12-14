@@ -128,6 +128,7 @@ export default function AsistenciaIdentificada({
     <>
       <section className="identificacion-panel asistencia-selector">
         <label htmlFor="asistencia-examen">Examen para tomar asistencia</label>
+        <div className="asistencia-opcion">
         <select
           id="asistencia-examen"
           value={id}
@@ -149,6 +150,13 @@ export default function AsistenciaIdentificada({
             </option>
           ))}
         </select>
+        {seleccionado && (
+          <div className="asistencia-examen-completo" aria-hidden="true">
+            <strong>{seleccionado.nombreExamen}</strong>
+            <span>{[seleccionado.materia, seleccionado.codigo].filter(Boolean).join(" · ")}</span>
+          </div>
+        )}
+        </div>
         {error && (
           <button
             type="button"

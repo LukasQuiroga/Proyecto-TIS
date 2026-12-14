@@ -60,8 +60,11 @@ public class ConsultaIngresoServicio {
             String estado
     ) {}
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private HorarioAsistencia horario;
+
     public record ExamenEnCurso(Long idExamen, String codigo, String nombreExamen, String materia,
-            java.time.OffsetDateTime inicio, java.time.OffsetDateTime fin) {}
+            java.time.OffsetDateTime inicio, java.time.OffsetDateTime fin, String comprobanteOffline) {}
 
     public record EstudianteDisponible(
             Long idEstudiante,
@@ -265,7 +268,9 @@ public class ConsultaIngresoServicio {
             ORDER BY e.inicio DESC, e.id_examen DESC
             """.formatted(HorarioAsistencia.EXAMENES_EN_CURSO), (rs, fila) -> new ExamenEnCurso(rs.getLong(1), rs.getString(2), rs.getString(3),
                 rs.getString(4), rs.getObject(5, java.time.OffsetDateTime.class),
-                rs.getObject(6, java.time.OffsetDateTime.class)), usuario, usuario, usuario);
+                rs.getObject(6, java.time.OffsetDateTime.class),
+                horario.emitir(usuario, rs.getLong(1), rs.getObject(5, java.time.OffsetDateTime.class),
+                        rs.getObject(6, java.time.OffsetDateTime.class))), usuario, usuario, usuario);
     }
 
     @Transactional(readOnly = true)

@@ -167,7 +167,12 @@ public class IngresoExamenServicio {
         accesoExamenDocente.verificarResponsableControlIngreso(idExamen, idResponsable);
 
         validarExistencia(idExamen, idEstudiante);
-        validarExamenVigente(idExamen);
+        var captura = accesoExamenDocente.capturaPara(idExamen);
+        if (captura != null && !captura.equals(fechaHoraDispositivo)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La hora de captura no coincide");
+        }
+        String horarios = captura == null ? HorarioAsistencia.EXAMENES_EN_CURSO : HorarioAsistencia.HORARIOS;
+        validarExamenVigente(idExamen, horarios);
 
         if (!usuarios.existsById(idResponsable)) {
             throw new ResponseStatusException(
@@ -206,12 +211,12 @@ public class IngresoExamenServicio {
             CROSS JOIN (SELECT COALESCE(CAST(? AS TIMESTAMPTZ), statement_timestamp()) AS fecha) t
             WHERE e.id_examen = ? AND t.fecha >= e.inicio AND t.fecha < e.fin
             ON CONFLICT ON CONSTRAINT uq_ingreso_examen_estudiante DO NOTHING
-            """.formatted(HorarioAsistencia.EXAMENES_EN_CURSO), idEstudiante, idResponsable, metodoRegistro, fechaHoraDispositivo, idExamen);
+            """.formatted(horarios), idEstudiante, idResponsable, metodoRegistro, fechaHoraDispositivo, idExamen);
 
         if (insertados == 0) {
-            validarExamenVigente(idExamen);
+            validarExamenVigente(idExamen, horarios);
             if (fechaHoraDispositivo != null && !Boolean.TRUE.equals(jdbc.queryForObject(
-                    "SELECT EXISTS (SELECT 1 FROM " + HorarioAsistencia.EXAMENES_EN_CURSO + " e WHERE id_examen = ? AND inicio <= ? AND fin > ?)",
+                    "SELECT EXISTS (SELECT 1 FROM " + horarios + " e WHERE id_examen = ? AND inicio <= ? AND fin > ?)",
                     Boolean.class, idExamen, fechaHoraDispositivo, fechaHoraDispositivo))) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Hora de asistencia fuera del horario del examen");
             }
@@ -227,9 +232,9 @@ public class IngresoExamenServicio {
         return buscar(idExamen, idEstudiante);
     }
 
-    private void validarExamenVigente(Long idExamen) {
+    private void validarExamenVigente(Long idExamen, String horarios) {
         Boolean vigente = jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM " + HorarioAsistencia.EXAMENES_EN_CURSO + " e WHERE id_examen = ?)",
+            "SELECT EXISTS (SELECT 1 FROM " + horarios + " e WHERE id_examen = ?)",
             Boolean.class, idExamen);
         if (!Boolean.TRUE.equals(vigente)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El examen está inactivo o fuera de horario");

@@ -689,7 +689,7 @@ function RolesPermisos() {
               </div>
 
 
-                <div className="modal-permisos">
+                <div className="rol-lista-permisos">
                     <label>Permisos</label>
 
                     <div className="permisosModalScroll">

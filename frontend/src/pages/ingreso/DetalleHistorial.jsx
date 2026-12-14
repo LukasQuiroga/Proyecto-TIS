@@ -125,7 +125,7 @@ export default function DetalleHistorial({ fila, accesoIncidencias, cerrar, actu
     >
       <header>
         <h2 id="hr-detalle">
-          {resolver ? 'Resolver incidente' : 'Detalle de ' + fila.tipo.toLowerCase()}{fila.tipo !== 'Faltante' && ' #' + fila.id}
+          {resolver ? 'Resolver incidente' : fila.tipo === 'Licencia' ? 'Detalle del registro justificado' : 'Detalle de ' + fila.tipo.toLowerCase()}{fila.tipo !== 'Faltante' && ' #' + fila.id}
         </h2>
         <button onClick={salir} disabled={guardando} aria-label="Cerrar">
           ×

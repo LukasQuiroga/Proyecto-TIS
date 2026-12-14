@@ -218,3 +218,27 @@
         padding-right:14px;
     }
 }
+
+.sidebar { height:100dvh; }
+.sidebar-boton-menu { flex-shrink:0; }
+
+@media(max-width:900px){
+    .sidebar.abierto { width:min(280px, 84vw); }
+    .sidebar.cerrado {
+        left:10px;
+        top:10px;
+        width:44px;
+        height:44px;
+        border-radius:9px;
+        transition:none;
+    }
+    .sidebar.cerrado .sidebar-boton-menu {
+        width:100%;
+        height:100%;
+        font-size:26px;
+    }
+}
+@media(max-height:450px){
+    .sidebar-logo { display:none; }
+    .sidebar-boton-menu { height:44px; }
+}

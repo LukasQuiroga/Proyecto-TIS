@@ -6,7 +6,7 @@ import {
 
 const MAX_BYTES_OPERACION = 15_000_000;
 const MAX_BYTES_COLA = 50_000_000;
-const MAX_OPERACIONES_COLA = 100;
+const MAX_OPERACIONES_COLA = 1000;
 let sincronizacionActiva = false;
 
 function notificarCola() {
@@ -144,6 +144,11 @@ export async function encolarOperacion(config, opciones = {}) {
   }
 
   const cuerpo = serializarCuerpo(config.data);
+  const evidencia =
+    config.url === "/situaciones-excepcionales"
+      ? config.evidenciaOffline
+      : null;
+  if (evidencia) cuerpo.bytes += evidencia.size;
   if (cuerpo.bytes > MAX_BYTES_OPERACION) {
     throw new Error(
       "El cambio supera el tamaño máximo que se puede guardar offline.",
@@ -159,6 +164,7 @@ export async function encolarOperacion(config, opciones = {}) {
     method: (config.method || "post").toUpperCase(),
     params: config.params || null,
     cuerpo,
+    evidencia,
     accept: leerHeader(config.headers, "Accept"),
     contentType: esFormulario
       ? null
@@ -197,6 +203,24 @@ export async function encolarOperacion(config, opciones = {}) {
             "La cola offline alcanzó su límite. Conéctate para sincronizarla.",
           ),
         );
+        transaccion.abort();
+        return;
+      }
+      const ingreso = /^\/ingresos\/examenes\/\d+\/ingresos$/.test(
+        operacion.url,
+      );
+      if (
+        ingreso &&
+        config.data?.idEstudiante &&
+        delUsuario.some(
+          (anterior) =>
+            anterior.url === operacion.url &&
+            anterior.estado !== "rechazada" &&
+            String(anterior.cuerpo.valor?.idEstudiante) ===
+              String(config.data.idEstudiante),
+        )
+      ) {
+        reject(new Error("Esta asistencia ya está en la cola."));
         transaccion.abort();
         return;
       }
@@ -299,7 +323,8 @@ async function reclamarSiguiente(idUsuario) {
     const siguientes = solicitud.result
       .filter((operacion) => operacion.idUsuario === String(idUsuario))
       .sort((a, b) => (a.orden ?? a.creada) - (b.orden ?? b.creada));
-    const siguiente = siguientes[0];
+    if (siguientes.some((op) => op.estado === "sincronizando")) return;
+    const siguiente = siguientes.find((op) => op.estado === "pendiente");
     if (!siguiente || siguiente.estado !== "pendiente") return;
     reclamada = {
       ...siguiente,
@@ -355,10 +380,10 @@ export async function sincronizarCola(api) {
   sincronizacionActiva = true;
   try {
     await recuperarEnviosInterrumpidos(idUsuario);
-    while (navigator.onLine) {
+    while (navigator.onLine && obtenerIdUsuarioActual() === idUsuario) {
       const operacion = await reclamarSiguiente(idUsuario);
       if (!operacion) break;
-      if (!navigator.onLine) {
+      if (!navigator.onLine || obtenerIdUsuarioActual() !== idUsuario) {
         await actualizarOperacion(operacion.id, {
           estado: "pendiente",
           ultimoIntento: 0,
@@ -367,7 +392,8 @@ export async function sincronizarCola(api) {
       }
 
       try {
-        await api.request({
+        const respuesta = await api.request({
+          usuarioOffline: operacion.idUsuario,
           url: operacion.url,
           baseURL: operacion.baseURL,
           method: operacion.method,
@@ -382,19 +408,39 @@ export async function sincronizarCola(api) {
           timeout: 30_000,
           offlineReplay: true,
         });
+        if (operacion.evidencia) {
+          const id = Number(respuesta.data?.idSituacion);
+          if (!Number.isSafeInteger(id) || id <= 0)
+            throw new Error("Falta el identificador de la situación.");
+          const archivo = new FormData();
+          archivo.append(
+            "archivo",
+            operacion.evidencia,
+            operacion.evidencia.name,
+          );
+          // Persistir el segundo paso antes de enviarlo para no repetir el alta.
+          await actualizarOperacion(operacion.id, {
+            url: "/situaciones-excepcionales/" + id + "/evidencia",
+            cuerpo: serializarCuerpo(archivo),
+            evidencia: null,
+            contentType: null,
+            estado: "pendiente",
+            intentos: 0,
+            mensaje: "",
+          });
+          continue;
+        }
         await eliminarOperacion(operacion.id);
         window.dispatchEvent(new Event("exampass:offline-sync-complete"));
       } catch (error) {
         const status = error.response?.status;
         const rechazada =
-          status >= 400 &&
-          status < 500 &&
-          ![401, 403, 408, 429].includes(status);
+          status >= 400 && status < 500 && ![401, 408, 429].includes(status);
         await actualizarOperacion(operacion.id, {
           estado: rechazada ? "rechazada" : "revision",
           mensaje: extraerMensaje(error),
         });
-        break;
+        if (!rechazada) break;
       }
     }
   } catch (error) {

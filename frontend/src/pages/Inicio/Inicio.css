@@ -290,3 +290,12 @@
         opacity:.75;
     }
 }
+@media(max-height:500px){
+    .inicio-home { padding:4px 12px; height:auto; min-height:100%; }
+    .inicio-hero { height:auto; }
+    .inicio-logo-icono { width:44px; height:34px; font-size:32px; margin:0 auto; }
+    .inicio-logo-texto { font-size:36px; margin:4px 0; }
+    .inicio-subtitulo-principal { font-size:18px; margin:6px 0; }
+    .inicio-descripcion-principal { font-size:12px; margin:4px 0; }
+    .inicio-personaje { display:none; }
+}

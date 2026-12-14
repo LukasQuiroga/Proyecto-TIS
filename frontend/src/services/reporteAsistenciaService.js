@@ -1,5 +1,17 @@
 import api from "./api";
 
+export function mensajeErrorReporte(error, mensaje) {
+  if (error.isOfflineQueued)
+    return "Solicitud guardada en el dispositivo. Consulta el historial cuando se sincronice.";
+  const estado = error.response?.status;
+  if (estado === 401) return "Tu sesión terminó. Inicia sesión nuevamente.";
+  if (estado === 403) return "No tienes permiso para consultar este reporte.";
+  if (estado === 404) return "El examen o reporte ya no está disponible.";
+  if (estado === 400)
+    return "Revisa el texto de búsqueda y la fecha seleccionada.";
+  return mensaje + " Vuelve a intentarlo en unos momentos.";
+}
+
 export async function listarExamenesParaReporte(filtros = {}) {
   const params = {};
   if (filtros.buscar?.trim()) params.buscar = filtros.buscar.trim();

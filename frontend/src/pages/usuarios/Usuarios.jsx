@@ -141,6 +141,7 @@ function Usuarios() {
       {error && <div className="usuarios-error" role="alert">{error} <button type="button" onClick={() => { setCargando(true); setIntentoCarga((intento) => intento + 1); }}>Reintentar</button></div>}
 
       <section className="usuarios-panel" aria-busy={cargando}>
+        <div className="usuarios-desplazamiento" role="region" aria-label="Lista de usuarios" tabIndex={0}>
         <table className="usuarios-tabla">
           <thead>
             <tr><th>N°</th><th>Nombre</th><th>Apellido</th><th>C.I.</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr>
@@ -169,6 +170,7 @@ function Usuarios() {
             ))}
           </tbody>
         </table>
+        </div>
         <div className="usuarios-pie">
           <span>Mostrando {totalElementos === 0 ? 0 : pagina * TAMANO_PAGINA + 1}–{Math.min((pagina + 1) * TAMANO_PAGINA, totalElementos)} de {totalElementos} usuarios</span>
           <div className="usuarios-paginacion">

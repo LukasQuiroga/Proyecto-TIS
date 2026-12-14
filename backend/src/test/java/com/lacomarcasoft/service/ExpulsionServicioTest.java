@@ -44,7 +44,8 @@ class ExpulsionServicioTest {
             expulsiones,
             examenes,
             usuarios,
-            inscripciones
+            inscripciones,
+            mock(org.springframework.context.ApplicationEventPublisher.class)
         );
 
         when(examenes.horaRegistroBolivia()).thenReturn(LocalDate.of(2026, 11, 19).atTime(9, 35));

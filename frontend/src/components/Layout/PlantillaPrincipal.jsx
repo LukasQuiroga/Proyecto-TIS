@@ -10,19 +10,56 @@ import "./PlantillaPrincipal.css";
 
 function PlantillaPrincipal(){
 
-    const [sidebarAbierto, setSidebarAbierto] = useState(() => {
-        return sessionStorage.getItem("sidebarAbierto") === "true";
-    });
+    const location = useLocation();
+    const [movil, setMovil] = useState(() => window.matchMedia("(max-width: 900px)").matches);
+    const [menuEscritorio, setMenuEscritorio] = useState(() =>
+        sessionStorage.getItem("sidebarAbierto") === "true"
+    );
+    const [menuMovil, setMenuMovil] = useState(false);
+    const sidebarAbierto = movil ? menuMovil : menuEscritorio;
 
-    const cambiarSidebar = () => {
-        setSidebarAbierto((anterior) => !anterior);
-    };
+    function cambiarSidebar() {
+        if (movil) setMenuMovil((abierto) => !abierto);
+        else setMenuEscritorio((abierto) => !abierto);
+    }
 
     useEffect(() => {
-        sessionStorage.setItem("sidebarAbierto", String(sidebarAbierto));
-    }, [sidebarAbierto]);
+        sessionStorage.setItem("sidebarAbierto", String(menuEscritorio));
+    }, [menuEscritorio]);
 
-    const location = useLocation();
+    useEffect(() => {
+        const pantalla = window.matchMedia("(max-width: 900px)");
+        const ajustar = () => {
+            setMenuMovil(false);
+            setMovil(pantalla.matches);
+        };
+        pantalla.addEventListener("change", ajustar);
+        return () => pantalla.removeEventListener("change", ajustar);
+    }, []);
+
+    useEffect(() => {
+        document.querySelector(".plantilla-contenido")?.scrollTo(0, 0);
+    }, [location.pathname]);
+
+    useEffect(() => {
+        if (!menuMovil) return;
+        function cerrar(evento) {
+            if (evento.key === "Escape" || (evento.type === "click" && evento.target.closest?.(".sidebar a"))) {
+                setMenuMovil(false);
+                if (evento.key === "Escape") document.querySelector(".sidebar-boton-menu")?.focus();
+            }
+        }
+        const volver = () => setMenuMovil(false);
+        document.addEventListener("click", cerrar);
+        document.addEventListener("keydown", cerrar);
+        window.addEventListener("popstate", volver);
+        return () => {
+            document.removeEventListener("click", cerrar);
+            document.removeEventListener("keydown", cerrar);
+            window.removeEventListener("popstate", volver);
+        };
+    }, [menuMovil]);
+
     const navigate = useNavigate();
     const {token}=useAuth();
 
@@ -93,7 +130,13 @@ function PlantillaPrincipal(){
                 />
             )}
 
+            {token && menuMovil && (
+                <button type="button" className="plantilla-fondo-menu"
+                    aria-label="Cerrar menú" onClick={() => setMenuMovil(false)} />
+            )}
+
             <div
+                inert={Boolean(token && menuMovil)}
                 className={
                     !token
                         ?"plantilla-zona-principal sin-sidebar"
@@ -104,7 +147,6 @@ function PlantillaPrincipal(){
             >
 
                 <Navbar abrirLogin={abrirLogin}/>
-                <EstadoConexion />
 
                 <ModalInicioSesion
                     abierto={loginAbierto}
@@ -112,6 +154,7 @@ function PlantillaPrincipal(){
                 />
 
                 <main className="plantilla-contenido">
+                    <EstadoConexion />
                     <Outlet/>
                 </main>
 

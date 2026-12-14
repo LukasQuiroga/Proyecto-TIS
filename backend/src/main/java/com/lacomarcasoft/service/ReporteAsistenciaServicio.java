@@ -101,7 +101,7 @@ public class ReporteAsistenciaServicio {
         Long idDocente = reporteAccesoServicio.obtenerIdDocenteSiCorresponde();
 
         if (idDocente != null) {
-            sql.append(" AND m.id_docente = ?");
+            sql.append(" AND m.id_docente = ?\n");
             parametros.add(idDocente);
         }
 

@@ -10,8 +10,8 @@ export const obtenerEstudiantesExamen = (idExamen) => {
   return api.get(`${API}/catalogo/examenes/${idExamen}/estudiantes`);
 };
 
-export const registrarSituacionExcepcional = (datos) => {
-  return api.post(API, datos);
+export const registrarSituacionExcepcional = (datos, evidenciaOffline) => {
+  return api.post(API, datos, { evidenciaOffline });
 };
 
 export const adjuntarEvidenciaSituacion = (idSituacion, archivo) => {
