@@ -480,3 +480,27 @@
     width: 100%;
   }
 }
+
+.duplicado-modal-acciones button svg, .ingreso-existente-boton svg {
+  flex:0 0 19px;
+  width:19px;
+  height:19px;
+}
+.duplicado-modal { max-height:min(760px, calc(100dvh - 40px)); }
+@media(max-width:600px){
+  .duplicado-modal-overlay { padding:12px; grid-template-columns:minmax(0,1fr); }
+  .duplicado-modal-acciones { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+  .duplicado-modal-acciones button { min-height:44px; padding:8px; font-size:14px; }
+  .validacion-resultado, .validacion-panel { padding:14px; overflow-wrap:anywhere; }
+  .validacion-detalles > * { margin-block:4px; }
+  .ingreso-existente-aviso {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    gap:10px;
+    padding:12px;
+  }
+  .ingreso-existente-icono { width:32px; height:32px; }
+  .ingreso-existente-etiqueta { margin:0; justify-self:start; align-self:center; }
+  .ingreso-existente-contenido { grid-column:1 / -1; grid-row:2; }
+  .ingreso-existente-boton { padding:10px; gap:6px; white-space:normal; }
+}

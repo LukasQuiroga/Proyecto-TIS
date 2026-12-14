@@ -853,6 +853,7 @@ function ImportarUsuarios(){
                     </ol>
 
 
+                    <div className="import-ejemplo-scroll" role="region" tabIndex={0} aria-label="Ejemplo de archivo CSV">
                     <table className="import-tabla-ejemplo">
 
                         <thead>
@@ -894,6 +895,7 @@ function ImportarUsuarios(){
                         </tbody>
 
                     </table>
+                    </div>
 
                 </section>
 
