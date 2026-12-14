@@ -203,3 +203,30 @@
     text-align:center !important;
     color:#62799b;
 }
+
+.usuarios-filtros-grid > * { min-width:0; width:100%; }
+.usuarios-desplazamiento { overflow-x:auto; }
+.usuarios-tabla { min-width:780px; }
+.usuarios-tabla td:last-child { white-space:nowrap; }
+.usuarios-pie, .usuarios-paginacion, .usuarios-filtros-botones { flex-wrap:wrap; }
+@media(max-width:900px){
+    .usuarios-pagina { padding:16px 12px; }
+    .usuarios-filtros-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .usuarios-filtros-grid > * { font-size:14px; height:42px; }
+    .usuarios-filtros-botones button { flex:1; font-size:14px; }
+    .usuarios-tabla { font-size:13px; }
+    .usuarios-desplazamiento::before {
+        content:"Desliza la tabla para ver todas las columnas →";
+        display:block;
+        position:sticky;
+        left:0;
+        color:#45659a;
+        font-size:12px;
+        margin-bottom:10px;
+    }
+    .usuarios-paginacion { gap:6px; }
+}
+@media(max-width:360px){
+    .usuarios-filtros-grid { grid-template-columns:minmax(0,1fr); }
+    .usuarios-paginacion button { padding:8px; }
+}

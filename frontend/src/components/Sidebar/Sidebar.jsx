@@ -75,6 +75,8 @@ function Sidebar({ sidebarAbierto, cambiarSidebar }) {
       <button
         type="button"
         className="sidebar-boton-menu"
+        aria-expanded={sidebarAbierto}
+        aria-label={sidebarAbierto ? "Cerrar navegación" : "Abrir navegación"}
         onClick={cambiarSidebar}
       >
         <FiMenu />

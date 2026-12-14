@@ -265,6 +265,15 @@
     align-items: stretch;
   }
 
+  .mis-examenes-buscar {
+    flex: 0 0 44px;
+    min-width: 0;
+  }
+
+  .mis-examenes-panel { padding: 14px; }
+  .mis-examenes-panel-cabecera { flex-wrap: wrap; gap: 6px; }
+  .mis-examenes-filtros select { min-height: 44px; }
+  .mis-examenes-tabla { min-width: 680px; }
   .mis-examenes-detalles {
     grid-template-columns: 110px 1fr;
   }

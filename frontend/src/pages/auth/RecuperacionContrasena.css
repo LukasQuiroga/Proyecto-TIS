@@ -1,5 +1,7 @@
 .recuperacion-page{
-height:100vh;
+min-height:100vh;
+min-height:100dvh;
+padding:16px;
 display:flex;
 justify-content:center;
 align-items:center;
@@ -10,7 +12,9 @@ background:#f2f7fd;
 
 .recuperacion-card{
 
-width:420px;
+width:min(420px,100%);
+min-width:0;
+overflow-wrap:anywhere;
 background:white;
 padding:40px;
 border-radius:15px;
@@ -87,4 +91,8 @@ margin-bottom:10px;
 .recuperacion-card button:disabled{
     opacity:.65;
     cursor:not-allowed;
+}
+@media(max-width:480px){
+    .recuperacion-card { padding:24px 18px; }
+    .recuperacion-card input { max-width:100%; min-width:0; }
 }

@@ -296,7 +296,7 @@
 }
 
 .modal-campo label,
-.modal-permisos > label {
+.rol-lista-permisos > label {
   color: #173b60;
   font-size: 14px;
   font-weight: 600;
@@ -316,7 +316,7 @@
   resize: none;
 }
 
-.modal-permisos {
+.rol-lista-permisos {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -341,6 +341,7 @@
 }
 
 .modal-acciones {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: 12px;
@@ -572,4 +573,16 @@
 .permisosModalScroll::-webkit-scrollbar-thumb {
   background: #a9bfd8;
   border-radius: 8px;
+}
+
+@media (max-width: 420px) {
+  .modal-contenedor {
+    padding: 16px;
+  }
+
+  .modal-acciones button {
+    flex: 1 1 100%;
+    height: auto;
+    min-height: 42px;
+  }
 }

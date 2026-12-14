@@ -394,3 +394,40 @@
   color: #667b99;
   cursor: not-allowed;
 }
+
+.asistencia-examen-completo { display:none; }
+@media(max-width:900px){
+  .identificacion-pagina { overflow-wrap:anywhere; }
+  .asistencia-opcion { position:relative; }
+  .asistencia-opcion:has(.asistencia-examen-completo) select {
+    position:absolute;
+    inset:0;
+    height:100%;
+    opacity:0;
+    cursor:pointer;
+  }
+  .asistencia-examen-completo {
+    display:grid;
+    gap:5px;
+    padding:12px 34px 12px 12px;
+    border:1px solid #bfd2ef;
+    border-radius:7px;
+    color:#14376b;
+    line-height:1.4;
+    font-size:15px;
+    pointer-events:none;
+  }
+  .asistencia-examen-completo span { color:#486389; font-size:14px; }
+  .asistencia-examen-completo::after {
+    content:"";
+    position:absolute;
+    top:calc(50% - 6px);
+    right:14px;
+    width:8px;
+    height:8px;
+    border:solid #234b80;
+    border-width:0 2px 2px 0;
+    transform:rotate(45deg);
+  }
+  .asistencia-opcion:focus-within .asistencia-examen-completo { outline:2px solid #0864e8; }
+}
